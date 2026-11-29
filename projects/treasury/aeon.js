@@ -8,8 +8,6 @@ const aBasUSDC = '0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB' // Aave v3 Base aU
 const BASE_WALLETS = [
   '0xf1e958db7d1e4c074377946018ad645db4fb158e', // Treasury Safe (3-of-3)
   '0x67976cebb5266b50a08c0dcb676e03baf305e3a2', // Deployer wallet, receives the swap fee
-  '0x82c3ed288b20ff6007caf174712a58f22e08afbb', // buyback wallet, funded by the Safe
-  '0xf0c0b943487A895Bb2e889C4aCb048F3422D5D62', // client payments wallet (security work)
 ]
 
 const SOLANA_WALLETS = [
