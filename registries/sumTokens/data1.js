@@ -90,7 +90,8 @@ module.exports = {
       [ADDRESSES.ethereum.WBTC, "0x2c01390E10e44C968B73A7BcFF7E4b4F50ba76Ed"],
     ] },
     // 2026-10-10 the bridge moved its 110 BTC from the first address to the second, via 11 x 10 BTC hops
-    "bitcoin": { "owners": ["bc1pl7grnght2uhp75wm03djde5a56syp06ssdjf7ucm4wkq0tetpqas5e20e9", "bc1pclvn3v74l2u8kmw5z9dqcr3ahq54ka74cx4tv8vv2khra7n0ta0qxkrkyv"] },
+    // 2026-11-24 it moved them again, from the second address to the third, the same way
+    "bitcoin": { "owners": ["bc1pl7grnght2uhp75wm03djde5a56syp06ssdjf7ucm4wkq0tetpqas5e20e9", "bc1pclvn3v74l2u8kmw5z9dqcr3ahq54ka74cx4tv8vv2khra7n0ta0qxkrkyv", "bc1p3z2uzu2uuhupu72qwp9eszfmx4u6yhyle406ly0xgwerezkn6yyqq9zsxv"] },
   },
   "darkness": {
     "cronos": {
