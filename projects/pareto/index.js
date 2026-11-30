@@ -21,6 +21,10 @@ const contracts = {
       "0x14B8E918848349D1e71e806a52c13D4e0d3246E0", // Adaptive Frontier
       "0x433D5B175148dA32Ffe1e1A37a939E1b7e79be4d", // FalconX
     ],
+    creditDeploymentBlocks: {
+      '0x804eDB2e28338425c3e8f8CD60672237E286a5b2': 26039706, // FalconX WETH
+      '0xa74a5E8652a15d627d0bD16d3579D2F041383995': 26075047, // FalconX cbBTC
+    },
   },
   polygon: {
     credits: [
@@ -39,6 +43,11 @@ const contracts = {
     credits: [
       "0x3919396Cd445b03E6Bb62995A7a4CB2AC544245D" // Bastion Credit Vault
     ]
+  },
+  base: {
+    creditDeploymentBlocks: {
+      '0x9363B905036db51e80DA3C55Cc166149C7984103': 49524161, // FalconX USDC
+    },
   }
 }
 
@@ -69,8 +78,15 @@ async function getUspResidual(api, usp, credits) {
 }
 
 async function getCreditVaults(api) {
-  const { credits = [], excludeVaultsAfterTimestamp = {}, factory } = contracts[api.chain]
+  const { credits = [], excludeVaultsAfterTimestamp = {}, factory, creditDeploymentBlocks } = contracts[api.chain]
   const vaults = [...credits]
+
+  if (creditDeploymentBlocks) {
+    const block = await api.getBlock()
+    for (const [vault, deploymentBlock] of Object.entries(creditDeploymentBlocks)) {
+      if (block >= deploymentBlock) vaults.push(vault)
+    }
+  }
 
   if (factory) {
     const logs = await getLogs({
@@ -83,7 +99,10 @@ async function getCreditVaults(api) {
     })
     const known = new Set(vaults.map(addr => addr.toLowerCase()))
     logs.forEach(l => {
-      if (!known.has(l.proxy.toLowerCase())) vaults.push(l.proxy)
+      const key = l.proxy.toLowerCase()
+      if (known.has(key)) return
+      known.add(key)
+      vaults.push(l.proxy)
     })
   }
 
@@ -95,6 +114,7 @@ async function getCreditVaults(api) {
 
 async function getCreditVaultData(api) {
   const vaults = await getCreditVaults(api)
+  if (!vaults.length) return []
   const [tokens, strategies, contractValue] = await Promise.all([
     'address:token',
     'address:strategy',
