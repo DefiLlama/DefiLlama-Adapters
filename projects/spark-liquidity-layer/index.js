@@ -25,11 +25,15 @@ const almProxyFreezable = {
 
 const pauAlmProxies = {
   ethereum: {
-    spusdc: '0x8D719A830b00e5571db00D173505CD56c0Ec224a'
+    spusdc: '0x8D719A830b00e5571db00D173505CD56c0Ec224a',
+    spusdt: '0x982e90885e21cfDE0557A96bac1a65Fdafc0D29b',
+  },
+  arbitrum: {
+    spusdt: '0x6172A812bd36a7C21733bFc99991250E81768aaf',
   },
   xlayer: {
-    spusdc: '0xe6D5d041Fc5e7fDD0A53C13e78a1cc7e4ffCb667'
-  }
+    spusdc: '0xe6D5d041Fc5e7fDD0A53C13e78a1cc7e4ffCb667',
+  },
 }
 
 const mainnetAllocatorToTokens = {
@@ -45,28 +49,40 @@ const mainnetAllocatorToTokens = {
     ADDRESSES.ethereum.USDT,
     ADDRESSES.ethereum.USDC,
     ADDRESSES.ethereum.USDG,
+    '0x9f6F3991D525015a6F8CaF062C83b62fD3AC4436', // OUSD
     '0x09AA30b182488f769a9824F15E6Ce58591Da4781', // aEthLidoUSDS
     '0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c', // aEthUSDC
     '0x32a6268f9Ba3642Dda7892aDd74f1D34469A4259', // aEthUSDS
+    '0x23878914efe38d27c4d67ab83ed1b93a74d4086a', // aaveCoreUsdt
     '0x6a9DA2D710BB9B700acde7Cb81F10F1fF8C89041', // BUIDL-I
     '0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e', // USTB
-    '0x8c213ee79581Ff4984583C6a801e5263418C4b86', // JTSRY
+    '0x8c213ee79581Ff4984583C6a801e5263418C4b86', // JTRSY
     '0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b', // syrupUSDC
     '0x356B8d89c1e1239Cbbb9dE4815c39A1474d5BA7D', // syrupUSDT
     '0x779224df1c756b4EDD899854F32a53E8c2B2ce5d', // spPYUSD
     '0xe7dF13b8e3d6740fe17CBE928C7334243d86c92f', // spUSDT
     '0x377C3bd93f2a2984E1E7bE6A5C22c525eD4A4815', // spUSDC
+    '0x59275Fb72c8004F44BA44432e25082932Fd677f1', // spRLUSD
+    '0x6f335538257ef440F3c51e925a5C820f722a1F9F', // spUSDG
     '0x56A76b428244a50513ec81e225a293d128fd581D', // morpho Spark Blue Chip USDC Vault
     '0xc7CDcFDEfC64631ED6799C95e3b110cd42F2bD22', // morpho Spark Blue Chip USDT Vault v1
     '0xb0c424116172B55CbB6dD3136F5989F7959e5B91', // morpho Spark Blue Chip USDT Vault v2
     '0x14d60E7FDC0D71d8611742720E4C50E7a974020c', // Superstate's USCC
     '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // pyUSD
     '0x8292bb45bf1ee4d140127049757c2e0ff06317ed', // rlUSD
-    '0x23878914efe38d27c4d67ab83ed1b93a74d4086a', // aaveCoreUsdt
   ],
   [pauAlmProxies.ethereum.spusdc]: [
     ADDRESSES.ethereum.USDC,
-  ]
+    '0x377C3bd93f2a2984E1E7bE6A5C22c525eD4A4815', // spUSDC
+    '0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c', // aEthUSDC
+    '0x56A76b428244a50513ec81e225a293d128fd581D', // morpho Spark Blue Chip USDC Vault
+  ],
+  [pauAlmProxies.ethereum.spusdt]: [
+    ADDRESSES.ethereum.USDT,
+    '0xe7dF13b8e3d6740fe17CBE928C7334243d86c92f', // spUSDT
+    '0x23878914efe38d27c4d67ab83ed1b93a74d4086a', // aaveCoreUsdt
+    '0xb0c424116172B55CbB6dD3136F5989F7959e5B91', // morpho Spark Blue Chip USDT Vault v2
+  ],
 }
 
 const baseAllocatorToTokens = {
@@ -80,8 +96,13 @@ const baseAllocatorToTokens = {
 }
 
 const arbitrumAllocatorToTokens = {
-  [almProxy.arbitrum]: [ADDRESSES.arbitrum.USDC_CIRCLE, ADDRESSES.arbitrum.USDT],
+  [almProxy.arbitrum]: [
+    ADDRESSES.arbitrum.USDC_CIRCLE,
+    ADDRESSES.arbitrum.USDT,
+    '0x724dc807b04555b71ed48a6896b6F41593b8C637', // aArbUSDC
+  ],
   '0x2B05F8e1cACC6974fD79A673a341Fe1f58d27266': [ADDRESSES.arbitrum.USDC_CIRCLE],
+  [pauAlmProxies.arbitrum.spusdt]: [ADDRESSES.arbitrum.USDT],
 }
 
 const optimismAllocatorToTokens = {
@@ -105,9 +126,14 @@ const robinhoodAllocatorToTokens = {
   [almProxy.robinhood]: [ADDRESSES.robinhood.USDG],
 }
 
+const XLAYER_USDC = '0xB6CEceAB302E2E4948951eE7843FC24E92933061'
+
 const xlayerAllocatorToTokens = {
-  [almProxy.xlayer]: [ADDRESSES.xlayer.USDT],
-  [pauAlmProxies.xlayer.spusdc]: [ADDRESSES.xlayer.USDC]
+  [almProxy.xlayer]: [ADDRESSES.xlayer.USDT0, XLAYER_USDC],
+  [pauAlmProxies.xlayer.spusdc]: [
+    XLAYER_USDC,
+    '0xDb6C283f8026a2D1D69b90464011baFB0A1090F4', // morpho Spark Blue Chip USDC Vault v2
+  ],
 }
 
 const CONFIG = {
@@ -143,15 +169,15 @@ async function tvl(api) {
   const allTokens = Object.values(tokenRecords).flat()
   api.add(allTokens, balances)
 
-  if (api.chain === 'ethereum') {
-    // track anchorage allocation
-    const tvl = getExports('spark-anchorage', ['ethereum']).ethereum.tvl
-    const anchorageBalance = await tvl(api)
-    api.addBalances(anchorageBalance)
-  }
+  // if (api.chain === 'ethereum') {
+  //   // track anchorage allocation
+  //   const tvl = getExports('spark-anchorage', ['ethereum']).ethereum.tvl
+  //   const anchorageBalance = await tvl(api)
+  //   api.addBalances(anchorageBalance)
+  // }
 }
 
-module.exports.methodology = 'Counts the assets held by the Spark Liquidity Layer allocators (ALM Proxy, freezable ALM Proxy and PSM3) on each chain. Sky-minted USDS, sUSDS and DAI are excluded, and their SparkLend and Morpho positions are counted only to the extent third parties have borrowed against them; other supplied assets such as PYUSD, USDT and USDC are counted in full. spWETH is excluded as it backs Spark Savings ETH, which is counted under spark-savings. The Anchorage custody allocation is sourced off-chain.'
+module.exports.methodology = 'Counts the assets held by the Spark Liquidity Layer allocators (ALM Proxy, freezable ALM Proxy, PAU ALM Proxies and PSM3) on each chain. Sky-minted USDS, sUSDS and DAI are excluded, and their SparkLend and Morpho positions are counted only to the extent third parties have borrowed against them; other supplied assets such as PYUSD, USDT and USDC are counted in full. spWETH is excluded as it backs Spark Savings ETH, which is counted under spark-savings. The Anchorage custody allocation is sourced off-chain.'
 
 Object.keys(CONFIG).forEach((chain) => {
   module.exports[chain] = { tvl }
@@ -278,14 +304,14 @@ async function addMorphoBalances(api) {
     })
 
     const totals = marketsData.reduce(
-        (sum, current) => ({
-          borrowed: sum.borrowed + Number(current.totalBorrowAssets),
-          supplied: sum.supplied + Number(current.totalSupplyAssets),
-        }),
-        {
-          borrowed: 0,
-          supplied: 0,
-        },
+      (sum, current) => ({
+        borrowed: sum.borrowed + Number(current.totalBorrowAssets),
+        supplied: sum.supplied + Number(current.totalSupplyAssets),
+      }),
+      {
+        borrowed: 0,
+        supplied: 0,
+      },
     )
 
     const utilization = totals.borrowed / totals.supplied
@@ -381,6 +407,7 @@ async function addUniswapV4Balances(api) {
     api,
     owner: almProxy.ethereum,
     resolveUniV4: true,
+    blacklistedTokens: [ADDRESSES.ethereum.USDS, ADDRESSES.ethereum.sUSDS, ADDRESSES.ethereum.DAI],
   })
 }
 
