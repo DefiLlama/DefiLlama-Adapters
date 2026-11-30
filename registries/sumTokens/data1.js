@@ -772,7 +772,7 @@ module.exports = {
         ADDRESSES.arc.USDC,
         ADDRESSES.arc.WETH,
         ADDRESSES.arc.cirBTC,
-        "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38"
+        "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38" //XTEN token
       ]
     }
   },
