@@ -4456,6 +4456,18 @@ const configs = {
       ownTokens: [],
     },
   },
+  // wallets from docs.orca.so/governance/treasury. Left out: the Climate Fund (DrhE25wu..., set aside
+  // for donations), the undistributed fee account (CTgympSD...) and the initial ORCA source wallet (GjKxauMr...)
+  'treasury/orca': {
+    solana: {
+      owners: [
+        'DWo8SNtdBDuebAEeVDf7cWBQ6DUvoDbS7K4QTrQvYS1S', // Fee Treasury, most of its SOL is in stake accounts
+        'GwH3Hiv5mACLX3ufTw1pFsrhSPon5tdw252DBs4Rx4PV', // Community ORCA Treasury
+      ],
+      includeStakedSol: true,
+      ownTokens: ['orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE'], // ORCA
+    },
+  },
   'treasury/ovr': {
     ethereum: {
       owners: ['0x8c19cF0135852BA688643F57d56Be72bB898c411'],
