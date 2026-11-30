@@ -1,41 +1,24 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 // DeFiLlama TVL adapter for XAX V2 (XAUSD ERC-4626 vault), Ethereum mainnet.
 //
-// Count actual USDT in the vault,
-// less deferred treasury fees. Queued shares stay backed until assets are paid.
-// Vault totalAssets/reportedNav and MPC totalAssets/currentDebt include reported
-// strategy value, so they cannot measure onchain custody. Do not add them.
-// Strategy balances, including local MPC reserves, are outside this scope.
-//
-// Addresses are sourced from contracts/deployments/mainnet.json in the xax
-// repo. Update them here if the vault is redeployed.
+// TVL is the vault's NAV, the same figure the app shows. totalAssets() returns
+// reportedNav: USDT in the vault plus USDT allocated to the MPC strategy, which
+// is held off-chain and attested by the vault's NAV reporter. Deferred treasury
+// fees are already deducted from reportedNav.
 
 const VAULT = '0xd3dCB074C007DeB82b511E263d15966A05E6ef92'
-const USDT = ADDRESSES.ethereum.USDT
-
-function rawAmount(value) {
-  if ((typeof value !== 'string' && typeof value !== 'bigint') || !/^\d+$/.test(value)) {
-    throw new Error('Invalid raw USDT amount')
-  }
-  return BigInt(value)
-}
 
 async function tvl(api) {
-  // Pin recent/latest runs too, so a fee payout cannot mix cash and liability states.
-  await api.getBlock()
-  const [balance, pendingTreasuryFee] = await Promise.all([
-    api.call({ abi: 'erc20:balanceOf', target: USDT, params: [VAULT] }),
-    api.call({ abi: 'uint256:pendingTreasuryFee', target: VAULT }),
-  ])
-  const backing = rawAmount(balance) - rawAmount(pendingTreasuryFee)
-  return { [USDT]: (backing > 0n ? backing : 0n).toString() } // raw 6-dec USDT
+  const nav = await api.call({ abi: 'uint256:totalAssets', target: VAULT })
+  api.add(ADDRESSES.ethereum.USDT, nav)
 }
 
 module.exports = {
+  misrepresentedTokens: true,
   methodology:
-    'Counts onchain USDT held by the XAUSD vault contract, ' +
-    'less pending treasury fees. Queued redemptions remain included until paid. ' +
-    'All strategy balances, including MPC adapter reserves and external custody, are excluded.',
-  start: '2026-08-21', // V2 mainnet deploy block 25802758, 2026-08-21T09:57:47Z
+    'TVL is the XAUSD vault NAV from totalAssets(): USDT held by the vault plus USDT allocated ' +
+    'to the MPC strategy. Strategy funds are held off-chain and their value is attested ' +
+    'onchain by the vault NAV reporter. Deferred treasury fees are already excluded from NAV.',
+  start: '2026-08-21', // V2 mainnet deploy block 25802758
   ethereum: { tvl },
 }
