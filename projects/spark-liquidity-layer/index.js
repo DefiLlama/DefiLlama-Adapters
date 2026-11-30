@@ -169,12 +169,12 @@ async function tvl(api) {
   const allTokens = Object.values(tokenRecords).flat()
   api.add(allTokens, balances)
 
-  // if (api.chain === 'ethereum') {
-  //   // track anchorage allocation
-  //   const tvl = getExports('spark-anchorage', ['ethereum']).ethereum.tvl
-  //   const anchorageBalance = await tvl(api)
-  //   api.addBalances(anchorageBalance)
-  // }
+  if (api.chain === 'ethereum') {
+    // track anchorage allocation
+    const tvl = getExports('spark-anchorage', ['ethereum']).ethereum.tvl
+    const anchorageBalance = await tvl(api)
+    api.addBalances(anchorageBalance)
+  }
 }
 
 module.exports.methodology = 'Counts the assets held by the Spark Liquidity Layer allocators (ALM Proxy, freezable ALM Proxy, PAU ALM Proxies and PSM3) on each chain. Sky-minted USDS, sUSDS and DAI are excluded, and their SparkLend and Morpho positions are counted only to the extent third parties have borrowed against them; other supplied assets such as PYUSD, USDT and USDC are counted in full. spWETH is excluded as it backs Spark Savings ETH, which is counted under spark-savings. The Anchorage custody allocation is sourced off-chain.'
