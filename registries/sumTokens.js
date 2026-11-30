@@ -23890,6 +23890,16 @@ const configs = {
       "token": ADDRESSES.ethereum.WETH
     },
   },
+  "reinvote": {
+    "methodology": "TVL is the ETH held in the Reinvote AllocationPool contract: shares bought in open rounds plus prizes not yet claimed.",
+    "start": 1793923200,
+    "arbitrum": {
+      "owner": "0x92eD7756Ce4eF5171f1e6FEC32CE548e432787D8",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    }
+  },
   "relayChain": {
     "ethereum": {
       "tokens": [
