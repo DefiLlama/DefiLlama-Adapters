@@ -764,16 +764,26 @@ module.exports = {
       ]
     },
     "arc": {
-      "owners": [
-        "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
-        "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
-      ],
-      "tokens": [
-        ADDRESSES.arc.USDC,
-        ADDRESSES.arc.WETH,
-        ADDRESSES.arc.cirBTC,
-        "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38" //XTEN token
-      ]
+      "tvl": {
+        "owners": [
+          "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+        ],
+        "tokens": [
+          ADDRESSES.arc.USDC,
+          ADDRESSES.arc.WETH,
+          ADDRESSES.arc.cirBTC
+        ]
+      },
+      "staking": {
+        "owners": [
+          "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+        ],
+        "tokens": [
+          "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38" // XTEN, Extended's own token
+        ]
+      }
     }
   },
   "Duality": {
