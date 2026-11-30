@@ -247,13 +247,25 @@ const configs = {
       blockchains: {
         ethereum: {
           morpho: [
-            '0x5dc53a23AdC9f2Bed98de6F59F7F309a7c71FF2B',
-            '0xA2EAaD0D586cF9FD73bb2c09cF6A7E3e187D68cd',
-            '0x55C1B6e461a6334B567bAF0FEb5D728715446f05',
-            '0xBf29043164660C60A2a72Cd15FFe2304e87B6838',
-            '0x500aE64100D7DbDb640531085C2F5d40cDC8930D',
-            '0x3d5EcCb62974178236A768A7ef14D3ce468Fbe91',
-            '0xcf609F8327E68b42AF54F9D529b9f65d68038435',
+            '0x5dc53a23AdC9f2Bed98de6F59F7F309a7c71FF2B', // Wintermute USDC Prime
+            '0xA2EAaD0D586cF9FD73bb2c09cF6A7E3e187D68cd', // Wintermute USDC Select
+            '0x55C1B6e461a6334B567bAF0FEb5D728715446f05', // Pendle Ecosystem USDC
+            '0xBf29043164660C60A2a72Cd15FFe2304e87B6838', // Wintermute USDT Prime
+            '0x500aE64100D7DbDb640531085C2F5d40cDC8930D', // Wintermute USDT Select
+            '0x3d5EcCb62974178236A768A7ef14D3ce468Fbe91', // Wintermute Confidential WBTC
+            '0xcf609F8327E68b42AF54F9D529b9f65d68038435', // Pendle Ecosystem High Yield USDC
+          ],
+        },
+        base: {
+          erc4626: [
+            '0x4855B2756910b7525d5b466292c394669eE74E7e', // Amazon SuperVault
+            '0xC63374bf46d7a9654A96B14A3Dc363C92B26d5a3', // Meta SuperVault
+            '0x7778192c7e2c22A27c63D63485699888148d5919', // Microsoft SuperVault
+            '0x301a1CEB684d62833101B373Ab6c395349B24033', // Apple SuperVault
+            '0x02b12a394f0A98b80E53d85F6831041932F1b621', // SpaceX SuperVault
+            '0xaF0EdF09eC7f9357292F6bc6445a09Aa84a31FA7', // Tesla SuperVault
+            '0x363600AC7173e8D91BcfEe68D711bb93E992c110', // Alphabet SuperVault
+            '0xC441A2cc3a528B6312740448a70cC4D40F4d7BfC', // NVIDIA SuperVault
           ],
         },
       },
