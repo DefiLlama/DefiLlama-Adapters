@@ -28044,6 +28044,19 @@ const configs = {
       "logCalls": true
     },
   },
+  "tezex": {
+    "methodology": "Counts native XTZ and token balances held by TEZEX liquidity pool contracts on Tezos, including unclaimed fees held in the pools. Excludes Sirius and other third-party pools accessible through the TEZEX interface.",
+    "start": "2025-12-18",
+    "timetravel": false,
+    "tezos": {
+      "owners": [
+        "KT1VqphtqcszFRi9gzhLTgMBopDw1xQ1UzBd",
+        "KT1C9RPUSsF4pYuMWBCUM7UReuCqdivWqsMM",
+        "KT19FfCZgzcAuRxXxNRgAJ5i4pRtvBWFtGKH"
+      ],
+      "includeTezos": true
+    },
+  },
   "tezos-baking": {
     "methodology": "Liquidity on tezos' tzBTC-XTZ pair",
     "tezos": {
