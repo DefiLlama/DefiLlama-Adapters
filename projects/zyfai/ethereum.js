@@ -72,6 +72,7 @@ const COMPOUND_POOLS = {
     'Keyrock USDC V2': '0x04422053aDDbc9bB2759b248B574e3FCA76Bc145',
     'KPK ETH Prime': '0xBb50A5341368751024ddf33385BA8cf61fE65FF9',
     'Pendle Ecosystem USDC V2': '0x55C1B6e461a6334B567bAF0FEb5D728715446f05',
+    'Pendle Ecosystem High Yield USDC': '0xcf609F8327E68b42AF54F9D529b9f65d68038435',
     'KPK USDT Prime': '0x870F0BF29A25A40E7CC087cD5C53e70C11F2C8A8',
     'UltraYield USDT Core': '0x85F3d81a39dF458E45d5EA20f9EB937fAafd282f',
     'Kabu USDC': '0x54210d3f1A066413891AF9E17210E787d5C6e3f4',
@@ -127,6 +128,11 @@ const COMPOUND_POOLS = {
     WETH: '0x3A43AEC53490CB9Fa922847385D82fe25d0E9De7',
   };
   
+  // Share is priced on Llama (DETH). The Machine address is not.
+  const MAKINA_POOLS = {
+    DETH: '0x871aB8E36CaE9AF35c6A3488B049965233DeB7ed',
+  };
+
   // Aave V4 spokes that coins.llama.fi already prices. Counted like every other receipt token.
   const AAVE_V4_POOLS = {
     'Core USDC': '0x531E90a2376902DE8915789Fcc1075e3B0c153E7',
@@ -137,6 +143,7 @@ const COMPOUND_POOLS = {
   const allPoolTokens = [
     ...Object.values(AAVE_POOLS),
     ...Object.values(AAVE_V4_POOLS),
+    ...Object.values(MAKINA_POOLS),
     ...Object.values(COMPOUND_POOLS),
     ...Object.values(SPARK_POOLS),
     ...Object.values(ETHEREUM_MORPHO_POOLS),
