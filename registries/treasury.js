@@ -5493,6 +5493,20 @@ const configs = {
       ownTokens: ['0x0110B0c3391584Ba24Dbf8017Bf462e9f78A6d9F'],
     },
   },
+  // Squads vaults and Strategic Reserve wallets Sanctum lists on investors.sanctum.so (data/treasury.json, data/cloud.json).
+  // Left out: the Magna vesting contract How2rJVQ... (team and investor vesting)
+  'treasury/sanctum': {
+    solana: {
+      owners: [
+        '8JS6XsMPo2u3EyeeY3p2jvzHEhdUtCKgarHpJ3PAonyv', // Squads v4 vault A
+        'EeQmNqm1RcQnee8LTyx6ccVG9FnR8TezQuw2JXq2LC1T', // Squads v3 vault
+        '8VE2uJkoheDbJd9rCyKzfXmiMqAS4o1B3XGshEh86BGk', // Squads v4 vault B, Strategic Reserve wallet 1
+        'DEnpgmzoAGKXjRCGoLTALm91XMAw88q6npDHPRAmMQj1', // Strategic Reserve wallet 2
+      ],
+      ownTokens: ['CLoUDKc4Ane7HeQcPpE3YHnznRxhMimJ4MyaUqyHFzAu'], // SANC (formerly CLOUD)
+      blacklistedTokens: ['mcCLDanVw8RtbmzyCVpVx29xiGuRyN4mTpN3rZXRdxq'], // unidentified token with a live mint authority, not part of the treasury Sanctum reports
+    },
+  },
   'treasury/sandclock': {
     ethereum: {
       tokens: [
