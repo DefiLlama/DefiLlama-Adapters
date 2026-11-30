@@ -495,6 +495,19 @@ const configs = {
       owners: ['0xd16d904b68429b93f1dfcd837f61aedcd224e8f4'],
     },
   },
+  'treasury/aeon': {
+    base: {
+      owners: [
+        '0xf1e958db7d1e4c074377946018ad645db4fb158e', // Treasury Safe (3-of-3)
+        '0x67976cebb5266b50a08c0dcb676e03baf305e3a2', // deployer wallet, receives the swap fee
+      ],
+      ownTokens: ['0xbf8e8f0e8866a7052f948c16508644347c57aba3'], // AEON
+      tokens: [nullAddress, ADDRESSES.base.WETH, ADDRESSES.base.USDC, '0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB'], // aBasUSDC
+    },
+    solana: {
+      owners: ['8mjMdpdLLt8TPtBtghZmMGnVDAvDmsJZhkBypyDusnCY', 'E3WDuSNakCyA24hnFiqJQohZw4kehcSjxj2HpFSNycQn'],
+    },
+  },
   'treasury/aimstrong': {
     base: {
       tokens: [nullAddress],
