@@ -1,7 +1,6 @@
 const { getConfig, getCache, setCache, } = require('../cache')
-const axios = require('axios');
 const { getEnv } = require('../env')
-const { get } = require('../http')
+const { get, post } = require('../http')
 const sdk = require('@defillama/sdk')
 
 const abi = { getQualifiedUserInfo: 'function getQualifiedUserInfo(address _user) view returns ((bool locked, string depositAddress, string withdrawalAddress) info)' }
@@ -22,6 +21,37 @@ function isValidBitcoinAddress(addr) {
   }
 }
 
+// P2WPKH (bech32, BIP173) address of a 64 byte uncompressed secp256k1 public key (x || y)
+function p2wpkhAddress(pubKey) {
+  const key = Buffer.from(pubKey.replace(/^0x/, ''), 'hex')
+  if (key.length !== 64) throw new Error(`unexpected public key length: ${key.length}`)
+  const compressed = Buffer.concat([Buffer.from([key[63] & 1 ? 3 : 2]), key.subarray(0, 32)])
+  const hash160 = crypto.createHash('ripemd160').update(sha256(compressed)).digest()
+  const words = [0] // witness version 0
+  let acc = 0, bits = 0
+  for (const byte of hash160) {
+    acc = (acc << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      bits -= 5
+      words.push((acc >> bits) & 31)
+    }
+  }
+  const hrp = 'bc'
+  const values = [...[...hrp].map(c => c.charCodeAt(0) >> 5), 0, ...[...hrp].map(c => c.charCodeAt(0) & 31), ...words, 0, 0, 0, 0, 0, 0]
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+  let chk = 1
+  for (const v of values) {
+    const top = chk >> 25
+    chk = ((chk & 0x1ffffff) << 5) ^ v
+    for (let i = 0; i < 5; i++) if ((top >> i) & 1) chk ^= GEN[i]
+  }
+  chk ^= 1
+  const checksum = Array.from({ length: 6 }, (_, i) => (chk >> (5 * (5 - i))) & 31)
+  const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
+  return `${hrp}1${[...words, ...checksum].map(i => CHARSET[i]).join('')}`
+}
+
 module.exports = {
   btcfi_cdp: async () => {
     const target = "0x0000000000000000000000000000000000000100";
@@ -40,7 +70,7 @@ module.exports = {
     return btc
   },
   exsatCreditStaking: async () => {
-    const { data: response } = await axios.post('https://rpc-us.exsat.network/v1/chain/get_table_rows', {
+    const response = await post('https://rpc-us.exsat.network/v1/chain/get_table_rows', {
       json: true,
       code: "custody.xsat",
       scope: "custody.xsat",
@@ -168,6 +198,9 @@ module.exports = {
 
         while (hasMore) {
           const { addresses: data, has_more } = await get(`${API_URL}?limit=${BATCH_SIZE}&offset=${offset}`);
+          if (!Array.isArray(data)) throw new Error(`lombard: bad address page at offset ${offset}`)
+          if (has_more && data.length < BATCH_SIZE)
+            throw new Error(`lombard: short page (${data.length}) at offset ${offset} with has_more set`)
           const newAddresses = data.map(a => a.btc_address);
 
           allAddresses.push(...newAddresses);
@@ -190,8 +223,8 @@ module.exports = {
     const API_URL = 'https://dashboard.pumpbtc.xyz/api/dashboard/asset/tokenowners'
     return getConfig('pumpbtc/v2', undefined, {
       fetcher: async () => {
-        const { data } = await axios.get(API_URL)
-        return data.data.bitcoin.owners
+        const { data } = await get(API_URL)
+        return data.bitcoin.owners
       }
     })
   },
@@ -208,9 +241,17 @@ module.exports = {
     //   "bc1qyghykrhmkk5ztn4l5pjaqywpsxkg6e9rdm22mt",
     //   "bc1q04phgdeyx7nneh2ux4ynxhew4vwqfduk3wt6hc"
     // ]
-    const API_URL = 'https://api.tbtcscan.com/tbtc/proof-of-funds'
-    const { wallets } = await getConfig('tbtc/wallets', API_URL)
-    return wallets.filter(i => +i.walletBitcoinBalance > 0).map(wallet => wallet.walletBitcoinAddress)
+    // api.tbtcscan.com was retired, each wallet registry group of the Threshold subgraph is a tBTC wallet
+    return getConfig('tbtc/subgraph-wallets', undefined, {
+      fetcher: async () => {
+        const query = `query { randomBeaconGroups(first: 1000, orderBy: createdAt, orderDirection: desc) { id isWalletRegistry groupPublicKey { pubKey } } }`
+        const { data, errors } = await post('https://api.threshold.network/subgraph/mainnet', { query })
+        const groups = data?.randomBeaconGroups
+        if (errors?.length || !groups?.length) throw new Error('tbtc: bad subgraph response')
+        if (groups.length >= 1000) throw new Error('tbtc: 1000 groups reached, add pagination')
+        return groups.filter(i => i.isWalletRegistry).map(i => p2wpkhAddress(i.groupPublicKey.pubKey))
+      }
+    })
   },
   exsatBridge: async () => {
     const API_URL = 'https://raw.githubusercontent.com/exsat-network/exsat-defillama/refs/heads/main/bridge-bitcoin.json'
@@ -226,7 +267,7 @@ module.exports = {
       let hasMore = true;
 
       while (hasMore) {
-        const { data: response } = await axios.post(API2_URL, {
+        const response = await post(API2_URL, {
           "json": true,
           "code": "brdgmng.xsat",
           "scope": custody_id,
@@ -266,8 +307,7 @@ module.exports = {
   btnx: async () => {
     const staticAddresses = await getConfig('btnx', undefined, {
       fetcher: async () => {
-        const { data } = await axios.get('https://sidecar.botanixlabs.com/api/addressList', {
-        })
+        const data = await get('https://sidecar.botanixlabs.com/api/addressList')
         return data.map(address => address)
       }
     })
@@ -289,17 +329,19 @@ module.exports = {
   binanceFetcher: async () => {
     const staticAddresses = await getConfig('binance-cex/btc', undefined, {
       fetcher: async () => {
-        const { data } = await axios.get('https://www.binance.com/bapi/apex/v1/public/apex/market/por/address')
-        return data.data.filter(i => i.network === 'BTC').map(item => item.address)
+        const { data } = await get('https://www.binance.com/bapi/apex/v1/public/apex/market/por/address')
+        return data.filter(i => i.network === 'BTC').map(item => item.address)
       }
     })
-    return Array.from(new Set(staticAddresses))
+    // listed in Binance PoR snapshot (2026-10-31, Ceffu custody) but missing from the PoR api
+    const extraAddresses = ['bc1qcpkpym5d3k4pjgz9dwk3xnasefgshd3nq5js0s']
+    return Array.from(new Set([...staticAddresses, ...extraAddresses]))
   },
   vishwa: async () => {
     const staticAddresses = await getConfig('vishwa', undefined, {
       fetcher: async () => {
-        const { data } = await axios.get('https://vault.vishwalab.com/vapi/btc/address')
-        return data.data
+        const { data } = await get('https://vault.vishwalab.com/vapi/btc/address')
+        return data
       }
     })
     return Array.from(new Set(staticAddresses))
@@ -307,7 +349,7 @@ module.exports = {
   yala: async () => {
     const staticAddresses = await getConfig('yala/bitcoin', undefined, {
       fetcher: async () => {
-        const { data } = await axios.get('https://raw.githubusercontent.com/yalaorg/yala-defillama/refs/heads/main/config.json')
+        const data = await get('https://raw.githubusercontent.com/yalaorg/yala-defillama/refs/heads/main/config.json')
         return data.bitcoin
       }
     })

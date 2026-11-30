@@ -3,6 +3,16 @@ const { uniV3Export } = require('../projects/helper/uniswapV3')
 const { buildProtocolExports } = require('./utils')
 
 const uniV3Configs = {
+  'peddleswap-v3': {
+    start: '2026-09-12',
+    methodology: 'Token balances in PeddleSwap V3 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from factory PoolCreated events.',
+    robinhood: { factory: '0xd0E25fD59A18f9728E11A04a24CaF0982231cf95', fromBlock: 61044184 },
+    base: { factory: '0x8f5890e843C89a7f963ecdEFF84D0900518AE106', fromBlock: 51852483 },
+    arc: { factory: '0x94C0883ec4A24BD69610bdD408Fd8263119827A2', fromBlock: 23924352 },
+    anubi: { factory: '0xE645978542a389697c235763DacD2eb960295656', fromBlock: 18380937 },
+    bsc: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 136324000 },
+    elysium: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 12498620 },
+  },
   'bbbfi-swap-v3': {
     methodology: 'Token balances in BBBFi-owned V3 pools on XDC and BSC, discovered from factory PoolCreated events. Tokens retain their original chain and address for DefiLlama pricing. Staked position NFTs are not counted a second time; reward budgets and bridge reserves are excluded.',
     xdc: { factory: '0x5037e5B64B677311Ed5332eee7b8C766fFe24088', fromBlock: 106991944 },
@@ -130,6 +140,7 @@ const uniV3Configs = {
     },
   },
   'alienbase-v3': {
+    methodology: 'Token balances in Alien Base V3 pools, including liquidity managed by the vaults.',
     base: {
       factory: '0x0Fd83557b2be93617c9C1C1B6fd549401C74558C',
       fromBlock: 7150708,
@@ -241,6 +252,12 @@ const uniV3Configs = {
     moonbeam: {
       factory: '0xd118fa707147c54387b738f54838ea5dd4196e71',
       fromBlock: 3579833,
+    },
+  },
+  'bitblocks-finance-v3': {
+    bsc: {
+      factory: '0xa83f730fd076574f9ad6b54af653ab9e4743d3ac',
+      fromBlock: 127693063,
     },
   },
   'bitswap-bb-v3': {
@@ -378,6 +395,7 @@ const uniV3Configs = {
       factory: '0xfb8Ed3485EfA29a0e4bed93351dD51B59fC4b0f0',
       fromBlock: 23739977,
       isAlgebra: true,
+      customPools: true,
     },
   },
   'dackieswap': {
@@ -670,10 +688,12 @@ const uniV3Configs = {
     era: {
       factory: '0x1153D1d27A558471eF051c5D2D075d7D07B84A07',
       fromBlock: 31199635,
+      permitFailure: true,
     },
     berachain: {
       factory: '0xCaca5910586473646F294d8FA5530cA9E8E3fc38',
       fromBlock: 782955,
+      permitFailure: true,
     },
   },
   'honeypop': {
@@ -971,10 +991,15 @@ const uniV3Configs = {
   },
   'morpheus': {
     start: '2026-08-13',
-    methodology: 'Counts tokens locked in Algebra Integral concentrated liquidity pools created by the Morpheus factory on Robinhood Chain.',
+    methodology: 'Counts tokens locked in Algebra Integral concentrated liquidity pools created by the Morpheus factory on Robinhood Chain and BSC.',
     robinhood: {
       factory: '0x10253594A832f967994b44f33411940533302ACb',
       fromBlock: 35371149,
+      isAlgebra: true,
+    },
+    bsc: {
+      factory: '0x2D071bA94C32A8a9bA594771EbF628b2b48b4389',
+      fromBlock: 131415661,
       isAlgebra: true,
     },
   },
@@ -1196,6 +1221,10 @@ const uniV3Configs = {
       factory: '0xE0c4ceb92d08CA985bB70fe0a22fEb121A9854A8',
       fromBlock: 15761673,
     },
+    elysium: {
+      factory: '0x29cd8852FF040CfE74fb20277A121eD1293AFb41',
+      fromBlock: 61399,
+    }
   },
   'reservoir-tools-v3': {
     abstract: {
@@ -1216,6 +1245,10 @@ const uniV3Configs = {
       factory: '0x91e1B99072f238352f59e58de875691e20Dc19c1',
       fromBlock: 43939793,
     },
+  },
+  'rocketswap-anubis-v3': {
+    methodology: 'TVL is the value of tokens held in RocketSwap V3 liquidity pools on Anubis.',
+    anubi: { factory: '0xbf1b0e9878e782c799010454c1A65ACd334f666F', fromBlock: 16113175 },
   },
   'satsuma': {
     citrea: {
@@ -1933,6 +1966,43 @@ const uniV3Configs = {
   'vetrade-v3': {
     start: '2026-10-11',
     vechain: { factory: '0xc2faf0f48fb7763b28e6f7e415c50b360cc1a096', fromBlock: 26117867 },
+  },
+  'camelot-v4': {
+    start: '2025-10-21', // factory deployed at block 391829824 (2025-10-21 10:16 UTC)
+    methodology: 'Value of the tokens held in the Camelot V4 (Algebra Integral) pools on Arbitrum, discovered from the factory Pool events.',
+    arbitrum: { factory: '0xBefC4b405041c5833f53412fF997ed2f697a2f37', fromBlock: 391829824, isAlgebra: true },
+  },
+  'theorem': {
+    // https://app.theorem.markets/markets, Algebra Integral fork; all pools come from the factory Pool event (no custom-deployer pools)
+    methodology: 'Value of the tokens held in the Theorem (Algebra Integral) pools on Ethereum, discovered from the factory Pool events.',
+    ethereum: { factory: '0xd265f57c36AC60d3F7931eC5c7396966F0C246A7', fromBlock: 24924425, isAlgebra: true },
+  },
+  'vectaswap': {
+    arbitrum: { factory: '0xe84FA17C2Ea423E0dea3C986EE3E1560D684bb2d', fromBlock: 518470299},
+    base: { factory: '0xe84FA17C2Ea423E0dea3C986EE3E1560D684bb2d', fromBlock: 53245146}
+  },
+  'arkhampad': {
+    methodology: 'TVL is the value of tokens held in ArkhamPad launch pools (Uniswap v3 style pools created by the ArkhamPad factory on Elysium). Launch liquidity is locked forever.',
+    elysium: { factory: '0x75656d8d2A59293DBdA4178F11Af6EE506ef60dD', fromBlock: 65264 },
+  },
+  'kalos-dex': {
+    // Kalos DEX (https://www.kalos.fun): the canonical Uniswap V3 contracts deployed unmodified by Kalos, https://www.kalos.fun/learn/contracts
+    start: '2026-11-05',
+    methodology: 'TVL is the tokens held in Kalos DEX pools, the Uniswap V3 pools created by the Kalos factory (found from its PoolCreated events).',
+    elysium: { factory: '0x8C60243181370bDA9A7d1a45b1249A8263da0158', fromBlock: 915221 },
+  },
+  'stockiumswap': {
+    start: '2026-10-29',
+    methodology: 'TVL is the tokens held in StockiumSwap pools, the Uniswap V3 pools created by the StockiumSwap factory on Elysium (found from its PoolCreated events).',
+    elysium: { factory: '0x4F66184A9FFabB7f7071D590C2c48DEDf41676f4', fromBlock: 42214 },
+  },
+  'owlswap': {
+    methodology: 'Counts the tokens held by every OwlSwap V3 pool on BSC, Optimism, Polygon, Avalanche and Robinhood, discovered from the factory PoolCreated events.',
+    bsc: { factory: '0x8d33DA172e5A27C9661286Ef1c9740de87Aa2F7B', fromBlock: 130483251 },
+    optimism: { factory: '0xe243794F0B40C9C98713be5a07F2eEbA61964fCc', fromBlock: 159700584 },
+    polygon: { factory: '0xe243794F0B40C9C98713be5a07F2eEbA61964fCc', fromBlock: 97534340 },
+    avax: { factory: '0xa03242Dd1e91f54A2104fC6F7D6e6745A9553503', fromBlock: 100681552 },
+    robinhood: { factory: '0x67CCfaCA25248cd5cC9efe4c40cDc4AB8a6a49CD', fromBlock: 118454762 },
   },
 }
 

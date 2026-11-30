@@ -83,7 +83,7 @@ const configs = {
   },
   'capyfi': {
     lac: { comptroller: '0x123Abe3A273FDBCeC7fc0EBedc05AaeF4eE63060', cether: '0x465ebfceb3953e2922b686f2b4006173664d16ce' },
-    ethereum: { comptroller: '0x0b9af1fd73885aD52680A1aeAa7A3f17AC702afA', cether: '0x37DE57183491Fa9745d8Fa5DCd950f0c3a4645c9', blacklistedTokens: ['0xbaa6bc4e24686d710b9318b49b0bb16ec7c46bfa'] },
+    ethereum: { comptroller: '0x0b9af1fd73885aD52680A1aeAa7A3f17AC702afA', cether: '0x37DE57183491Fa9745d8Fa5DCd950f0c3a4645c9', blacklistedTokens: ['0xbaa6bc4e24686d710b9318b49b0bb16ec7c46bfa', '0xed025a9fe4b30bcd68460bca42583090c2266468'] },
     wc: { comptroller: '0x589d63300976759a0fc74ea6fA7D951f581252D7', cether: '0xaAd91abe333c4536FFbF02b83daBaB49C9Aa23ed' },
     base: { comptroller: '0x00dc4965916e03A734190fA382633657c71f867E', cether: '0x654A9003Cb09ab8050D4Fdba12F4c5d3C60A548e' },
   },
@@ -540,7 +540,11 @@ const configs = {
         // comptroller reverts on getAllMarkets since mid-2026; market list read at merlin block 28744793
         markets: ['0xE3b51F15dc086fbA15426B8D42b4CD6FeB46968e', '0x8b180546d38F437273D1B71c4b9cA6Fc44E16425', '0x4409BF9EC77c8c6607Fe00E373df3B99d529A976', '0xF60e9c878FAb7555D30e0AE52Fe5e2870CaF2f23', '0xc3190A4e6A989b84F8a20c84C9ddD7eF5b1D4540', '0xba36B01387eF05C2E77f133366A891721012e338'],
       },
-      { comptroller: '0xe7464Caa3fD31A1A8B458a634e72F94A00695d17' },
+      {
+        comptroller: '0xe7464Caa3fD31A1A8B458a634e72F94A00695d17',
+        // this comptroller reverts on getAllMarkets too; market list read at merlin block 28744793
+        markets: ['0x119ba862B59427a05d2a7157F4b8142CeE2f7Db3', '0xa35FAFDA03705Cf918db97fcB615dEb30E8DCb53', '0x59D62c0Be90210b13AB9B393d4Bf22bA55E4f745', '0xfC9060207617df24d0D42857f2161b24e3cF1639', '0xeAF03Ac94db4AE00a91df86EcB5f3c9dbb9FE433', '0xcb953b765b74f9476ca9Ebc10f3ba8e2EaeCe3f8'],
+      },
     ],
   },
   'keom': {
@@ -627,7 +631,6 @@ const configs = {
       { comptroller: '0xB08A309eFBFFa41f36A06b2D0C9a4629749b17a2' },
       { comptroller: '0xBd82D36B9CDfB9747aA12025CeCE3782EDe767FE' },
       { comptroller: '0xF1ABd146B4620D2AE67F34EA39532367F73bbbd2' },
-      { comptroller: '0xBd82D36B9CDfB9747aA12025CeCE3782EDe767FE' },
       { comptroller: '0x59013D8a77D656777329D74ea1C88DA796005F1B' },
     ],
     arbitrum: [
@@ -649,6 +652,26 @@ const configs = {
   },
   'kyros-finance': {
     robinhood: [{ comptroller: '0x5f3Da5a8bCF26011e95CA2D03aFc6E0C54D4F0c9', cether: '0x73940Df7412C3c04aF3975BE26652B467BAE65A3' }],
+  },
+  'kinetixdao': {
+    methodology: 'TVL counts the underlying tokens (KKUB and USDT) held as cash by every market listed by the KINETIXDAO Comptroller on KUB Chain, i.e. supplied minus borrowed. Native KUB is wrapped to KKUB by the gateway before it is supplied, so it is counted as KKUB. Borrowed counts the totalBorrows of each market and is not included in TVL.',
+    start: '2026-10-08',
+    bitkub: [{comptroller: '0xc5DD9f1cE32f19C0a76a924F681914A8D10E8008'},]
+  },
+  'mimas-finance': {
+    // borrowed zeroed out (isInsolvent empties the borrowed bucket)
+    cronos: {
+      comptroller: '0xdD8c94211dD19155EFFbd57EAb6D4e0DE31A3b9E', cether: '0xff024211741059a2540b01f5Be2e75fC0c1b3d82', isInsolvent: true,
+      staking: ['0x268E2E1e5a465034Ee5742DA578feb41B228ad7B', '0x10C9284E6094b71D3CE4E38B8bFfc668199da677'],
+    },
+  },
+  'kilolend': {
+    methodology: 'This gets the total value locked in KiloLend',
+    bitkub: { comptroller: '0x42f098E6aE5e81f357D3fD6e104BAA77A195133A', cether: '0x0cA8DaD1e517a9BB760Ba0C27051C4C3A036eA75' },
+    klaytn: { comptroller: '0x2591d179a0B1dB1c804210E111035a3a13c95a48', cether: '0x2029f3E3C667EBd68b1D29dbd61dc383BdbB56e5' },
+  },
+  'aurumlend': {
+    arc: { comptroller: '0x966168Ecd30bf368acB7d18f1c64afEE34941233', }
   }
 }
 

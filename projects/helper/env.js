@@ -35,9 +35,11 @@ const DEFAULTS = {
   LULO_API_KEY: '',
   TRON_RPC: 'https://api.trongrid.io',
   TRON_WALLET_RPC: 'https://api.trongrid.io',
+  TRON_EVM_WHITELISTED_RPC: 'https://api.trongrid.io/jsonrpc,https://tron-rpc.publicnode.com/jsonrpc',
   MOVE_RPC: 'https://mainnet.movementnetwork.xyz',
   SUPRA_RPC: 'https://rpc-mainnet.supra.com',
   IOTA_RPC: "https://api.mainnet.iota.cafe",
+  DARWINIA_RPC: "https://rpc.darwinia.network",
   MEGAETH_ARCHIVAL_RPC: 'https://megaeth.blockscout.com/api/eth-rpc',
   SHIDO_RPC: 'https://shidoscan.net/api/eth-rpc',
   ACE_RPC: 'https://explorer-endurance.fusionist.io/api/eth-rpc',
@@ -57,8 +59,8 @@ const DEFAULTS = {
   SORA_RPC: 'https://mof2.sora.org',
   POLKADOT_RELAY_RPC: 'https://rpc.polkadot.io,https://polkadot-rpc.publicnode.com,https://dot-rpc.stakeworld.io',
   POLKADOT_ASSETHUB_RPC: 'https://polkadot-asset-hub-rpc.polkadot.io,https://statemint.api.onfinality.io/public',
-  HYDRATION_RPC: 'https://rpc.hydradx.cloud',
-  BLOCKFROST_PROJECT_ID: 'mai'+'nnetBfkdsCOvb4BS'+'VA6pb1D43ptQ7t3cLt06',
+  HYDRATION_SUBSTRATE_RPC: 'https://hydration-rpc.n.dwellir.com,https://rpc.sin.hydration.cloud', // rpc.hydradx.cloud answers 521
+  BLOCKFROST_PROJECT_ID: 'mai'+'nnetkI9zWvNxCmBGj2o3'+'afH8b0MYqkmX4xJS',
   FUEL_CUSTOM_RPC: 'https://mainnet.fuel.network/v1/graphql',
   TATUM_PUBLIC_API_KEY: "t-" + "698992414f6f4e3435d62161" + "-3d94ca2d70024efdaf3ca6fd",
   KEETA_RPC: "https://rep1.main.network.api.keeta.com/api",
@@ -75,19 +77,43 @@ const DEFAULTS = {
   // explorer.arc.io/api/eth-rpc answers every programmatic request with HTTP 403.
   ARC_ARCHIVAL_RPC: 'https://rpc.arc-scan.org,https://rpc.blockdaemon.mainnet.arc.io,https://rpc.nodeflare.app/arc/public', // public archive fallbacks; use <=100k-block log ranges
   // Arc is not in the SDK Multicall3 deployment map; canonical Multicall3 is deployed there.
-  ARC_MULTICALL_CHUNK_SIZE: '50',
+  // 300 calls per batch return the same results as 50 on drpc, rpc.mainnet.arc.io and blockdaemon (3000 x positions()),
+  // with 6x fewer requests: lift-v1, argus-world and the uniswap v3/v4 listings each sent 1000+ per run at 50.
+  ARC_MULTICALL_CHUNK_SIZE: '300',
   // Bitcoin Swap (482120): canonical Multicall3 is not deployed; this is the verified Multicall3 deployment on the chain.
   BTCWCHAIN_RPC: 'https://rpc.btcw.tech',
   BTCWCHAIN_RPC_CHAIN_ID: '482120',
   BTCWCHAIN_RPC_MULTICALL: '0xA0093EA76633A983364cb2582959870eaffDdea0',
+  ZILLIQA_RPC_MULTICALL: '0xcA11bde05977b3631167028862bE2a173976CA11',
   RLS_ARCHIVAL_RPC: 'https://mainnet-archive.rayls.com',
   CRONOS_RPC: 'https://evm.cronos.org,https://rpc.vvs.finance,https://cronos.drpc.org,https://cronos.rpc.sentio.xyz,https://evm-cronos.crypto.org',
+  // the SDK defaults cronos to 50 calls per batch; 300 works now (1500 x allPairs + getReserves, same results) and
+  // cuts requests 6x for the uni-v2 forks there (VVS, MM Finance: 1300-2800 requests per run). A batch that is
+  // too heavy is split by the SDK and retried, so this is never worse than 50.
+  CRONOS_MULTICALL_CHUNK_SIZE: '300',
   // chains with no provider in the SDK providers list (chainid.network RPCs)
   AREA_RPC: 'https://mainnet-rpc.areum.network,https://mainnet-rpc2.areum.network', // Areum Network, chainId 463
   BCYPHER_RPC: 'https://mainapi.bchscan.io', // BC Hyper Chain, chainId 3030
   // p2p/everstake neon proxies are gone (dns), thirdweb refuses the chain; blockscout's eth-rpc proxy still serves it
   NEON_EVM_RPC: 'https://neon.blockscout.com/api/eth-rpc',
+  ETN_RPC: 'https://blockexplorer.electroneum.com/api/eth-rpc',
   THORCHAIN_LCD: 'https://gateway.liquify.com/chain/thorchain_api',
+  INITIA_LCD: 'https://rest.initia.xyz',
+  LUXA_LCD: 'https://api.luxaecosystem.xyz,https://luxaecosystem.alwaysdata.net',
+  // mainnet.telos.net/evm now serves a 404 or an HTML page with HTTP 200, which the sdk treats as a successful call with a null result; rpc1.eu.telos.net hangs
+  TELOS_RPC: 'https://rpc.telos.net,https://rpc1.us.telos.net/evm,https://telos.drpc.org,https://public.1rpc.io/telos/evm',
+  TELOS_RPC_MULTICALL_V3: '0x4E06d6ec4a3A90790edee253C8BF098bbb4F51E5',
+  // Somnia Tokyo, chainId 50321 - separate mainnet chain from Somnia (5031), not in the SDK providers list
+  SOMNIA_TOKYO_RPC: 'https://api.tokyo.infra.mainnet.somnia.network',
+  SOMNIA_TOKYO_RPC_MULTICALL_V3: '0xcA11bde05977b3631167028862bE2a173976CA11',
+  // Viction: canonical Multicall3 is deployed (since block 87169904) but missing from the SDK deployment map, so every call went out as a single eth_call.
+  // The SDK map entry is added too; drop this line once that sdk version is in use, the map also knows the deployment block.
+  TOMOCHAIN_RPC_MULTICALL_V3: '0xcA11bde05977b3631167028862bE2a173976CA11',
+  // evm.mantrachain.io pruned its block results ("height N is not available, lowest height is 19.7M"), so logs before that only come from the archive node
+  MANTRA_ARCHIVAL_RPC: 'https://evm.archive.mantrachain.io,https://blockscout.mantrascan.io/api/eth-rpc',
+  // Elysium (chainId 99901): the SDK only knows rpc.elysium.kinetiq.xyz, which answers 429 to a single adapter run
+  ELYSIUM_RPC: 'https://elysium.drpc.org,https://rpc.elysium.kinetiq.xyz',
+  KUSAMA_ASSETHUB_SUBSTRATE_RPC: 'https://kusama-asset-hub-rpc.polkadot.io,https://statemine.api.onfinality.io/public',
 }
 
 const ENV_KEYS = [
@@ -124,6 +150,7 @@ const ENV_KEYS = [
   'HIRO_API_KEY',
   'APTOS_API_KEY',
   'CANTON_API', // <base url>?key=<api key>
+  'LLAMA_VERIFIED_API',
 ]
 
 Object.keys(DEFAULTS).forEach(i => {
