@@ -281,10 +281,10 @@ async function tvl (api) {
   const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
   const accounts = await getAccounts(api, factory, isCurrentRun)
 
-  // Account version 1 has a stored state of all assets, and can be fetched using generateAssetData()
-  // Account version 2 has no such stored state, and must be fetched with external api calls.
+  // Margin accounts (versions 1, 3 and 5) have a stored state of all assets, and can be fetched using generateAssetData()
+  // Spot accounts (versions 2 and 4) have no such stored state, and must be fetched with external api calls.
   const versions = await api.multiCall({abi: 'function ACCOUNT_VERSION() view returns (uint256)', calls: accounts, permitFailure: true });
-  const v1Accounts = accounts.filter((_, i) => versions[i] === '1' || versions[i] === '3');
+  const v1Accounts = accounts.filter((_, i) => versions[i] === '1' || versions[i] === '3' || versions[i] === '5');
   const v2Accounts = accounts.filter((_, i) => versions[i] === '2' || versions[i] === '4');
 
   // This endpoint uses the following logic:
