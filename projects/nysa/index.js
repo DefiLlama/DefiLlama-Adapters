@@ -7,7 +7,7 @@ const kvaultIdl = require('../gauntlet/kvault-idl.json')
 const PROGRAM = 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD'
 const VAULT_PROGRAM = 'KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd'
 const MARKET = 'F4uLsGZT4YnHDcemtoYDz2LBZKLmwTB1wzkwS6oqygvy'
-// Live market and vault configuration: https://github.com/Nysa-Finance/nysa-frontend/blob/main/src/config.js
+// Live market and vault configuration: https://github.com/Nysa-Finance/nysa-frontend/blob/main/shared/config.js
 const RESERVES = [
   ['rpTGWR3JDjjPfXLCg5Fx1GpSdUxPt1pxW7fwXGUT6js', 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6'], // USDY
   ['GQr5hXuRgHAmguh6EqcpeJXrMyqCQch4P6XkSvawwNk2', ADDRESSES.solana.USDC],
@@ -16,14 +16,14 @@ const RESERVES = [
 const VAULTS = [
   ['2Qxsj1hi95avkp7sANDmbVT5TwqRPGsutuvJasJK9xL7', ADDRESSES.solana.USDC], // RWA Prime
 ]
-const EMPTY_ALLOCATION = '11111111111111111111111111111111'
+const Q60 = 1n << 60n
 const coder = new BorshAccountsCoder(kaminoIdl)
 const vaultCoder = new BorshAccountsCoder(kvaultIdl)
 
 /**
  * Load Nysa's reserves and reject missing or mismatched on-chain accounts.
  * @param {object} api DefiLlama chain API used for Solana account reads.
- * @returns {Promise<object[]>} Decoded reserves with verified program, market, and mint.
+ * @returns {Promise<object[]>} Decoded reserves with verified program, market, and mint, in RESERVES order.
  */
 async function getReserves(api) {
   const accounts = await getMultipleAccounts(RESERVES.map(([address]) => address), { api })
@@ -58,30 +58,19 @@ async function getVaults(api) {
 }
 
 /**
- * Collect vault positions in reserves outside Nysa's market. Positions in Nysa's own reserves are skipped,
- * because those reserves' supply vaults and debt are already counted.
+ * Load reserves and vaults, with the vaults' cToken balance in each of Nysa's reserves.
  * @param {object} api DefiLlama chain API used for Solana account reads.
- * @param {object[]} vaults Decoded vault states.
- * @returns {Promise<{ reserve: object, ctokens: bigint }[]>} External reserves with the vaults' combined cToken balance.
+ * @returns {Promise<{ reserves: { reserve: object, vaultCtokens: bigint }[], vaults: object[] }>} Decoded accounts.
  */
-async function getExternalAllocations(api, vaults) {
-  const own = new Set(RESERVES.map(([address]) => address))
+async function load(api) {
+  const [reserves, vaults] = await Promise.all([getReserves(api), getVaults(api)])
   const ctokens = {}
   for (const vault of vaults)
     for (const { reserve, ctokenAllocation } of vault.vaultAllocationStrategy) {
       const address = reserve.toString()
-      if (address === EMPTY_ALLOCATION || own.has(address) || ctokenAllocation.isZero()) continue
       ctokens[address] = (ctokens[address] ?? 0n) + BigInt(ctokenAllocation.toString())
     }
-
-  const addresses = Object.keys(ctokens)
-  const accounts = await getMultipleAccounts(addresses, { api })
-  return addresses.map((address, i) => {
-    const account = accounts[i]
-    if (!account) throw new Error(`Nysa: missing vault reserve ${address}`)
-    if (account.owner.toString() !== PROGRAM) throw new Error(`Nysa: unexpected program owner for vault reserve ${address}`)
-    return { reserve: coder.decode('Reserve', account.data), ctokens: ctokens[address] }
-  })
+  return { reserves: reserves.map((reserve, i) => ({ reserve, vaultCtokens: ctokens[RESERVES[i][0]] ?? 0n })), vaults }
 }
 
 /**
@@ -89,11 +78,11 @@ async function getExternalAllocations(api, vaults) {
  * @param {bigint} amount Reserve amount in raw token units.
  * @param {bigint} ctokens cToken balance.
  * @param {object} reserve Decoded reserve.
- * @returns {string} Share in raw token units, truncated.
+ * @returns {bigint} Share in raw token units, truncated.
  */
 function share(amount, ctokens, reserve) {
   const supply = BigInt(reserve.collateral.mintTotalSupply.toString())
-  return supply > 0n ? (amount * ctokens / supply).toString() : '0'
+  return supply > 0n ? amount * ctokens / supply : 0n
 }
 
 /**
@@ -102,39 +91,50 @@ function share(amount, ctokens, reserve) {
  * @returns {bigint} Outstanding debt.
  */
 function debtOf(reserve) {
-  return BigInt(reserve.liquidity.borrowedAmountSf.toString()) / (1n << 60n)
+  return BigInt(reserve.liquidity.borrowedAmountSf.toString()) / Q60
 }
 
 /**
- * Sum underlying tokens held in the reserves' liquidity supply vaults, plus vault tokens not deployed into them.
+ * Vault AUM plus the market's supply vault balances, counting vault deposits into the market once.
  * @param {object} api DefiLlama chain API receiving raw token balances.
- * @returns {Promise<object>} Vault balances, excluding borrowed-out tokens.
+ * @returns {Promise<object>} Token balances.
  */
 async function tvl(api) {
-  const [reserves, vaults] = await Promise.all([getReserves(api), getVaults(api)])
-  // Idle vault tokens by the vault's own accounting, which leaves out reward tokens not yet paid into the vault.
-  vaults.forEach(vault => api.add(vault.tokenMint.toString(), vault.tokenAvailable.toString()))
-  for (const { reserve, ctokens } of await getExternalAllocations(api, vaults))
-    api.add(reserve.liquidity.mintPubkey.toString(), share(BigInt(reserve.liquidity.availableAmount.toString()), ctokens, reserve))
-  return sumTokens2({ api, tokenAccounts: reserves.map(reserve => reserve.liquidity.supplyVault.toString()) })
+  const { reserves, vaults } = await load(api)
+  // Vault AUM by the vault's own accounting (prevAumSf), as DefiLlama's curator helper counts Kamino Earn vaults:
+  // idle tokens plus deposits in Kamino reserves, including the part lent to borrowers.
+  const aum = {}
+  for (const vault of vaults) {
+    const mint = vault.tokenMint.toString()
+    aum[mint] = (aum[mint] ?? 0n) + BigInt(vault.prevAumSf.toString()) / Q60
+  }
+  // The vaults' share of unborrowed liquidity in Nysa's reserves sits in the supply vaults counted below: leave it out of AUM.
+  for (const { reserve, vaultCtokens } of reserves) {
+    const mint = reserve.liquidity.mintPubkey.toString()
+    if (aum[mint] === undefined) continue
+    aum[mint] -= share(BigInt(reserve.liquidity.availableAmount.toString()), vaultCtokens, reserve)
+  }
+  for (const [mint, amount] of Object.entries(aum))
+    if (amount > 0n) api.add(mint, amount.toString())
+  return sumTokens2({ api, tokenAccounts: reserves.map(({ reserve }) => reserve.liquidity.supplyVault.toString()) })
 }
 
 /**
- * Add outstanding debt in raw token units, including the vaults' share of debt in external reserves.
+ * Add debt in Nysa's market funded by suppliers other than the vaults, whose lent-out deposits are already in TVL.
  * @param {object} api DefiLlama chain API receiving borrowed token balances.
  * @returns {Promise<void>} Resolves after adding debt for each validated reserve.
  */
 async function borrowed(api) {
-  const [reserves, vaults] = await Promise.all([getReserves(api), getVaults(api)])
-  for (const reserve of reserves)
-    api.add(reserve.liquidity.mintPubkey.toString(), debtOf(reserve).toString())
-  for (const { reserve, ctokens } of await getExternalAllocations(api, vaults))
-    api.add(reserve.liquidity.mintPubkey.toString(), share(debtOf(reserve), ctokens, reserve))
+  const { reserves } = await load(api)
+  for (const { reserve, vaultCtokens } of reserves) {
+    const debt = debtOf(reserve)
+    api.add(reserve.liquidity.mintPubkey.toString(), (debt - share(debt, vaultCtokens, reserve)).toString())
+  }
 }
 
 module.exports = {
   doublecounted: true, // DefiLlama confirmed these deposits overlap Kamino Lend TVL.
   timetravel: false,
-  methodology: 'Counts USDY collateral and unborrowed USDC held in the liquidity supply vaults of Nysa\'s curated Kamino market on Solana, plus USDC in Nysa\'s curated Kamino Earn vault (RWA Prime) that is not deployed into that market: idle vault USDC and the vault\'s share of unborrowed liquidity in any other Kamino reserve. Vault deposits into Nysa\'s own market are counted once, through the market. Outstanding debt, including the vault\'s share of debt in other reserves, is reported separately as borrowed. Collateral receipt tokens, vault shares, undistributed incentives, and Farm Points are not added to TVL. These deposits overlap Kamino TVL, so the adapter is marked doublecounted.',
+  methodology: 'Counts the AUM of Nysa\'s curated Kamino Earn vault (RWA Prime) as DefiLlama counts other Kamino Earn curators: USDC held by the vault plus its deposits in Kamino reserves, including the part lent to borrowers. Adds USDY collateral and unborrowed USDC in the liquidity supply vaults of Nysa\'s curated Kamino market on Solana, leaving out the vault\'s own share so its deposits into the market are counted once. Borrowed reports outstanding debt in Nysa\'s market funded by suppliers other than the vault. Collateral receipt tokens, vault shares, undistributed incentives, and Farm Points are not added to TVL. These deposits overlap Kamino TVL, so the adapter is marked doublecounted.',
   solana: { tvl, borrowed },
 }
