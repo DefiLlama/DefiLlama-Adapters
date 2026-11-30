@@ -3206,6 +3206,18 @@ const configs = {
       owners: ['0x02944e3fb72aa13095d7cebd8389fc74bec8e48e', '0xd012A9C8159b0E7325448eD30B1499FddDAc0F40']
     }
   },
+  'treasury/jito': {
+    solana: {
+      owners: [
+        // JTO DAO native treasury PDA (github.com/jito-foundation/jto-proposal-verifier README), also the JitoSOL fee recipient
+        '5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF',
+        // DAO-funded Foundation multisigs: the incentive budget (JIP-13) and the bug bounty fund (JIP-5)
+        '8sjM83a4u2M8YZYshLGKzYxh1VHFfbgtaytwaoEg4bUJ',
+        'GX9tT4x7bVbGMbvFWNnfsQdo5dkoouPjGoUWN9da8B2C',
+      ],
+      ownTokens: ['jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL'], // JTO
+    },
+  },
   'treasury/jonesdao': {
     arbitrum: {
       tokens: [
