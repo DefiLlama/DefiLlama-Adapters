@@ -2061,6 +2061,22 @@ const configs = {
       owners: ['0xde0b295669a9fd93d5f28d9ec85e40f4cb697bae', '0x9fC3dc011b461664c835F2527fffb1169b3C213e'],
     },
   },
+  // addresses ether.fi publishes: the Treasury allocation wallets (etherfi.gitbook.io/gov/ethfi-allocations),
+  // the Foundation wallet (etherfi.gitbook.io/gov/ethfi-buyback-program) and the core protocol Treasury
+  // (etherfi.gitbook.io/etherfi/developers/contracts-and-integrations/deployed-contracts)
+  'treasury/etherfi': {
+    ethereum: {
+      owners: [
+        '0x7D4bBE471369a066186c18bAF33622796A08d5Cd', // Treasury allocation (Ecosystem Fund)
+        '0x7A6A41F353B3002751d94118aA7f4935dA39bB53', // Treasury allocation (Ecosystem Fund)
+        '0x5f0E7A424d306e9E310be4f5Bb347216e473Ae55', // Treasury allocation (Ecosystem Fund)
+        '0xD022d6bb8B6C1C357ec77D930Dc6A0aD40FFC90b', // Treasury allocation (Ecosystem Fund)
+        '0x2f5301a3D59388c509C65f8698f521377D41Fd0F', // Foundation wallet, runs the ETHFI buybacks
+        '0x0c83EAe1FE72c390A02E426572854931EefF93BA', // core protocol Treasury, receives protocol fees
+      ],
+      ownTokens: ['0xFe0c30065B384F05761f15d0CC899D4F9F9Cc0eB'], // ETHFI
+    },
+  },
   'treasury/ethglobal': {
     optimism: {
       tokens: [
