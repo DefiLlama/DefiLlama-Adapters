@@ -5,11 +5,13 @@ const { buildProtocolExports } = require('./utils')
 const uniV3Configs = {
   'peddleswap-v3': {
     start: '2026-09-12',
-    methodology: 'Token balances in PeddleSwap V3 pools on Robinhood Chain, Base, Arc and Anubis, discovered from factory PoolCreated events.',
+    methodology: 'Token balances in PeddleSwap V3 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from factory PoolCreated events.',
     robinhood: { factory: '0xd0E25fD59A18f9728E11A04a24CaF0982231cf95', fromBlock: 61044184 },
     base: { factory: '0x8f5890e843C89a7f963ecdEFF84D0900518AE106', fromBlock: 51852483 },
     arc: { factory: '0x94C0883ec4A24BD69610bdD408Fd8263119827A2', fromBlock: 23924352 },
     anubi: { factory: '0xE645978542a389697c235763DacD2eb960295656', fromBlock: 18380937 },
+    bsc: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 136324000 },
+    elysium: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 12498620 },
   },
   'bbbfi-swap-v3': {
     methodology: 'Token balances in BBBFi-owned V3 pools on XDC and BSC, discovered from factory PoolCreated events. Tokens retain their original chain and address for DefiLlama pricing. Staked position NFTs are not counted a second time; reward budgets and bridge reserves are excluded.',
