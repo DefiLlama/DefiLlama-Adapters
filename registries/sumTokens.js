@@ -17698,6 +17698,16 @@ const configs = {
       ]
     },
   },
+  "lista-launchpool-staking": {
+    "methodology": "slisBNB held by the Lista SlisBNBProvider and staked for Binance Launchpool eligibility. It is not collateral and borrows nothing. It was moved out of the Lista CDP on 2026-11-27, and the Lista CDP adapter no longer counts it.",
+    "start": "2026-11-27",
+    "bsc": {
+      "owner": "0xfD31e1C5e5571f8E7FE318f80888C1e6da97819b",
+      "tokens": [
+        "0xB0b84D294e0C75A6abe60171b70edEb2EFd14A1B"
+      ]
+    },
+  },
   "livara": {
     "methodology": "TVL is the total USDT locked in the LivaraPoolsEscrow smart contract on Polygon, representing funds held across all open prediction pools awaiting settlement.",
     "polygon": {
