@@ -569,6 +569,15 @@ const configs = {
       '0x91134a0450628846b3853e93444a7cd20a02f4ba', // USDT vault (fUSDT)
     ],
   },
+  'blueberry-matrix': {
+    methodology: 'Counts underlying assets deposited in the Blueberry WFUSE and USDC auto-rebalancing ERC-4626 vaults on Fuse.',
+    start: '2026-11-29',
+    doublecounted: true,
+    fuse: [
+      '0xf1227c2419f3535d918B0174b7Df5AbC602d718e', // bbWFUSE
+      '0x1d8E8039BB0579AbAD230f4B9Cc05dF8815c8b52', // bbUSDC
+    ],
+  },
   // --- custom-abi vaults (migrated 2026-10-22) ---
   'deq': {
     ethereum: { vaults: ['0x3742f3Fcc56B2d46c7B8CA77c23be60Cd43Ca80a'], tokenAbi: 'avail', balanceAbi: 'assets' },
