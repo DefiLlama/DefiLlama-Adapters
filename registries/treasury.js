@@ -4545,6 +4545,18 @@ const configs = {
       ownTokens: [],
     },
   },
+  // Safes Pendle names in its docs (docs.pendle.finance, Tokenomics). Left out: the Team multisig
+  // 0x918cf6b1... (fully vested team allocation), the fee wallets (80% of fees go to buybacks for
+  // sPENDLE holders), and vePENDLE / sPENDLE / the buyback contract (user funds)
+  'treasury/pendle': {
+    ethereum: {
+      owners: [
+        '0x399be606db281a054e359eb709df9f21e922ec9a', // Ecosystem Fund
+        '0x8119ec16f0573b7dac7c0cb94eb504fb32456ee1', // Governance multisig
+      ],
+      ownTokens: ['0x808507121b80c02388fad14726482e061b8da827'], // PENDLE
+    },
+  },
   'treasury/perion': {
     ethereum: {
       tokens: [
