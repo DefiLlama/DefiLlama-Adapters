@@ -1918,6 +1918,14 @@ const configs = {
       ]
     },
   },
+  "basketcoin": {
+    start: '2026-11-19',
+    methodology: 'Counts the USDC and USDT held by BasketVault, the collateral users deposit to mint BKT and receive back when they redeem.',
+    base: {
+      owner: '0xf1CA2eee2ab96290C799Df2006E41197B71244c9',
+      tokens: [ADDRESSES.base.USDC, ADDRESSES.base.USDT],
+    },
+  },
   "basis-market": {
     "methodology": "TVL for basis market is staking for now",
     "solana": {
