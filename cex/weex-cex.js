@@ -57,6 +57,7 @@ module.exports = {
   },
   bsc: {
     owners: [
+      "0x24E17e780cE976536eC7ba2F033C1535BD0D9337",
       "0x7cBb29a07D63853EC09B84b41B6525354b2771b6",
       "0xc3b77c3f5a733986558c91e0faf95f1659b1b9b6",
       "0x7cb8e2896234cbc8494f858e05be30b13ad5ddb7",
@@ -75,6 +76,7 @@ module.exports = {
   },
   polygon: {
     owners: [
+      "0x515b4F28F17a3558695e744bCCB8CB84FbFaf899",
       "0xc3b77c3f5a733986558c91e0faf95f1659b1b9b6",
       "0x41b8ce8fce54a418d4a523205a6cc50f0c5beff8",
       "0x091ae4113d0cdfa7877bda4064bd1d19662170fc",
