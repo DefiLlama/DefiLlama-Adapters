@@ -72,6 +72,7 @@ const subgraphs = {
     '0xbc33b4d48f76d17a1800afcb730e8a6aaada7fe5', // vDOT was hacked
     '0x570b1533f6daa82814b25b62b5c7c4c55eb83947', // BOBO is mispriced
     '0x454f8c3f1fc79a98363db6104a20ac59a02a3133', // GPX: 99.9% of supply sits unsold in hook 0x4519e2b0, ~$516M phantom TVL
+    '0x9c1450eb79317fba40772e7db5911a3f4be2ff88', // USDB: ~353M one-sided vs <=$13M USDC, ~$355M phantom TVL
   ] },
 }
 
