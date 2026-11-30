@@ -1,8 +1,10 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 const { getLogs2 } = require('../helper/cache/getLogs')
+const { ethers } = require('ethers')
 
 const GLDSTN = '0xfCE34D21A92069100E3226638140706cF03a266E'
+const USDG = ADDRESSES.robinhood.USDG
 
 // G-Funds: each FundVault is the share token; its assets sit in an ownerless FundBook (vault.book()),
 // pending USDG creations sit in the vault's CreationEscrow (vault.escrow()).
@@ -17,60 +19,76 @@ const FUND_SHARES = FUNDS.map(f => f.vault)
 const STAKING = '0xd1b722B4A16491c7240e6ad9AB63ae1eA520fb83' // GoldsteinStaking
 const BOOSTER = '0x6CDcd4BEeeD9Ef4eD9D961ACb51e5486B1339016' // StakingBooster (also holds the unstreamed reward budget)
 const VESTING = [
-  '0x3060ADe79732E760ee3C7fbb1342e38387838339', // PulseVestedStake (vesting airdrop allocations)
+  '0x3060aDe79732e760eE3C7FbB1342e38387838339', // PulseVestedStake (vesting airdrop allocations)
   '0x6a63bBde70f9BdDD0a5F1ce7baA68da9477de22B', // TeamVestedStake
 ]
 
 // The protocol-owned GLD/GLDSTN positions are treasury, counted in projects/treasury/goldstein.js
 const V4_POSITION_MANAGER = '0x58daec3116aae6D93017bAAea7749052E8a04fA7'
 
+const liveFunds = async (api) => {
+  const block = await api.getBlock()
+  return FUNDS.filter(f => f.fromBlock < block)
+}
+
+// gsHOOD engines post USDG as collateral in their own Morpho Blue instance (not the one projects/morpho-blue tracks)
+async function addEngineCollateral(api, engines) {
+  const morphos = await api.multiCall({ abi: 'address:MORPHO', calls: engines })
+  const markets = await api.multiCall({ abi: 'function marketParams() view returns (address, address, address, address, uint256)', calls: engines })
+  const ids = markets.map(m => ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(['address', 'address', 'address', 'address', 'uint256'], [...m])))
+  const positions = await api.multiCall({ abi: 'function position(bytes32, address) view returns (uint256 supplyShares, uint128 borrowShares, uint128 collateral)', calls: engines.map((engine, i) => ({ target: morphos[i], params: [ids[i], engine] })) })
+  positions.forEach((p, i) => {
+    if (BigInt(p.collateral) === 0n) return
+    if (markets[i][1].toLowerCase() !== USDG.toLowerCase()) throw new Error(`engine ${engines[i]} collateral is not USDG`)
+    api.add(USDG, p.collateral)
+  })
+}
+
 async function tvl(api) {
-  // permitFailure + filter: a fund that is not deployed yet at a historical block is skipped
-  const allBooks = await api.multiCall({ abi: 'address:book', calls: FUND_SHARES, permitFailure: true })
-  const vaults = FUND_SHARES.filter((_, i) => allBooks[i])
-  const books = allBooks.filter(Boolean)
+  const vaults = (await liveFunds(api)).map(f => f.vault)
+  const books = await api.multiCall({ abi: 'address:book', calls: vaults })
   const escrows = await api.multiCall({ abi: 'address:escrow', calls: vaults })
   const listed = await api.multiCall({ abi: 'address[]:everListedAssets', calls: vaults })
 
-  // idle USDG: pending creations (escrow) and anything on the vault itself
-  await api.sumTokens({ owners: [...escrows, ...vaults], tokens: [ADDRESSES.robinhood.USDG] })
-
   const calls = listed.flatMap((tokens, i) => tokens.map(token => ({ target: token, params: books[i] })))
   const tokens = calls.map(c => c.target)
-  const bals = await api.multiCall({ abi: 'erc20:balanceOf', calls })
-  // a holding that is itself an ERC-4626 share (gsHOOD's leveraged engine) is counted at its net assets
-  // (collateral minus debt, as the engine's convertToAssets reports), never at the gross position
+  // probe: only the gsHOOD short engines are ERC-4626, plain tokens revert on asset()
   const underlyings = await api.multiCall({ abi: 'address:asset', calls: tokens, permitFailure: true })
-  const wrapped = calls.map((_, i) => i).filter(i => underlyings[i] && +bals[i] > 0)
-  const netAssets = await api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: wrapped.map(i => ({ target: tokens[i], params: bals[i] })) })
-  wrapped.forEach((i, j) => { bals[i] = 0; api.add(underlyings[i], netAssets[j]) })
-  api.add(tokens, bals)
+  const engines = [...new Set(tokens.filter((_, i) => underlyings[i]))]
+  await addEngineCollateral(api, engines)
+
+  // idle USDG: pending creations (escrow), the vault itself and the engines
+  await api.sumTokens({ owners: [...escrows, ...vaults, ...engines], tokens: [USDG] })
+  const plain = calls.filter((_, i) => !underlyings[i])
+  const bals = await api.multiCall({ abi: 'erc20:balanceOf', calls: plain })
+  api.add(plain.map(c => c.target), bals)
 }
 
 async function staking(api) {
   await api.sumTokens({ owner: STAKING, tokens: [GLDSTN] })
   // Booster: staked + cooling down + rewards already owed to stakers; the unstreamed reward budget is left out
-  const parts = await api.multiCall({ abi: 'uint256:totalBooster', calls: [BOOSTER], permitFailure: true })
-  parts.push(...await api.multiCall({ abi: 'uint256:totalUnstaking', calls: [BOOSTER], permitFailure: true }))
-  parts.push(...await api.multiCall({ abi: 'uint256:totalPending', calls: [BOOSTER], permitFailure: true }))
-  parts.forEach(v => api.add(GLDSTN, v ?? 0))
+  for (const abi of ['uint256:totalBooster', 'uint256:totalUnstaking', 'uint256:totalPending'])
+    api.add(GLDSTN, await api.call({ abi, target: BOOSTER }))
 }
 
 async function vesting(api) {
   return api.sumTokens({ owners: VESTING, tokens: [GLDSTN] })
 }
 
+// keep only the unique staked position ids, not every Staked log
+const stakedIds = ({ cache, logs }) => {
+  cache.logs = [...new Set([...(cache.logs ?? []), ...logs.map(l => l.tokenId.toString())])]
+}
+
 async function pool2(api) {
   // fund pools: positions staked in each fund's LP rewards contract
   const candidates = []
-  const block = await api.getBlock()
-  for (const { lpRewards, fromBlock } of FUNDS) {
-    if (fromBlock >= block) continue
-    const logs = await getLogs2({ api, target: lpRewards, fromBlock, eventAbi: 'event Staked(uint256 indexed tokenId, address indexed owner, uint128 liquidity, uint256 weight)' })
-    const ids = [...new Set(logs.map(l => l.tokenId.toString()))]
+  for (const { lpRewards, fromBlock } of await liveFunds(api)) {
+    const ids = await getLogs2({ api, target: lpRewards, fromBlock, eventAbi: 'event Staked(uint256 indexed tokenId, address indexed owner, uint128 liquidity, uint256 weight)', extraKey: 'staked-ids', customCacheFunction: stakedIds })
     ids.forEach(id => candidates.push({ id, holder: lpRewards }))
   }
 
+  // burned positions revert on ownerOf
   const owners = await api.multiCall({ abi: 'function ownerOf(uint256) view returns (address)', target: V4_POSITION_MANAGER, calls: candidates.map(c => c.id), permitFailure: true })
   const positionIds = candidates.filter((c, i) => owners[i] && owners[i].toLowerCase() === c.holder.toLowerCase()).map(c => c.id)
   if (!positionIds.length) return {}
@@ -80,6 +98,6 @@ async function pool2(api) {
 }
 
 module.exports = {
-  methodology: 'TVL is the underlying assets of the G-Funds: every token held in each fund\'s book (leveraged-engine shares counted at their net assets) plus idle USDG awaiting creation. Fund share tokens are not counted. Staking is GLDSTN in the staking contract and the Booster; vesting is GLDSTN in the vested-stake contracts. Pool2 is the Uniswap v4 positions staked in the fund pools\' LP rewards contracts (USDG side only; the fund-share side is already in TVL). The protocol-owned GLD/GLDSTN positions are treasury and are counted in the treasury adapter, not here.',
+  methodology: 'TVL is the underlying assets of the G-Funds: every token held in each fund\'s book plus idle USDG awaiting creation. For the gsHOOD short fund, the USDG its engine holds and posts as collateral in its Morpho Blue market is counted. Fund share tokens are not counted. Staking is GLDSTN in the staking contract and the GLDSTN staked, unstaking or owed as rewards in the Booster. Vesting is GLDSTN in the vested-stake contracts. Pool2 is the Uniswap v4 positions staked in the fund pools\' LP rewards contracts (USDG side only, the fund-share side is already in TVL). The protocol-owned GLD/GLDSTN positions are treasury and are counted in the treasury adapter, not here.',
   robinhood: { tvl, staking, vesting, pool2 },
 }
