@@ -17,10 +17,8 @@ function accounts(connection, type, offset, length) {
 
 async function tvl(api) {
   const connection = getConnection()
-  const [vaults, positions] = await Promise.all([
-    accounts(connection, 'Vault', 8, 96),
-    accounts(connection, 'StrategyPosition', 72, 40),
-  ])
+  const vaults = await accounts(connection, 'Vault', 8, 96)
+  const positions = await accounts(connection, 'StrategyPosition', 72, 40)
   const lpByVault = new Map(vaults.map(({ account: { data } }) =>
     [addressAt(data, 0), addressAt(data, 64)]))
   const shares = new Map()
@@ -40,6 +38,7 @@ async function tvl(api) {
 }
 
 module.exports = {
+  doublecounted: true,
   timetravel: false,
   methodology: 'Sums the on-chain LP shares recorded by production Backyard strategy positions by LP mint, including shares pending withdrawal until settlement.',
   solana: { tvl },
