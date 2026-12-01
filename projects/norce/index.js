@@ -13,6 +13,7 @@ const LP_FACTORIES = [
 ]
 
 async function tvl(api) {
+  await api.getBlock() // read spot and LP balances at one block
   // Spot vaults: every token the factory lists, plus USDC.
   const vaults = await api.fetchList({ lengthAbi: 'uint256:vaultCount', itemAbi: 'function allVaults(uint256) view returns (address)', target: VAULT_FACTORY })
   if (vaults.length) {
