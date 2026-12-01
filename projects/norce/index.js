@@ -1,11 +1,14 @@
 // Norce (https://norceagent.com): a no-code trading agent on Elysium. Every user gets their own vault from Norce's factories:
 //  - NorceVaultFactory: one spot vault per user, holding USDC and the listed tokens the agent trades (WHYPE)
-//  - NorceLPVaultFactory: LP vaults that keep a concentrated-liquidity position in a Ramses V3 pool and rebalance it
+//  - NorceLPVaultFactory (one per pool): LP vaults that keep a concentrated-liquidity position in a Ramses V3 pool and rebalance it
 // TVL is what sits in those vaults: idle tokens plus the tokens behind each vault's LP position.
 // Contracts: https://github.com/norceagent/norceagent
 
 const VAULT_FACTORY = '0x081Bb8b812849760F13e1211E8b49a339432a377'
-const LP_FACTORY = '0x25220e0f0658F190c733cc10a558298BD7F1C1BD'
+// One LP vault factory per Ramses V3 pool.
+const LP_FACTORIES = [
+  '0x25220e0f0658F190c733cc10a558298BD7F1C1BD', // HYPE/USDC
+]
 
 async function tvl(api) {
   // Spot vaults: every token the factory lists, plus USDC.
@@ -18,9 +21,10 @@ async function tvl(api) {
   }
 
   // LP vaults: the amounts behind the position plus what is idle in the vault.
-  const count = await api.call({ target: LP_FACTORY, abi: 'uint256:vaultCount' })
-  if (+count === 0) return
-  const lpVaults = await api.call({ target: LP_FACTORY, abi: 'function vaults(uint256 start, uint256 count) view returns (address[])', params: [0, count] })
+  const counts = await api.multiCall({ calls: LP_FACTORIES, abi: 'uint256:vaultCount' })
+  const lists = await api.multiCall({ abi: 'function vaults(uint256 start, uint256 count) view returns (address[])', calls: LP_FACTORIES.map((target, i) => ({ target, params: [0, counts[i]] })) })
+  const lpVaults = lists.flat()
+  if (!lpVaults.length) return
   const [token0s, token1s, positions, idles] = await Promise.all([
     api.multiCall({ calls: lpVaults, abi: 'address:token0' }),
     api.multiCall({ calls: lpVaults, abi: 'address:token1' }),
