@@ -1,6 +1,10 @@
+const ADDRESSES = require('./helper/coreAssets.json')
 const { getLogs } = require('./helper/cache/getLogs')
 const { sumTokens2 } = require('./helper/unwrapLPs')
 const { isArtBlocks } = require('./helper/nft')
+
+// ERC721TokenVault.State: { inactive = 0, live = 1, ended = 2, redeemed = 3 }
+const STATE_ENDED = 2
 
 async function tvl(api) {
   const factory = '0x85aa7f78bdb2de8f3e0c0010d99ad5853ffcfc63'
@@ -12,6 +16,14 @@ async function tvl(api) {
     onlyArgs: true,
     fromBlock: 12743932,
   })
+  const vaults = logs.map(log => log.vault)
+  const states = await api.multiCall({
+    abi: 'uint8:auctionState',
+    calls: vaults,
+    permitFailure: true,
+  })
+  const endedVaults = vaults.filter((_, i) => states[i] !== null && Number(states[i]) === STATE_ENDED)
+
   const artBlockOwners = []
   const tokensAndOwners = logs.map(log => [log.token, log.vault]).filter(([token, vault]) => {
     if (isArtBlocks(token)) {
@@ -21,7 +33,10 @@ async function tvl(api) {
     return true
   })
 
-  await sumTokens2({ api, owners: artBlockOwners, resolveArtBlocks: true, })
+  await sumTokens2({ api, owners: artBlockOwners, resolveArtBlocks: true })
+  if (endedVaults.length > 0) {
+    await sumTokens2({ api, owners: endedVaults, tokens: [ADDRESSES.null] })
+  }
 
   return sumTokens2({
     api, tokensAndOwners, blacklistedTokens: [
@@ -50,7 +65,5 @@ async function tvlLPDA(api) {
 
 module.exports = {
   ethereum: { tvl: tvl },
-  methodology: `TVL is value of nfts in the vaults`
+  methodology: 'TVL is value of NFTs in active vaults plus unclaimed buyout ETH held in settled vaults',
 }
-
-
