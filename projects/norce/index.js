@@ -25,15 +25,18 @@ async function tvl(api) {
 
   // LP vaults: the amounts behind the position plus what is idle in the vault.
   const counts = await api.multiCall({ calls: LP_FACTORIES, abi: 'uint256:vaultCount' })
-  const lists = await api.multiCall({ abi: 'function vaults(uint256 start, uint256 count) view returns (address[])', calls: LP_FACTORIES.map((target, i) => ({ target, params: [0, counts[i]] })) })
+  const vaultCalls = LP_FACTORIES
+    .map((target, i) => ({ target, count: Number(counts[i]) }))
+    .filter((f) => f.count > 0)
+    .map((f) => ({ target: f.target, params: [0, f.count] }))
+  if (!vaultCalls.length) return
+  const lists = await api.multiCall({ abi: 'function vaults(uint256 start, uint256 count) view returns (address[])', calls: vaultCalls })
   const lpVaults = lists.flat()
   if (!lpVaults.length) return
-  const [token0s, token1s, positions, idles] = await Promise.all([
-    api.multiCall({ calls: lpVaults, abi: 'address:token0' }),
-    api.multiCall({ calls: lpVaults, abi: 'address:token1' }),
-    api.multiCall({ calls: lpVaults, abi: 'function positionAmounts() view returns (uint256 amount0, uint256 amount1)' }),
-    api.multiCall({ calls: lpVaults, abi: 'function idle() view returns (uint256 amount0, uint256 amount1)' }),
-  ])
+  const token0s = await api.multiCall({ calls: lpVaults, abi: 'address:token0' })
+  const token1s = await api.multiCall({ calls: lpVaults, abi: 'address:token1' })
+  const positions = await api.multiCall({ calls: lpVaults, abi: 'function positionAmounts() view returns (uint256 amount0, uint256 amount1)' })
+  const idles = await api.multiCall({ calls: lpVaults, abi: 'function idle() view returns (uint256 amount0, uint256 amount1)' })
   lpVaults.forEach((_, i) => {
     api.add(token0s[i], BigInt(positions[i].amount0) + BigInt(idles[i].amount0))
     api.add(token1s[i], BigInt(positions[i].amount1) + BigInt(idles[i].amount1))
@@ -45,6 +48,6 @@ module.exports = {
     'TVL is the USDC and tokens held in each user\'s Norce spot vault, plus the tokens behind each Norce LP vault\'s Ramses V3 ' +
     'position and what the LP vault holds idle. Perps that Norce agents trade in users\' own Hyperliquid accounts are not counted.',
   doublecounted: true,
-  start: '2026-11-29',
+  start: '2026-12-01',
   elysium: { tvl },
 }
