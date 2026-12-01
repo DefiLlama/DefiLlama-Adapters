@@ -15,7 +15,7 @@ const getMarkets = (api) => getLogs2({ api, target: MORPHO, eventAbi: createMark
 async function tvl(api) {
   const logs = await getMarkets(api)
   const tokens = logs.flatMap((i) => [i.marketParams.loanToken, i.marketParams.collateralToken])
-  return sumTokens2({ api, owner: MORPHO, tokens })
+  return sumTokens2({ api, owner: MORPHO, tokens, permitFailure: true })
 }
 
 async function borrowed(api) {
