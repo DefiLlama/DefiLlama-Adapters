@@ -28,17 +28,16 @@ const sub256 = (a, b) => (a - b + MAX_UINT256) % MAX_UINT256
 async function addPoolBalances(api, include) {
   const block = await api.getBlock()
   if (block < fromBlock) return
-  // Use the SDK cache because the helper cache omits logs from the requested final block.
-  const logs = (eventAbi) => getLogs2({ api, target: manager, fromBlock, toBlock: block, skipCache: true, eventAbi })
+  const logs = (eventAbi, extraKey) => getLogs2({ api, target: manager, fromBlock, eventAbi, extraKey })
 
   const pools = new Map()
-  for (const pool of await logs('event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, address hooks, uint24 fee, bytes32 parameters, uint160 sqrtPriceX96, int24 tick)'))
+  for (const pool of await logs('event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, address hooks, uint24 fee, bytes32 parameters, uint160 sqrtPriceX96, int24 tick)', 'init'))
     if (include(pool)) pools.set(pool.id.toLowerCase(), pool)
   if (!pools.size) return
 
   // A position is keyed by pool, owner, range and salt. Its owner is the ModifyLiquidity sender.
   const positions = new Map()
-  for (const { id, sender, tickLower, tickUpper, salt } of await logs('event ModifyLiquidity(bytes32 indexed id, address indexed sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)')) {
+  for (const { id, sender, tickLower, tickUpper, salt } of await logs('event ModifyLiquidity(bytes32 indexed id, address indexed sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)', 'modify')) {
     if (!pools.has(id.toLowerCase())) continue
     const position = { id: id.toLowerCase(), owner: sender, tickLower: Number(tickLower), tickUpper: Number(tickUpper), salt }
     positions.set(`${position.id}:${sender}:${tickLower}:${tickUpper}:${salt}`.toLowerCase(), position)
@@ -46,18 +45,16 @@ async function addPoolBalances(api, include) {
   const ids = [...pools.keys()]
   const tickKeys = [...new Set([...positions.values()].flatMap((p) => [`${p.id}:${p.tickLower}`, `${p.id}:${p.tickUpper}`]))]
 
-  const [slots, globals, ticks, infos] = await Promise.all([
-    api.multiCall({ target: manager, calls: ids, abi: 'function getSlot0(bytes32 id) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)' }),
-    api.multiCall({ target: manager, calls: ids, abi: 'function getFeeGrowthGlobals(bytes32 id) view returns (uint256 feeGrowthGlobal0x128, uint256 feeGrowthGlobal1x128)' }),
-    api.multiCall({
-      target: manager, calls: tickKeys.map((key) => key.split(':')).map(([id, tick]) => ({ params: [id, tick] })),
-      abi: 'function getPoolTickInfo(bytes32 id, int24 tick) view returns ((uint128 liquidityGross, int128 liquidityNet, uint256 feeGrowthOutside0X128, uint256 feeGrowthOutside1X128))',
-    }),
-    api.multiCall({
-      target: manager, calls: [...positions.values()].map((p) => ({ params: [p.id, p.owner, p.tickLower, p.tickUpper, p.salt] })),
-      abi: 'function getPosition(bytes32 id, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns ((uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128))',
-    }),
-  ])
+  const slots = await api.multiCall({ target: manager, calls: ids, abi: 'function getSlot0(bytes32 id) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)' })
+  const globals = await api.multiCall({ target: manager, calls: ids, abi: 'function getFeeGrowthGlobals(bytes32 id) view returns (uint256 feeGrowthGlobal0x128, uint256 feeGrowthGlobal1x128)' })
+  const ticks = await api.multiCall({
+    target: manager, calls: tickKeys.map((key) => key.split(':')).map(([id, tick]) => ({ params: [id, tick] })),
+    abi: 'function getPoolTickInfo(bytes32 id, int24 tick) view returns ((uint128 liquidityGross, int128 liquidityNet, uint256 feeGrowthOutside0X128, uint256 feeGrowthOutside1X128))',
+  })
+  const infos = await api.multiCall({
+    target: manager, calls: [...positions.values()].map((p) => ({ params: [p.id, p.owner, p.tickLower, p.tickUpper, p.salt] })),
+    abi: 'function getPosition(bytes32 id, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns ((uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128))',
+  })
   const state = new Map(ids.map((id, i) => [id, { sqrtPrice: BigInt(slots[i].sqrtPriceX96), tick: Number(slots[i].tick), global: [BigInt(globals[i][0]), BigInt(globals[i][1])], amounts: [0n, 0n] }]))
   const outside = new Map(tickKeys.map((key, i) => [key, [BigInt(ticks[i].feeGrowthOutside0X128), BigInt(ticks[i].feeGrowthOutside1X128)]]))
 
