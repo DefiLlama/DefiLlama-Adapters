@@ -321,7 +321,7 @@ async function tvl(api) {
     const owners = await getConfig('zyfai/'+api.chain, `https://api.zyf.ai/api/v1/data/active-wallets?chainId=${api.chainId}`);
     const cleanOwners = [...new Set(owners.filter(o => o !== '').map(o => o.toLowerCase()))];
 
-    const lowValue = await getLowValueCache({ api, project: 'zyfai', checkpointEvery: 1 });
+    const lowValue = await getLowValueCache({ api, project: 'zyfai', key: `${api.chain}-v2`, checkpointEvery: 1 });
     for (const group of sliceIntoChunks(lowValue.filter(cleanOwners), WALLETS_PER_GROUP)) {
         const held = {};
         group.forEach(owner => held[owner] = {});
