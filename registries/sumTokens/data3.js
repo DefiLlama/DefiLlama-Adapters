@@ -1353,5 +1353,9 @@ module.exports = {
       ]
     }
   },
+  "lachesis": {
+    methodology: 'Counts native HYPE held by the Lachesis Lucky Six contract. Fees transferred to the fee recipient and funds held outside the contract are not counted.',
+    elysium: { owners: ["0xAB08C0e71d21e61A13Af50b7ddf9d29971CAF6f3"], tokens: [ADDRESSES.null]}
+  }
 
 }
