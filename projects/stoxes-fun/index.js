@@ -2,6 +2,10 @@
 // Factory/Portal pairs from stoxesfun/stoxes-fun @ a1d224519849fd2961874b76412bf92f0d6d6683
 // (deployments/bsc-mainnet.json and deployments/bsc-mainnet-previous.json).
 const { sumTokens2 } = require('../helper/unwrapLPs')
+const { staking } = require('../helper/staking')
+
+// STX, the Stoxes.fun token, is the quote token on some launches
+const STX = '0x95c7bd108fd67ae14705577ead2361c3abfb9999'
 
 const deployments = [
   // 2026-10-07 StoxesBnbFactory / StoxesBnbPortal
@@ -36,11 +40,11 @@ async function tvl(api) {
     // tokenState is only used to discover the quote tokens; the Portal's balance of each is what is counted
     states.forEach((s) => tokensAndOwners.push([s.quoteToken, portal]))
   }
-  return sumTokens2({ api, tokensAndOwners })
+  return sumTokens2({ api, tokensAndOwners, blacklistedTokens: [STX] })
 }
 
 module.exports = {
-  methodology: 'Counts the quote tokens (BNB and Binance tokenized stocks such as BNCB, NVDAB, SPCXB) held by the Stoxes.fun Portals for the 2026-10-07, 2026-11-12 and 2026-11-28 releases. Quote tokens are discovered from Portal.tokenState for every token those factories have launched. Graduated PancakeSwap liquidity, including positions held by the V3 lockers, and launched-token inventory are excluded. The BNB router, lens, graduator, tax processor and per-token vault reserves are not counted.',
+  methodology: 'Counts the quote tokens (BNB and Binance tokenized stocks such as BNCB, NVDAB, SPCXB) held by the Stoxes.fun Portals for the 2026-10-07, 2026-11-12 and 2026-11-28 releases. Quote tokens are discovered from Portal.tokenState for every token those factories have launched. Graduated PancakeSwap liquidity, including positions held by the V3 lockers, and launched-token inventory are excluded. The BNB router, lens, graduator, tax processor and per-token vault reserves are not counted. Reserves of STX-quoted launches are counted under staking.',
   start: '2026-10-20',
-  bsc: { tvl },
+  bsc: { tvl, staking: staking(deployments.map((d) => d.portal), STX) },
 }
