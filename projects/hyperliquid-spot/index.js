@@ -8,8 +8,17 @@ const assetsInfos = async () => {
   const payload = { "type": "spotMetaAndAssetCtxs" }
   const { data } = await axios.post(API_URL, payload)
 
+  // "@N" in the asset contexts is the index of a pair in spotMeta.universe, not a token index
+  // (HYPE is token 150 but trades as @107), so price each token from its USDC pair
+  const ctxByCoin = Object.fromEntries(data[1].map((ctx) => [ctx.coin, ctx]))
+  const usdcPairByToken = {}
+  for (const pair of data[0].universe) {
+    const [base, quote] = pair.tokens
+    if (quote === 0 && !usdcPairByToken[base]) usdcPairByToken[base] = pair.name
+  }
+
   return data[0].tokens.map((token) => {
-    const ctxToken = data[1].find((item) => item.coin.replace("@", "") == token.index);
+    const ctxToken = ctxByCoin[usdcPairByToken[token.index]];
     return { ...token, ...ctxToken };
   });
 }
