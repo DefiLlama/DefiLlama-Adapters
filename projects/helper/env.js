@@ -113,6 +113,8 @@ const DEFAULTS = {
   MANTRA_ARCHIVAL_RPC: 'https://evm.archive.mantrachain.io,https://blockscout.mantrascan.io/api/eth-rpc',
   // Elysium (chainId 99901): the SDK only knows rpc.elysium.kinetiq.xyz, which answers 429 to a single adapter run
   ELYSIUM_RPC: 'https://elysium.drpc.org,https://rpc.elysium.kinetiq.xyz',
+  // BSV: the SDK only knows whatsonchain, which answers 429 with an HTML page to the production runner; bitails serves the same `/address/<a>/balance` shape
+  BSV_EXPLORER_API: 'https://api.whatsonchain.com/v1/bsv/main,https://api.bitails.io',
   KUSAMA_ASSETHUB_SUBSTRATE_RPC: 'https://kusama-asset-hub-rpc.polkadot.io,https://statemine.api.onfinality.io/public',
 }
 
