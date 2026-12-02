@@ -1,6 +1,6 @@
 const { ethers } = require('ethers')
 const { get } = require('../helper/http')
-const { staking } = require('../helper/staking')
+const { getConfig } = require('../helper/cache')
 const { addUniV4PoolReserves, chainConfig } = require('../helper/uniswapV4')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 
@@ -9,6 +9,7 @@ const { sumTokens2 } = require('../helper/unwrapLPs')
 // Published ABIs: https://regents.sh/autolaunch/contracts/abi
 
 const API_BASE = 'https://regents.sh/api/v1/autolaunch'
+const MAX_TOKEN_PAGES = 20
 
 const BASE_COVERED_CALLS_AMZN = '0xee5B494B7974FeA38Add81a92eA3C794AdB8DDE6'
 const BASE_AMZNC = '0xb200000000000000000000d9192b6B456483C2E8'
@@ -50,27 +51,42 @@ function computePoolId(token0, token1, hook) {
 }
 
 async function fetchGraduatedTokens(chain) {
-  const tokens = []
-  let cursor = null
-  for (let page = 0; page < 20; page++) {
-    const query = new URLSearchParams({ chain, limit: '50' })
-    if (cursor) query.set('after', cursor)
-    const res = await get(`${API_BASE}/tokens?${query.toString()}`)
-    const rows = res?.data ?? []
-    tokens.push(...rows)
-    cursor = res?.pagination?.next_cursor ?? null
-    if (!cursor || !rows.length) break
-  }
-  return tokens
+  return getConfig(`regents-autolaunch/tokens-${chain}`, undefined, {
+    fetcher: async () => {
+      const tokens = []
+      let cursor = null
+      for (let page = 0; page < MAX_TOKEN_PAGES; page++) {
+        const query = new URLSearchParams({ chain, limit: '50' })
+        if (cursor) query.set('after', cursor)
+        const res = await get(`${API_BASE}/tokens?${query.toString()}`)
+        if (!Array.isArray(res?.data)) throw new Error(`bad ${chain} tokens page`)
+        res.data.forEach(({ address, quote_token }) => tokens.push({ address, quote: quote_token?.address }))
+        cursor = res.pagination?.next_cursor ?? null
+        if (!cursor) break
+      }
+      if (cursor) throw new Error(`more than ${MAX_TOKEN_PAGES} pages of ${chain} tokens`)
+      if (!tokens.length) throw new Error(`no graduated ${chain} tokens`)
+      return tokens
+    },
+  })
+}
+
+async function fetchExposureSeries() {
+  return getConfig('regents-autolaunch/after-hour-stocks', undefined, {
+    fetcher: async () => {
+      const res = await get(`${API_BASE}/after-hour-stocks`)
+      const series = (res?.data ?? []).map(({ address, stock }) => ({ address, stock: stock?.address }))
+      if (!series.length) throw new Error('no after-hours series')
+      return series
+    },
+  })
 }
 
 function candidatePools(tokens, hooks) {
   const pools = []
-  for (const token of tokens) {
-    const tokenAddr = token?.address
-    const quoteAddr = token?.quote_token?.address
-    if (!tokenAddr || !quoteAddr) continue
-    const [token0, token1] = sortPair(tokenAddr, quoteAddr)
+  for (const { address, quote } of tokens) {
+    if (!address || !quote) continue
+    const [token0, token1] = sortPair(address, quote)
     for (const hook of hooks) {
       pools.push({
         id: computePoolId(token0, token1, hook),
@@ -83,6 +99,13 @@ function candidatePools(tokens, hooks) {
   return pools
 }
 
+async function addLaunchPools(api, hooks) {
+  const tokens = await fetchGraduatedTokens(api.chain)
+  await addUniV4PoolReserves({ api, pools: candidatePools(tokens, hooks), stateView: chainConfig[api.chain].stateView })
+  // launchpads count the quote side only, never the launched token
+  tokens.forEach(({ address }) => api.removeTokenBalance(address))
+}
+
 async function baseTvl(api) {
   // 1. Escrowed stock collateral and standing USDC bids in CoveredCallsV2
   const tokensAndOwners = [
@@ -91,35 +114,32 @@ async function baseTvl(api) {
   ]
 
   // 2. Stock collateral held in Isolated After-Hours ExposureSeriesV1 contracts
-  const seriesRes = await get(`${API_BASE}/after-hour-stocks`)
-  for (const series of seriesRes?.data ?? []) {
-    if (series?.address && series?.stock?.address) {
-      tokensAndOwners.push([series.stock.address, series.address])
-    }
-  }
+  const series = await fetchExposureSeries()
+  series.forEach(({ address, stock }) => { if (address && stock) tokensAndOwners.push([stock, address]) })
 
   await sumTokens2({ api, tokensAndOwners })
 
   // 3. Permanently locked Uniswap v4 pools carrying Autolaunch fee hooks (reserves read onchain via StateView)
-  const tokens = await fetchGraduatedTokens('base')
-  const pools = candidatePools(tokens, BASE_HOOKS)
-  await addUniV4PoolReserves({ api, pools, stateView: chainConfig.base.stateView })
+  await addLaunchPools(api, BASE_HOOKS)
 }
 
 async function robinhoodTvl(api) {
-  const tokens = await fetchGraduatedTokens('robinhood')
-  const pools = candidatePools(tokens, ROBINHOOD_HOOKS)
-  await addUniV4PoolReserves({ api, pools, stateView: chainConfig.robinhood.stateView })
+  await addLaunchPools(api, ROBINHOOD_HOOKS)
+}
+
+// totalStaked only: the rest of the contract's REGENT is a team-funded reward pool the owner can sweep
+async function baseStaking(api) {
+  api.add(BASE_REGENT, await api.call({ target: BASE_REGENT_STAKING, abi: 'uint256:totalStaked' }))
 }
 
 module.exports = {
   doublecounted: true,
   methodology:
-    'TVL counts tokenized stock collateral and escrowed USDC bids in Regents Autolaunch CoveredCallsV2, tokenized stock collateral in Isolated After-Hours ExposureSeriesV1 vaults, and liquidity in permanently locked Uniswap v4 pools carrying Autolaunch Revstake and Memestock fee hooks on Base and Robinhood Chain (enumerated via public discovery endpoints and reconstructed fully onchain via StateView and ERC-20 balanceOf). Staking counts $REGENT staked in the Regents staking contract on Base. Uniswap v4 pool liquidity sits inside Uniswap v4 PoolManager and is marked doublecounted.',
+    'TVL counts the stock side of graduated Autolaunch launch pools: each launch raise is locked permanently in a Uniswap v4 pool carrying a Regents fee hook on Base and Robinhood Chain. Launched tokens are not counted. Pools are listed from the Regents API and their reserves are rebuilt on chain via StateView. Base TVL also counts AMZNc and USDC escrowed in CoveredCallsV2 and AMZNc collateral in Isolated After-Hours ExposureSeriesV1 vaults. Staking counts REGENT staked in the Regents revenue staking contract, not its reward pool. The pools are also counted by Uniswap v4, so the listing is marked doublecounted.',
   start: '2026-09-22',
   base: {
     tvl: baseTvl,
-    staking: staking(BASE_REGENT_STAKING, BASE_REGENT),
+    staking: baseStaking,
   },
   robinhood: {
     tvl: robinhoodTvl,
