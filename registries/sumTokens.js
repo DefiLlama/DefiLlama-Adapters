@@ -21520,6 +21520,16 @@ const configs = {
       }
     },
   },
+  "ordenfi": {
+    "methodology": "TVL is the total USDC and EURC locked in active OrdenFiEscrow contracts on Arc Network (0x206ffcc9510E9ffF0F0262D2d7485D8Cc13f023F).",
+    "arc": {
+      "owner": "0x206ffcc9510E9ffF0F0262D2d7485D8Cc13f023F",
+      "tokens": [
+        ADDRESSES.arc.USDC,
+        ADDRESSES.arc.EURC
+      ]
+    }
+  },
   "orio": {
     "ethereum": {
       "owners": [
