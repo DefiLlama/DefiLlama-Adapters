@@ -4159,7 +4159,10 @@ const configs = {
   'treasury/morpho': {
     ethereum: {
       owners: ['0xcBa28b38103307Ec8dA98377ffF9816C164f9AFa'],
-      ownTokens: ['0x58D97B57BB95320F9a05dC918Aef65434969c2B2'],
+      ownTokens: [
+        '0x58D97B57BB95320F9a05dC918Aef65434969c2B2', // MORPHO
+        '0x9994E35Db50125E0DF82e4c2dde62496CE330999', // legacy MORPHO
+      ],
     },
     base: {
       owners: ['0xcba28b38103307ec8da98377fff9816c164f9afa'],
