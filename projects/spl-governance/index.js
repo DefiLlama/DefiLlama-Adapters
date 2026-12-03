@@ -44,6 +44,11 @@ const TVL_MINTS = new Set([
   "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij", // WETH + BTC
 ].map((mint) => `solana:${mint}`))
 
+// illiquid tokens whose price would dominate the staking bucket
+const BLACKLISTED_MINTS = new Set([
+  'EswgBj2hZKdgovX2ihWSUDnuBg9VNbGmSGoH5yjNsPRa', // PHY (Physis): ~60% of supply sits in Realms treasuries, under $1k daily volume
+].map((mint) => `solana:${mint}`))
+
 const ERRORS = /getProgramAccountsV2|too large|scan results exceeded/i
 
 // Treasuries hold assets in the governance's native-treasury PDA (seeds: ['native-treasury', governance])
@@ -93,6 +98,7 @@ function getState() {
 
     const tvl = {}, staking = {}
     for (const [key, amount] of Object.entries(balances)) {
+      if (BLACKLISTED_MINTS.has(key)) continue
       if (TVL_MINTS.has(key)) tvl[key] = amount
       else staking[key] = amount
     }
