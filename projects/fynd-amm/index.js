@@ -116,18 +116,16 @@ async function ekuboTvl(api) {
 }
 
 async function curveTvl(api) {
-  const block = api.block ?? Infinity
-  const pools = (curvePools[api.chain] ?? []).filter((p) => block >= p.fromBlock).map((p) => p.pool)
+  const chainPools = curvePools[api.chain]
+  if (!chainPools?.length) return
+  const block = await api.getBlock()
+  const pools = chainPools.filter((p) => block >= p.fromBlock).map((p) => p.pool)
   if (!pools.length) return
   // balances(i) is the LP liquidity. The pool's token balance also holds unclaimed Curve admin fees, so it is not used.
-  for (const i of [0, 1]) {
-    const calls = pools.map((target) => ({ target, params: [i] }))
-    const [coins, balances] = await Promise.all([
-      api.multiCall({ abi: 'function coins(uint256) view returns (address)', calls }),
-      api.multiCall({ abi: 'function balances(uint256) view returns (uint256)', calls }),
-    ])
-    api.add(coins, balances)
-  }
+  const calls = pools.flatMap((target) => [{ target, params: [0] }, { target, params: [1] }])
+  const coins = await api.multiCall({ abi: 'function coins(uint256) view returns (address)', calls })
+  const balances = await api.multiCall({ abi: 'function balances(uint256) view returns (uint256)', calls })
+  api.add(coins, balances)
 }
 
 async function tvl(api) {
