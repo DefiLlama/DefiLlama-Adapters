@@ -9,24 +9,15 @@ const MARKETS = [
 ];
 
 async function tvl(api) {
-  const [collTokens, collAmts, debtTokens, idleAmts] = await Promise.all([
-    api.multiCall({ abi: "address:collateral", calls: MARKETS }),
-    api.multiCall({ abi: "uint256:totalCollateral", calls: MARKETS }),
-    api.multiCall({ abi: "address:debtAsset", calls: MARKETS }),
-    api.multiCall({ abi: "uint256:idle", calls: MARKETS }),
-  ]);
-
-  api.add(collTokens, collAmts);
-  api.add(debtTokens, idleAmts);
+  const collaterals = await api.multiCall({ abi: "address:collateral", calls: MARKETS})
+  const debtAssets = await api.multiCall({ abi: "address:debtAsset", calls: MARKETS})
+  return api.sumTokens({ owners: MARKETS, tokens: [...collaterals, ...debtAssets]})
 }
 
 async function borrowed(api) {
-  const [debtTokens, totalDebts] = await Promise.all([
-    api.multiCall({ abi: "address:debtAsset", calls: MARKETS }),
-    api.multiCall({ abi: "uint256:totalDebt", calls: MARKETS }),
-  ]);
-
-  api.add(debtTokens, totalDebts);
+  const debtAssets = await api.multiCall({ abi: "address:debtAsset", calls: MARKETS})
+  const totalDebts = await api.multiCall({ abi: "uint256:totalDebt", calls: MARKETS })
+  api.add(debtAssets, totalDebts);
 }
 
 module.exports = {
