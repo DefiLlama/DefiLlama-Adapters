@@ -414,6 +414,115 @@ const configs = {
       owners: ['0xBe85413851D195fC6341619cD68BfDc26a25b928'],
       ownTokens: ['0xf329e36C7bF6E5E86ce2150875a84Ce77f477375'],
     },
+    // Collectors below: RESERVE_TREASURY_ADDRESS() of every aToken listed by the chain's AaveProtocolDataProvider (projects/aave-v3)
+    plasma: {
+      tokens: [
+        nullAddress,
+        '0x5D72a9d9A9510Cd8cBdBA12aC62593A58930a948', // aUSDT0
+        '0xAd571979b4245E163A7E2119EB4dFd94AfDaebC5', // aGHO
+        '0xb77E872A68C62CfC0dFb02C067Ecc3DA23B4bbf3', // GHO
+        '0x7519403E12111ff6b710877Fcd821D0c12CAF43A', // aUSDe
+        '0x5aA4bc74811D672DA5308019dA4779f673e60B47', // aWXPL
+        '0xD4eE376C40EdC83832aAaFc18fC0272660F5e90b', // asyrupUSDT
+        '0xf1aB7f60128924d69f6d7dE25A20eF70bBd43d07', // aWETH
+      ],
+      owners: ['0x5e2d083417d12d4b0824e14ecd48d26831f4da7d'], // Aave V3 Collector
+    },
+    base: {
+      tokens: [nullAddress],
+      owners: ['0xba9424d650a4f5c80a0da641254d1acce2a37057'], // Aave V3 Collector
+      ownTokens: ['0x63706e401c06ac8513145b7687A14804d17f814b'],
+    },
+    monad: {
+      tokens: [
+        nullAddress,
+        '0xfc421aD3C883Bf9E7C4f42dE845C4e4405799e73', // GHO
+        '0x35a73BAcb179d3740395A3ceCc87FF2e581d6042', // aUSDC
+        '0x9531E6bC99D7F7f0596ed7bA5b846Ba9Eb60468c', // aUSDT0
+        '0xDBb2e1b6BC94328Df2662A1796AB6A23fCde3199', // amUSD
+        '0x37cAbe3eDD86165886877Cc8b6Be10269f21893d', // aUSDe
+        '0x4586face17B0e3D4d51EcABb4B4EBC2354b61b0D', // aGHO
+        '0xdeBFeDF35faEd5d1664E553545e144C02227A2Ec', // aAUSD
+        '0x4377b53aAA8b8e3fF7AA2843832CAF004f5Cb8b6', // aWETH
+      ],
+      owners: ['0x22a14267f9f8ba21d11898f0772e652b09e6a8a1'], // Aave V3 Collector
+    },
+    mantle: {
+      tokens: [
+        nullAddress,
+        '0x7053bAD224F0C021839f6AC645BdaE5F8b585b69', // aUSDT0
+        '0xeAC30Ed8609F564aE65C809C4bf42dB2fF426D2C', // aWETH
+        '0xcb8164415274515867ec43CbD284ab5d6d2b304F', // aUSDC
+        '0xb9aCA933C9c0aa854a6DBb7b12f0CC3FdaC15ee7', // aUSDe
+        '0x8917d4eE4609f991b559DAF8D0aD1b892c13B127', // aGHO
+      ],
+      owners: ['0x0cd2670339cd520bf9428ad881be60a698ab9b32'], // Aave V3 Collector
+    },
+    bsc: {
+      tokens: [nullAddress],
+      owners: ['0x25ec457d1778b0e5316e7f38f3c22baf413f1a8c'], // Aave V3 Collector
+    },
+    xdai: {
+      tokens: [nullAddress],
+      owners: ['0x3e652e97ff339b73421f824f5b03d75b62f1fb51'], // Aave V3 Collector
+    },
+    megaeth: {
+      tokens: [nullAddress],
+      owners: ['0x7e195b3fc91fdd51a9cd5070cc044602212ac983'], // Aave V3 Collector
+    },
+    metis: {
+      tokens: [nullAddress],
+      owners: ['0xb5b64c7e00374e766272f8b442cd261412d4b118'], // Aave V3 Collector
+    },
+    sonic: {
+      tokens: [
+        nullAddress,
+        '0x578Ee1ca3a8E1b54554Da1Bf7C583506C4CD11c6', // aUSDC
+        '0x6C5E14A212c1C3e4Baf6f871ac9B1a969918c131', // awS
+        '0xe18Ab82c81E7Eecff32B8A82B1b7d2d23F1EcE96', // aWETH
+        '0xeAa74D7F42267eB907092AF4Bc700f667EeD0B8B', // astS
+        '0x29219dd400f2Bf60E5a23d13Be72B486D4038894', // USDC
+        '0x50c42dEAcD8Fc9773493ED674b675bE577f2634b', // WETH
+      ],
+      owners: ['0x1ab55bbdd5df0782bbcf73553af93bc6b29a286b'], // Aave V3 Collector
+    },
+    scroll: {
+      tokens: [nullAddress],
+      owners: ['0x90eb541e1a431d8a30ed85a77675d1f001128cb5'], // Aave V3 Collector
+    },
+    era: {
+      tokens: [
+        nullAddress,
+        '0xE977F9B2a5ccf0457870a67231F23BE4DaecfbDb', // aUSDC
+        '0xb7b93bCf82519bB757Fd18b23A389245Dbd8ca64', // aWETH
+        '0xC48574bc5358c967d9447e7Df70230Fdb469e4E7', // aUSDT
+        '0xd6cD2c0fC55936498726CacC497832052A9B2D1B', // aZK
+        '0xd4e607633F3d984633E946aEA4eb71f92564c1c9', // awstETH
+        '0xF3c9d58B76AC6Ee6811520021e9A9318c49E4CFa', // asUSDe
+      ],
+      owners: ['0xd69cbda644c6be817aafb5fd9174f50c33803b6b'], // Aave V3 Collector
+    },
+    celo: {
+      tokens: [nullAddress],
+      owners: ['0xc959439207da5341b74adcdac59016aa9be7e9e7'], // Aave V3 Collector
+    },
+    linea: {
+      tokens: [
+        nullAddress,
+        '0x787897dF92703BB3Fc4d9Ee98e15C0b8130Bf163', // aWETH
+        '0x374D7860c4f2f604De0191298dD393703Cce84f3', // aUSDC
+        '0x88231dfEC71D4FF5c1e466D08C321944A7adC673', // aUSDT
+        '0x58943d20e010d9E34C4511990e232783460d0219', // awstETH
+        '0x37f7E06359F98162615e016d0008023D910bB576', // aWBTC
+        '0x61B19879F4033c2b5682a969cccC9141e022823c', // amUSD
+        '0x0C7921aB4888fd06731898b3fffFeB06781D5F4F', // aweETH
+      ],
+      owners: ['0x86e2938dae289763d4e09a7e42c5ccca62cf9809'], // Aave V3 Collector
+    },
+    soneium: {
+      tokens: [nullAddress],
+      owners: ['0xc7b3cc5f5988613b0d620623c514edfb32539720'], // Aave V3 Collector
+    },
   },
   'treasury/aavegotchi': {
     ethereum: {
