@@ -1,12 +1,8 @@
 const { PublicKey } = require("@solana/web3.js");
 const { getConnection, getAssociatedTokenAddress, getMultipleAccounts } = require("../helper/solana");
 
-// The original program was upgraded to v6.1 in place. The standalone v6
-// deployment uses the same CubicPool discriminator and 1683-byte layout.
-const POOL_PROGRAMS = [
-  "8iQtGj9mcUfFUGaiCpPy89swC3s8YTC8FhVZWfgeZhwu",
-  "6DhW1Ek5WLJSnFSpBBGYeVRbRiWtCXHbqyGJ6LcVZgH9",
-];
+// The original Coffer pool program, upgraded to v6.1 in place.
+const PROGRAM_ID = "8iQtGj9mcUfFUGaiCpPy89swC3s8YTC8FhVZWfgeZhwu";
 const POOL_DISCRIMINATOR = Buffer.from([137, 210, 42, 22, 209, 156, 43, 78]).toString("base64");
 const V3_SIZE = 1154;
 const V4_SIZE = 1683;
@@ -48,21 +44,17 @@ function getReserves(data, pool) {
 
 async function tvl(api) {
   const connection = getConnection();
-  const accountsByProgram = await Promise.all(POOL_PROGRAMS.map(program =>
-    connection.getProgramAccounts(new PublicKey(program), {
-      commitment: "finalized",
-      filters: [{ memcmp: { offset: 0, bytes: POOL_DISCRIMINATOR, encoding: "base64" } }],
-    })
-  ));
+  const accounts = await connection.getProgramAccounts(new PublicKey(PROGRAM_ID), {
+    commitment: "finalized",
+    filters: [{ memcmp: { offset: 0, bytes: POOL_DISCRIMINATOR, encoding: "base64" } }],
+  });
 
   const reserves = [];
   const lpMints = new Set();
-  for (const accounts of accountsByProgram) {
-    for (const { pubkey, account } of accounts) {
-      const [lpMint] = PublicKey.findProgramAddressSync([Buffer.from("bpt_mint"), pubkey.toBuffer()], account.owner);
-      lpMints.add(lpMint.toBase58());
-      reserves.push(...getReserves(account.data, pubkey));
-    }
+  for (const { pubkey, account } of accounts) {
+    const [lpMint] = PublicKey.findProgramAddressSync([Buffer.from("bpt_mint"), pubkey.toBuffer()], account.owner);
+    lpMints.add(lpMint.toBase58());
+    reserves.push(...getReserves(account.data, pubkey));
   }
 
   // A disabled pool can still hold deposits. Emergency withdrawals can also
@@ -78,6 +70,6 @@ async function tvl(api) {
 
 module.exports = {
   timetravel: false,
-  methodology: "Counts vault-backed LP reserves across both Coffer Solana pool programs, including paused pools and v6.1 LP surge fees. Excludes virtual liquidity, protocol and creator fees, unsolicited transfers and Coffer LP tokens held by other pools.",
+  methodology: "Counts vault-backed LP reserves in the Coffer Solana pool program, including paused pools and v6.1 LP surge fees. Excludes virtual liquidity, protocol and creator fees, unsolicited transfers and Coffer LP tokens held by other pools.",
   solana: { tvl },
 };
