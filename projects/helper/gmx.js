@@ -1,14 +1,36 @@
 const { sumTokens2 } = require('./unwrapLPs')
 const { getLogs } = require('../helper/cache/getLogs')
+const { getUniqueAddresses } = require('./utils')
 
-function gmxExports({ vault, blacklistedTokens = [], abis = {}, permitFailure = false, }) {
+function gmxExports({
+  vault, blacklistedTokens = [], abis = {}, permitFailure = false, usePoolAmounts = false, fromBlock,
+}) {
   abis = { ...defaultAbis, ...abis}
   return async (api) => {
+    if (usePoolAmounts && api.block != null && api.block < fromBlock) return
     const tokenAddresses = await api.fetchList({
       target: vault,
       lengthAbi: abis.allWhitelistedTokensLength,
       itemAbi: abis.allWhitelistedTokens,
     })
+
+    if (usePoolAmounts) {
+      const excluded = new Set(getUniqueAddresses(blacklistedTokens))
+      const tokens = getUniqueAddresses(tokenAddresses).filter(token => !excluded.has(token))
+      const listed = await api.multiCall({
+        target: vault,
+        abi: 'function whitelistedTokens(address) view returns (bool)',
+        calls: tokens,
+      })
+      const activeTokens = tokens.filter((_, index) => listed[index])
+      const amounts = await api.multiCall({
+        target: vault,
+        abi: 'function poolAmounts(address) view returns (uint256)',
+        calls: activeTokens,
+      })
+      api.addTokens(activeTokens, amounts)
+      return
+    }
 
     return sumTokens2({ api, owner: vault, tokens: tokenAddresses, blacklistedTokens, permitFailure, })
   }

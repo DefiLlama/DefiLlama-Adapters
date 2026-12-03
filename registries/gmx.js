@@ -123,7 +123,12 @@ const configs = {
   },
   'zeustrade': {
     start: '2026-04-27',
-    base: '0xEAC80C1722E8990AAFeB2Ea3bcF040D29f722bd9',
+    methodology: 'TVL values each listed asset in the shared ZLP pool once using Vault.poolAmounts. This excludes fee reserves and any other balances held outside the pool.',
+    base: {
+      vault: '0xEAC80C1722E8990AAFeB2Ea3bcF040D29f722bd9',
+      fromBlock: 45249956,
+      usePoolAmounts: true,
+    },
   },
 
   // === gmxExports (v1) with staking ===
