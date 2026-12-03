@@ -1,106 +1,83 @@
 const { PublicKey } = require("@solana/web3.js");
-const { getConnection, sumTokens2, getAssociatedTokenAddress } = require("../helper/solana");
+const { getConnection, getAssociatedTokenAddress, getMultipleAccounts } = require("../helper/solana");
 
-// Coffer DEX pool program (Solana mainnet). The on-chain Rust module is
-// named `cubic_pool` (legacy name from before the protocol rebrand to Coffer).
-// Source of truth: sdk/src/config/networks.ts in github.com/coffer-so/sdk.
-const PROGRAM_ID = "8iQtGj9mcUfFUGaiCpPy89swC3s8YTC8FhVZWfgeZhwu";
+// The original program was upgraded to v6.1 in place. The standalone v6
+// deployment uses the same CubicPool discriminator and 1683-byte layout.
+const POOL_PROGRAMS = [
+  "8iQtGj9mcUfFUGaiCpPy89swC3s8YTC8FhVZWfgeZhwu",
+  "6DhW1Ek5WLJSnFSpBBGYeVRbRiWtCXHbqyGJ6LcVZgH9",
+];
+const POOL_DISCRIMINATOR = Buffer.from([137, 210, 42, 22, 209, 156, 43, 78]).toString("base64");
+const V3_SIZE = 1154;
+const V4_SIZE = 1683;
+const V61_SIZE = 2304;
 
-// CubicPool account anchor discriminator (first 8 bytes of the account
-// data). Hardcoded so we don't ship the full IDL alongside the adapter.
-const CUBIC_POOL_DISCRIMINATOR_B64 = Buffer.from([137, 210, 42, 22, 209, 156, 43, 78]).toString("base64");
+// All offsets include the discriminator. v3 stores ten-element parallel
+// arrays. v4–v6.1 store ten 144-byte TokenSlots starting at byte 179.
+// v6.1 appends creator and LP surge fee arrays at bytes 1696 and 1776.
+function getReserves(data, pool) {
+  const size = data.length;
+  if (![V3_SIZE, V4_SIZE, V61_SIZE].includes(size))
+    throw new Error(`Unsupported Coffer pool size ${size} at ${pool}`);
 
-// Pool sizes: v3 is the pre-migration shape; v4 reorganises per-token data
-// from parallel arrays into [TokenSlot; 10]. Both shapes coexist on-chain
-// until every legacy pool runs `migrate_pool_v4`, so the adapter handles
-// both. Sizes include the 8-byte discriminator.
-const POOL_V3_LEN = 1154;
-const POOL_V4_LEN = 1683;
+  const tokenCount = data[41];
+  if (tokenCount > 10) throw new Error(`Invalid Coffer token count ${tokenCount} at ${pool}`);
 
-// v3 layout (offsets after the 8-byte discriminator):
-//   8  config: pubkey
-//   40 bump: u8
-//   41 token_count: u8                ← here
-//   42 pool_id: u64
-//   50 token_mints: pubkey[10]        ← here
-//   370 token_programs: pubkey[10]    ← here
-//   ...
-//   1024 pool_enabled: bool           ← here
-const V3_TOKEN_COUNT_OFFSET = 41;
-const V3_TOKEN_MINTS_OFFSET = 50;
-const V3_TOKEN_PROGRAMS_OFFSET = 370;
-const V3_POOL_ENABLED_OFFSET = 1024;
+  const reserves = [];
+  for (let i = 0; i < tokenCount; i++) {
+    const slot = 179 + i * 144;
+    const mintOffset = size === V3_SIZE ? 50 + i * 32 : slot;
+    const programOffset = size === V3_SIZE ? 370 + i * 32 : slot + 32;
+    const actual = data.readBigUInt64LE(size === V3_SIZE ? 850 + i * 8 : slot + 96);
+    const protocolFees = data.readBigUInt64LE(size === V3_SIZE ? 936 + i * 8 : slot + 104);
+    const creatorFees = size === V61_SIZE ? data.readBigUInt64LE(1696 + i * 8) : 0n;
+    const surgeFees = size === V61_SIZE ? data.readBigUInt64LE(1776 + i * 8) : 0n;
+    if (actual + surgeFees === 0n) continue;
 
-// v4 layout (offsets after the 8-byte discriminator):
-//   8  config (32) + bump (1)
-//   41 token_count: u8                ← here
-//   42 pool_id (8) + swap_fee_rate (4) + protocol_fee_rate (2) + created_at (8)
-//   64 pool_enabled: bool             ← here
-//   65 swaps_enabled (1) + pool_admin (32) + pending_pool_admin (32) +
-//      range_manager (32) + range_manager_enabled (1) +
-//      range_manager_max_vb_change_bps (2) +
-//      range_manager_max_weight_change_bps (2) +
-//      range_manager_min_update_interval_secs (4) +
-//      range_manager_last_updated (8)
-//   179 tokens: TokenSlot[10]         ← here; each slot = AssetConfig (88) + AssetDynamics (56) = 144 bytes
-//     AssetConfig.mint = slot+0 .. slot+32
-//     AssetConfig.token_program = slot+32 .. slot+64
-const V4_TOKEN_COUNT_OFFSET = 41;
-const V4_POOL_ENABLED_OFFSET = 64;
-const V4_TOKENS_OFFSET = 179;
-const V4_TOKEN_SLOT_LEN = 144;
-
-function parsePool(data) {
-  const len = data.length;
-  if (len === POOL_V3_LEN) {
-    const tokenCount = data.readUInt8(V3_TOKEN_COUNT_OFFSET);
-    const poolEnabled = data.readUInt8(V3_POOL_ENABLED_OFFSET) !== 0;
-    const tokenMints = [];
-    const tokenPrograms = [];
-    for (let i = 0; i < tokenCount; i++) {
-      tokenMints.push(new PublicKey(data.slice(V3_TOKEN_MINTS_OFFSET + i * 32, V3_TOKEN_MINTS_OFFSET + (i + 1) * 32)));
-      tokenPrograms.push(new PublicKey(data.slice(V3_TOKEN_PROGRAMS_OFFSET + i * 32, V3_TOKEN_PROGRAMS_OFFSET + (i + 1) * 32)));
-    }
-    return { tokenCount, poolEnabled, tokenMints, tokenPrograms };
+    const mint = new PublicKey(data.subarray(mintOffset, mintOffset + 32));
+    const tokenProgram = new PublicKey(data.subarray(programOffset, programOffset + 32));
+    reserves.push({
+      mint: mint.toBase58(),
+      vault: getAssociatedTokenAddress(mint, pool, tokenProgram),
+      lpBalance: actual + surgeFees,
+      feesOwed: protocolFees + creatorFees,
+    });
   }
-  if (len === POOL_V4_LEN) {
-    const tokenCount = data.readUInt8(V4_TOKEN_COUNT_OFFSET);
-    const poolEnabled = data.readUInt8(V4_POOL_ENABLED_OFFSET) !== 0;
-    const tokenMints = [];
-    const tokenPrograms = [];
-    for (let i = 0; i < tokenCount; i++) {
-      const slotOff = V4_TOKENS_OFFSET + i * V4_TOKEN_SLOT_LEN;
-      tokenMints.push(new PublicKey(data.slice(slotOff, slotOff + 32)));
-      tokenPrograms.push(new PublicKey(data.slice(slotOff + 32, slotOff + 64)));
-    }
-    return { tokenCount, poolEnabled, tokenMints, tokenPrograms };
-  }
-  return null;
+  return reserves;
 }
 
 async function tvl(api) {
   const connection = getConnection();
-  const accounts = await connection.getProgramAccounts(new PublicKey(PROGRAM_ID), {
-    filters: [{ memcmp: { offset: 0, bytes: CUBIC_POOL_DISCRIMINATOR_B64, encoding: "base64" } }],
-  });
+  const accountsByProgram = await Promise.all(POOL_PROGRAMS.map(program =>
+    connection.getProgramAccounts(new PublicKey(program), {
+      commitment: "finalized",
+      filters: [{ memcmp: { offset: 0, bytes: POOL_DISCRIMINATOR, encoding: "base64" } }],
+    })
+  ));
 
-  const tokenAccounts = [];
-  for (const { pubkey, account } of accounts) {
-    const parsed = parsePool(account.data);
-    if (!parsed || !parsed.poolEnabled) continue;
-    for (let i = 0; i < parsed.tokenCount; i++) {
-      tokenAccounts.push(getAssociatedTokenAddress(parsed.tokenMints[i], pubkey, parsed.tokenPrograms[i]));
+  const reserves = [];
+  const lpMints = new Set();
+  for (const accounts of accountsByProgram) {
+    for (const { pubkey, account } of accounts) {
+      const [lpMint] = PublicKey.findProgramAddressSync([Buffer.from("bpt_mint"), pubkey.toBuffer()], account.owner);
+      lpMints.add(lpMint.toBase58());
+      reserves.push(...getReserves(account.data, pubkey));
     }
   }
 
-  return sumTokens2({ tokenAccounts, api, allowError: true });
+  // A disabled pool can still hold deposits. Emergency withdrawals can also
+  // drain a vault without updating the pool's books, so cap by backing.
+  const underlying = reserves.filter(({ mint }) => !lpMints.has(mint));
+  const vaults = await getMultipleAccounts(underlying.map(({ vault }) => vault));
+  underlying.forEach(({ mint, lpBalance, feesOwed }, i) => {
+    if (!vaults[i]) return;
+    const available = vaults[i].data.readBigUInt64LE(64) - feesOwed;
+    if (available > 0n) api.add(mint, available < lpBalance ? available : lpBalance);
+  });
 }
 
 module.exports = {
   timetravel: false,
-  methodology:
-    "Sum of USD value of all tokens locked in Coffer weighted pools. Reads every CubicPool account from the Coffer program (handling both legacy and v4 layouts that coexist during migration) and sums balances of each pool's token vaults (derived as ATA(pool, mint, token_program)).",
-  solana: {
-    tvl,
-  },
+  methodology: "Counts vault-backed LP reserves across both Coffer Solana pool programs, including paused pools and v6.1 LP surge fees. Excludes virtual liquidity, protocol and creator fees, unsolicited transfers and Coffer LP tokens held by other pools.",
+  solana: { tvl },
 };
