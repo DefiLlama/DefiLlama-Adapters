@@ -30,6 +30,14 @@ const chainMap = {
   base: "30",
 };
 
+// entries the api reports that are not real value
+const blacklisted = {
+  // GORA (ASA 1138500612): api gives raw base units with TokenDecimals 0, the asset has 9 decimals (100M total supply)
+  algorand: ["1138500612"],
+  // ACE: ~1B held, more than 6x the 146M ACE supply on coingecko, the bsc token reports a ~3.9e22 totalSupply
+  bsc: ["0xc27A719105A987b4c34116223CAE8bd8F4B5def4"],
+};
+
 module.exports = {
   timetravel: false,
   methodology:
@@ -48,7 +56,9 @@ Object.keys(chainMap).forEach((chain) => {
       const chainId = chainMap[chain];
       if (!(chainId in res.AllTime)) return;
 
+      const skip = new Set((blacklisted[chain] || []).map((a) => a.toLowerCase()));
       Object.values(res.AllTime[chainId]).map((c) => {
+        if (skip.has(String(c.Address).toLowerCase())) return;
         api.addCGToken(c.CoinGeckoId, c.Amount)
       });
 
