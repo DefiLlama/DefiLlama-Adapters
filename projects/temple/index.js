@@ -28,7 +28,7 @@ module.exports = {
   methodology:
     "Temple is building private and compliant financial market infrastructure for the world's institutions on the Canton Network. " +
     "Users lock assets in Canton Token Standard allocation contracts to trade through Temple's price-time-priority central limit order book, with matched trades settling atomically on-chain. " +
-    "TVL is the gross value of CC, USDCx, CBTC, and USDA deposited in those contracts: unlocked plus locked balances, excluding balances in flight during settlement. " +
-    "Temple has no borrow side, so nothing is netted from TVL. Balances are read from the CCTools API, a third-party Canton data aggregator that normalizes per-asset balances with canonical Canton instrument and CoinGecko IDs.",
+    "TVL is the gross value of all assets deposited in those contracts, as reported by CCTools (e.g. CC, USDCx, CBTC and tokenized metals): unlocked plus locked balances, excluding balances in flight during settlement. " +
+    "Temple has no borrow side, so nothing is netted from TVL. CCTools is a third-party Canton data aggregator that normalizes per-asset balances with canonical Canton instrument and CoinGecko IDs.",
   canton: { tvl },
 }
