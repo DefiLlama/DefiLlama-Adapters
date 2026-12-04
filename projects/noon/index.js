@@ -44,10 +44,8 @@ function addUsn(api, amount) {
 }
 
 async function ethereumTvl(api) {
-  const [usnSupply, lockedShares] = await Promise.all([
-    api.call({ target: USN, abi: 'erc20:totalSupply' }),
-    api.call({ target: SUSN, abi: 'erc20:balanceOf', params: [SUSN] }),
-  ])
+  const usnSupply = await api.call({ target: USN, abi: 'erc20:totalSupply' })
+  const lockedShares = await api.call({ target: SUSN, abi: 'erc20:balanceOf', params: [SUSN] })
   const lockedUsn = await api.call({ target: SUSN, abi: 'function convertToAssets(uint256) view returns (uint256)', params: [lockedShares] })
   api.add(USN, BigInt(usnSupply) - BigInt(lockedUsn))
 }
@@ -60,10 +58,8 @@ function evmSpokeTvl(chain) {
 }
 
 async function starknetTvl(api) {
-  const [usnSupply, susnSupply] = await Promise.all([
-    starknetCall({ target: starknetTokens.usn, abi: starknetTotalSupplyAbi }),
-    starknetCall({ target: starknetTokens.susn, abi: starknetTotalSupplyAbi }),
-  ])
+  const usnSupply = await starknetCall({ target: starknetTokens.usn, abi: starknetTotalSupplyAbi })
+  const susnSupply = await starknetCall({ target: starknetTokens.susn, abi: starknetTotalSupplyAbi })
   addUsn(api, usnSupply)
   addUsn(api, await susnToUsn(api, susnSupply))
 }
@@ -76,6 +72,7 @@ async function suiTvl(api) {
 }
 
 module.exports = {
+  timetravel: false,
   methodology: "TVL is the USN supply, counted on the chain where it sits. Ethereum: USN total supply minus the USN backing of the sUSN shares locked in the sUSN contract (its bridge lockbox), since those shares are minted on other chains. Base, Berachain, HyperEVM and Sui: sUSN supply on that chain, valued in USN at the Ethereum sUSN exchange rate. Starknet: bridged USN supply (burned on Ethereum when bridged) plus sUSN supply valued in USN. sUSN on chains not listed (deprecated or negligible) is not counted anywhere, so nothing is counted twice.",
   ethereum: { tvl: ethereumTvl },
   base: { tvl: evmSpokeTvl('base') },
@@ -83,6 +80,9 @@ module.exports = {
   hyperliquid: { tvl: evmSpokeTvl('hyperliquid') },
   starknet: { tvl: starknetTvl },
   sui: { tvl: suiTvl },
+  tac: { tvl: () => ({}) },
+  sophon: { tvl: () => ({}) },
+  era: { tvl: () => ({}) },
   hallmarks: [
     ['2025-01-27', "Public Beta"],
     ['2026-11-30', "Sophon chain halted; Sophon deployment deprecated"],
