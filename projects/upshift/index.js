@@ -35,13 +35,13 @@ const LOCAL_AUM_OFFSET = 8 + 32 * 5 + 4;
 const DEPLOYED_AUM_OFFSET = LOCAL_AUM_OFFSET + 8;
 const MIN_VAULT_STATE_LEN = DEPLOYED_AUM_OFFSET + 8;
 
-const suiVaultsToInclude = [
-  "0x94c2826b24e44f710c5f80e3ed7ce898258d7008e3a643c894d90d276924d4b9",
-  "0xfaf4d0ec9b76147c926c0c8b2aba39ea21ec991500c1e3e53b60d447b0e5f655",
-  "0x323578c2b24683ca845c68c1e2097697d65e235826a9dc931abce3b4b1e43642",
-  "0x1fdbd27ba90a7a5385185e3e0b76477202f2cadb0e4343163288c5625e7c5505",
-  "0x30844745c8197fdaf9fe06c4ffeb73fe05c092ce0040674a3758dbfcb032a1f4",
-];
+// Sui vaults, listed by the API under chain -2. Upshift Sui vaults hold
+// idle + deployed_aum, less the fees owed to the curator (the contract's
+// vault::net_assets). Objects without that layout are not Upshift vaults and
+// are skipped rather than guessed at.
+const SUI_CHAIN_ID = -2;
+// Balances render as a string or as { value } depending on the RPC path.
+const suiU64 = (v) => BigInt(v !== null && typeof v === 'object' ? v.value : v);
 
 // Stellar (Soroban) vaults — tokenized vaults (OZ FungibleVault), listed by the
 // API under chain -3. total_assets() = idle balance + strategy balances + deployed
@@ -123,12 +123,21 @@ const solanaVaultsTvl = async (api) => {
 }
 
 const suiVaultsTvl = async (api) => {
-  const vaultObjects = await sui.getObjects(suiVaultsToInclude);
+  const vaults = await getConfig('upshift/vaults', vaultsApiEndpoint);
+  if (!Array.isArray(vaults)) throw new Error('upshift: vault list unavailable');
+  const addresses = vaults
+    .filter(v => v.status === 'active' && v.chain === SUI_CHAIN_ID && !v.underlying_vault_address)
+    .filter(v => !/\b(staging|test)\b/i.test(v.vault_name ?? ''))
+    .map(v => v.address);
+  if (!addresses.length) return;
+
+  const vaultObjects = await sui.getObjects(addresses);
   for (const vault of vaultObjects) {
-    if (!vault) continue;
+    const fields = vault?.fields;
+    if (!fields || fields.idle === undefined || fields.deployed_aum === undefined) continue;
     const depositCoinType = vault.type.split('<')[1].split(',')[0].trim();
-    const balance = vault.fields?.balance;
-    if (balance) api.add(depositCoinType, balance);
+    const netAssets = suiU64(fields.idle) + suiU64(fields.deployed_aum) - suiU64(fields.total_collectable_fees ?? 0);
+    if (netAssets > 0n) api.add(depositCoinType, netAssets.toString());
   }
 }
 
