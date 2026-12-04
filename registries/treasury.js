@@ -5414,7 +5414,7 @@ const configs = {
       tokens: [
         nullAddress,
         '0xb4444468e444f89e1c2CAc2F1D3ee7e336cBD1f5',
-        ADDRESSES.sonic.USDC_e,
+        ADDRESSES.ethereum.USDC,
         ADDRESSES.sonic.scUSD,
       ],
       owners: ['0x0E43DF9F40Cc6eEd3eC70ea41D6F34329fE75986'],
