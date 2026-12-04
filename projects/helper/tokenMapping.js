@@ -29,6 +29,10 @@ const caseSensitiveChains = [...ibcChains, ...svmChains, 'canton', 'mina', 'decr
 ]
 
 const transformTokens = {
+    // QOM (EVM chain 33303): QOMX is priced through its BSC token
+  qom_chain: {
+    [ADDRESSES.qom_chain.QOMX]: 'bsc:0xc9e127bfca0b16c276444fdc9600ee876281a831',
+  },
   // Sample Code
   // cronos: {
   //   "0x065de42e28e42d90c2052a1b49e7f83806af0e1f": "0x123", // CRK token is mispriced
