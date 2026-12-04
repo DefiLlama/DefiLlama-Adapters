@@ -216,6 +216,12 @@ const configs = {
     base: ['0xd85A4301706124699CbA8d0b59E5ED635360868b'],
     arbitrum: ['0x25cf6D8BacCFbF66DC0567844182F063b8BD0051', '0x82bDeB9239d33AAE4b8c38C0C0ef3B088b0Fc791'],
   },
+  'opportunity': {
+    start: '2026-11-27',
+    doublecounted: true,
+    methodology: 'TVL is the USDG in the Opportunity Arbitrum ERC-4626 fee-wrapper vault, read from totalAssets(). This includes idle USDG and USDG allocated to the Steakhouse USDG Pro vault on Morpho. The allocated portion is also counted by Morpho.',
+    arbitrum: ['0x80351B0eF3bE9218889389019cCB865B4e9D1e6C'],
+  },
   'zensats': {
     doublecounted: true,
     methodology: "TVL is the total assets held in ZenSats ERC4626 vaults, measured via totalAssets().",
