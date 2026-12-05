@@ -16,7 +16,7 @@ async function staking() {
     let stakingAddresses = (await assetsAddresses(stakingAuthToken)).map(item => item.address);
   let stakedAssets = await trySumTokens({
     owners: stakingAddresses,
-    assets: ['533bb94a8850ee3ccbe483106489399112b74c905342cb1792a797a0494e4459', '']
+    tokens: ['533bb94a8850ee3ccbe483106489399112b74c905342cb1792a797a0494e4459']
   });
   return stakedAssets;
 }
