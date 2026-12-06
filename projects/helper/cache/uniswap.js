@@ -22,8 +22,10 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
   skipUnknownTokens = false,
   memoryOptimization = false, // for factories with 100k+ pairs: sums core-asset reserves per batch at the latest block, needs queryBatched and timetravel: false on the adapter
   blacklistedPools = [],
+  balanceOfPools = [],
 }) {
   const blacklistedPoolsSet = new Set(blacklistedPools.map(i => i.toLowerCase()))
+  const balanceOfPoolsSet = new Set(balanceOfPools.map(i => i.toLowerCase()))
 
   let updateCache = false
 
@@ -171,6 +173,20 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
 
     if (memoryOptimization)
       return api.getBalances()
+
+    const balanceCalls = []
+    const balanceIndices = []
+    cache.pairs.forEach((pair, i) => {
+      if (!balanceOfPoolsSet.has(pair.toLowerCase())) return
+      balanceIndices.push(i)
+      balanceCalls.push({ target: cache.token0s[i], params: pair }, { target: cache.token1s[i], params: pair })
+    })
+    if (balanceCalls.length) {
+      const poolBalances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls })
+      balanceIndices.forEach((index, i) => {
+        reserves[index] = { _reserve0: poolBalances[i * 2], _reserve1: poolBalances[i * 2 + 1] }
+      })
+    }
 
     const balances = {}
     if (coreAssets) {
