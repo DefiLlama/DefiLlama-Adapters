@@ -2,13 +2,16 @@
 // can trade them and put them to work in whitelisted protocols (Aave, Lido, Sky), never withdraw them.
 // The earlier Bitty lending markets are retired.
 //
-// TVL is what the vaults hold: every vault the factory has activated (one CREATE2 address per chain),
-// its native coin (ETH, or BNB on BSC) plus the guard-listed assets, plus the receipt tokens of its protocol positions
+// TVL is what the vaults hold: every vault the factory has activated (one CREATE2 address per EVM chain;
+// Tron has its own factory), its native coin (ETH, BNB on BSC, TRX on Tron) plus the guard-listed assets, plus the receipt tokens of its protocol positions
 // (Aave aTokens, Lido stETH, Sky sUSDS). Those positions are also counted by the protocols
 // themselves, hence doublecounted. Bitty's own fee vault is protocol revenue, not deposits, and is
 // left out.
 const { getLogs } = require('../helper/cache/getLogs')
 const { sumTokens2, nullAddress } = require('../helper/unwrapLPs')
+
+const sdk = require('@defillama/sdk')
+const ADDRESSES = require('../helper/coreAssets.json')
 
 const FACTORY = '0x3d7Ed3cD011B423dd11BE280BF926667CAf0F120'
 const FEE_VAULT = '0xf0e7f6998b362bd15cf819c7ebfcace8865feca0'
@@ -169,17 +172,32 @@ const config = {
       '0x00901a076785e0906d1028c7d6372d247bec7d61', // aBnbUSDC
     ],
   },
+  tron: {
+    // Tron has no canonical CREATE2 deployer, so its factory is not at FACTORY.
+    factory: 'TH9QaqjfK9Yutk2suGzoE9sFXzYGj6y5dk',
+    fromBlock: 88224293,
+    tokens: [
+      ADDRESSES.tron.WTRX,
+      ADDRESSES.tron.USDT,
+    ],
+  },
 }
 
 async function tvl(api) {
-  const { fromBlock, tokens } = config[api.chain]
-  const logs = await getLogs({ api, target: FACTORY, eventAbi: VAULT_ACTIVATED, onlyArgs: true, fromBlock })
+  const { factory = FACTORY, fromBlock, tokens } = config[api.chain]
+  // Tron's RPCs only answer balance calls at 'latest', so a past date would get today's balances.
+  // Refuse it on Tron alone: a module-wide timetravel: false would stop the EVM chains' history too.
+  if (api.chain === 'tron' && api.timestamp && Date.now() / 1e3 - api.timestamp > 21600)
+    throw new Error('bitty-vaults: Tron has no historical balances, only the current TVL')
+  const target = api.chain === 'tron' ? sdk.tron.hexifyTarget(factory) : factory
+  const logs = await getLogs({ api, target, eventAbi: VAULT_ACTIVATED, onlyArgs: true, fromBlock })
+  if (api.chain === 'tron') api.block = null // getLogs pins a block number; Tron's RPCs only answer at 'latest'
   const owners = [...new Set(logs.map((l) => l.vault.toLowerCase()))].filter((v) => v !== FEE_VAULT)
   return sumTokens2({ api, owners, tokens: [nullAddress, ...tokens] })
 }
 
 module.exports = {
-  methodology: 'Counts the native coin (ETH, or BNB on BNB Chain) and the tokens held by every Bitty vault the factory has activated, including the receipt tokens of positions a vault opened through Bitty (Aave aTokens, Lido stETH, Sky sUSDS). Bitty\'s own fee vault is excluded.',
+  methodology: 'Counts the native coin (ETH, BNB on BNB Chain, TRX on Tron) and the tokens held by every Bitty vault the factory has activated, including the receipt tokens of positions a vault opened through Bitty (Aave aTokens, Lido stETH, Sky sUSDS). Bitty\'s own fee vault is excluded.',
   doublecounted: true,
 }
 
