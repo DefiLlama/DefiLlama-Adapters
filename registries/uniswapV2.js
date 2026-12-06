@@ -1947,6 +1947,11 @@ const uniV2Configs = {
   'spacefi-zksync': {
     era: '0x0700Fb51560CfC8F896B2c812499D17c5B0bF6A7',
   },
+  'spaceswap': {
+    methodology: 'TVL is the sum of getReserves() for every pair created by the SpaceSwap Uniswap V2 factory on Flare (0xa920d30743393Ea820f7fdB0399e57dB43B7B19B). FTSO LP rewards are held in a separate rewardReserve and are not included in trading reserves or TVL. The previous custom factory is retired and is not counted.',
+    misrepresentedTokens: true,
+    flare: '0xa920d30743393Ea820f7fdB0399e57dB43B7B19B',
+  },
   'sparkdex-v2': {
     flare: '0x16b619B04c961E8f4F06C10B42FDAbb328980A89',
   },
