@@ -52,6 +52,10 @@ const tvl = async (api) => {
   }
 };
 
+module.exports = {
+  deadFrom: '2026-07-25', // last real assets (Fantom DAI) withdrawn; remaining locked LQDR has no reliable price
+}
+
 Object.keys(config).forEach(chain => {
   module.exports[chain] = { tvl }
 })
