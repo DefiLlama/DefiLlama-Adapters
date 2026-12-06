@@ -1012,6 +1012,7 @@ const configs = {
           morphoVaultOwners: [
             '0x46BA7bCD764a692208781B0Fdc642E272ee597bC',
             '0xE86399fE6d7007FdEcb08A2ee1434Ee677a04433',
+            '0x289450B989788b4CFdeC68E8716f3f9fc236990B', // Re7 Confidential Ondo USDC V2 initial owner
           ],
           morpho: [
             '0x5E2339BCb89B42782CEE454B46C7C6f88c0E4f83', // Aerie x Plume USDC Core (Morpho V2)
@@ -1044,6 +1045,7 @@ const configs = {
           morphoVaultOwners: [
             '0xD8B0F4e54a8dac04E0A57392f5A630cEdb99C940',
             '0xE5EAE3770750dC9E9eA5FB1B1d81A0f9C6c3369c', // Re7 USDC V2 initial owner
+            '0x289450B989788b4CFdeC68E8716f3f9fc236990B', // Re7 Venice ecosystem USDC V2 initial owner
           ],
         },
         optimism: {
