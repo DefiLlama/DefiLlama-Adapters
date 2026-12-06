@@ -187,7 +187,7 @@ async function tvl(api) {
   const { factory = FACTORY, fromBlock, tokens } = config[api.chain]
   // Tron's RPCs only answer balance calls at 'latest', so a past date would get today's balances.
   // Refuse it on Tron alone: a module-wide timetravel: false would stop the EVM chains' history too.
-  if (api.chain === 'tron' && api.timestamp && Date.now() / 1e3 - api.timestamp > 3600)
+  if (api.chain === 'tron' && api.timestamp && Date.now() / 1e3 - api.timestamp > 21600)
     throw new Error('bitty-vaults: Tron has no historical balances, only the current TVL')
   const target = api.chain === 'tron' ? sdk.tron.hexifyTarget(factory) : factory
   const logs = await getLogs({ api, target, eventAbi: VAULT_ACTIVATED, onlyArgs: true, fromBlock })
