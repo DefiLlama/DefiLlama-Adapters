@@ -2085,6 +2085,14 @@ const configs = {
         "0x6081258689a75d253d87cE902A8de3887239Fe80",
         "0x40b38765696e3d5d8d9d834d8aad4bb6e418e489"
       ]
+    },
+    robinhood: {
+      owners: [
+        "0xd4A91E5023406903afF83225186e1d1eD18CA587", // JustInTimeFunding, verified source "(c) 2026 Robinhood Markets, Inc.": pays out user withdrawals signed by Robinhood
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270", // IMMUTABLE_RECOVERY_VAULT of the JustInTimeFunding contract
+        "0x4B431ec432CC11ebd4E460D8eC12057F07b2FFf6", // refills the JustInTimeFunding contract
+        "0x841ed663F2636863D40be4EE76243377dff13a34", // funds 0x4B43..., sends tokens into the recovery vault
+      ]
     }
   },
   'sclite': {

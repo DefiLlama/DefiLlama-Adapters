@@ -537,6 +537,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.robinhood.PONS, // PONS
     ADDRESSES.robinhood.CASHCAT, // CASHCAT
+    ADDRESSES.robinhood.USDG, // USDG
   ],
 }
 
