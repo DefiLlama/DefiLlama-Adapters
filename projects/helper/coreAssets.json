@@ -2956,5 +2956,8 @@
     "WHYPE_1": "0x43ca3cee078d8cb8528915b16e8bdcc9adbe6090",
     "WHYPE_2": "0xceeb06009b870430ac2872e3ba875ab6a9ab6699",
     "WHYPE_3": "0x0269031ace34a7821e9d9980d087c35ce7c19eef"
+  },
+  "codex": {
+    "USDC": "0xd996633a415985DBd7D6D12f4A4343E31f5037cf"
   }
 }
