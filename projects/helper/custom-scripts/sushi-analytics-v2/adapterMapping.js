@@ -92,7 +92,7 @@ module.exports = {
       'defichain-loans': '/defichain-loans',
       // 'kamino': '/kamino/api',
       // '1inch': '/1inch/apiCache',
-      'izumi': '/izumi/api',
+      // 'izumi': '/izumi/api', // projects/izumi/api no longer exists, the entry only logged a load error on every run
       // 'summer-fi': '/summer-fi/index',
       'sunswap-v2': '/sunswap-v2/api',
       // unicrypt: '/unicrypt/apiCache',

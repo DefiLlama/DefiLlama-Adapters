@@ -37,6 +37,7 @@ module.exports = {
     "Loan principal is paid by the lender directly to the borrower's named account and never passes through the bank vault; only the borrower's pledged deposit (already in the vault) is in TVL, so no borrowed bucket is reported.",
   solana: {
     tvl: sumTokensExport({ owners: [vaultAuthority], tokens: DEPOSIT_MINTS }),
-    staking: sumTokensExport({ tokenAccounts: [capacityVault, safetyVault] }),
+    // allowError: a vault PDA that has been closed or not created yet (the capacity_stake one is "account not found") is skipped, the other one still counts
+    staking: sumTokensExport({ tokenAccounts: [capacityVault, safetyVault], allowError: true }),
   },
 };

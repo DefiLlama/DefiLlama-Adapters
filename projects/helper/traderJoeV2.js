@@ -37,13 +37,13 @@ function joeV2Export(config) {
       }
 
       const pools = await api.fetchList({ target: factory, itemAbi: abi.getLBPairAtIndex, lengthAbi: 'getNumberOfLBPairs', })
-      const tokenA = await api.multiCall({ abi: abi.getTokenX, calls: pools, })
-      const tokenB = await api.multiCall({ abi: abi.getTokenY, calls: pools, })
+      const tokenA = await api.multiCall({ abi: abi.getTokenX, calls: pools, permitFailure: true, })
+      const tokenB = await api.multiCall({ abi: abi.getTokenY, calls: pools, permitFailure: true, })
 
       const toa = []
-      tokenA.map((_, i) => {
-        toa.push([tokenA[i], pools[i]])
-        toa.push([tokenB[i], pools[i]])
+      pools.forEach((pool, i) => {
+        if (tokenA[i]) toa.push([tokenA[i], pool])
+        if (tokenB[i]) toa.push([tokenB[i], pool])
       })
       return sumTokens2({ api, tokensAndOwners: toa, blacklistedTokens, permitFailure: true, })
     }

@@ -61,7 +61,7 @@ const sumArr = (arr) => arr.reduce((acc, v) => acc + toNum(v), 0)
 
 async function sumMultiCall(api, { abi, calls, scale = 1 }) {
   if (!calls?.length) return 0
-  const res = await api.multiCall({ abi, calls })
+  const res = await api.multiCall({ abi, calls, permitFailure: true }) // a reverting fund is skipped (sumArr counts null as 0)
   return sumArr(res) / scale
 }
 
