@@ -13,7 +13,11 @@ const config = {
     backstopPools: ["0xfa158Cf7cD83F418eBD1326121810466972447F6"],
   },
   hyperliquid: {
-    backstopPools: ["0x2cD52FF130FD8c4cB1F83c9a179C41FbB06d2363"],
+    // Legacy hub + new HyperEVM hub
+    backstopPools: [
+      "0x2cD52FF130FD8c4cB1F83c9a179C41FbB06d2363",
+      "0x606E1B9C4c8cc076b8e6c869A44984E1Cb05E286",
+    ],
   },
   monad: {
     backstopPools: ["0x11B06EF8Adc5ea73841023CB39Be614f471213cc"],
