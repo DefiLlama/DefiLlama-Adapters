@@ -23220,6 +23220,16 @@ const configs = {
       ]
     },
   },
+  "polymarket-perps": {
+    "methodology": "TVL is the pUSD collateral held in the Polymarket Perps deposit contract on Polygon.",
+    "start": "2026-05-04",
+    "polygon": {
+      "owner": "0xDCa4af75705dbB50f62437045afF9921947917d2",
+      "tokens": [
+        ADDRESSES.polygon.PUSD
+      ]
+    },
+  },
   "polynomial-bridge": {
     "hallmarks": [
       [
