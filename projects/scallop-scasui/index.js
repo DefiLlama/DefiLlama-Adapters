@@ -11,6 +11,8 @@ async function tvl() {
 }
 
 module.exports = {
+  doublecounted: true, // springsui-ecosystem
+  timetravel: false,
   methodology: "Calculates the amount of SUI staked in the scaSUI liquid staking pool.",
   sui: {
     tvl,
