@@ -86,25 +86,13 @@ async function dhedgeTvl(api) {
   return api.getBalances()
 }
 
-// DAO-held shares of Aero v2 auto-compounder vaults, converted to the pool LP they redeem for
+// DAO-held shares of Aero v2 auto-compounder vaults (official and unofficial), reported as the vault share token
 async function aeroVaultTvl(api) {
   const factory = AERO_FACTORIES[api.chain]
   if (!factory) return
-  const count = await api.call({ target: factory, abi: 'uint256:vaultCount' })
-  const vaults = await api.multiCall({ target: factory, abi: 'function vaults(uint256) view returns (address)', calls: Array.from({ length: Number(count) }, (_, i) => i) })
+  const vaults = await api.fetchList({ lengthAbi: 'uint256:vaultCount', itemAbi: 'function vaults(uint256) view returns (address)', target: factory })
   if (!vaults.length) return
-  const calls = vaults.flatMap(vault => owners.map(owner => ({ target: vault, params: [owner] })))
-  const shares = await api.multiCall({ abi: 'erc20:balanceOf', calls })
-  const held = calls.map((c, i) => ({ vault: c.target, shares: shares[i] })).filter(h => BigInt(h.shares) > 0n)
-  if (!held.length) return
-  const [lps, assets] = await Promise.all([
-    api.multiCall({ abi: 'address:asset', calls: held.map(h => h.vault) }),
-    api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: held.map(h => ({ target: h.vault, params: [h.shares] })) }),
-  ])
-  held.forEach((h, i) => {
-    api.removeTokenBalance(h.vault)
-    api.add(lps[i], assets[i])
-  })
+  return sumTokens2({ api, owners, tokens: vaults })
 }
 
 const config = {}
@@ -121,9 +109,12 @@ chains.forEach(chain => {
     await dhedgeTvl(api)
     await aeroVaultTvl(api)
     if (chain === 'optimism') await relayerTvl(api)
-    return sumTokens2({ api, resolveLP: true })
+    await sumTokens2({ api, resolveLP: true })
+    // ITP is reported under ownTokens; keep the ITP side of unwrapped LP out of treasury TVL as well
+    if (ITP[chain]) api.removeTokenBalance(ITP[chain])
+    return api.getBalances()
   }
 })
 
 module.exports = exportObj
-module.exports.methodology = "Tracks the Infinite Trading DAO Safe and DAO gas Safe on Ethereum, Optimism, Base, Arbitrum and Polygon: token balances, the DAO's own relayer and Velodrome auto-compounder LP on Optimism, its shares of Aero v2 auto-compounder vaults (as the LP they redeem for), and its shares of dHEDGE vaults. ITP, the protocol's own token, is reported separately as own tokens."
+module.exports.methodology = "Tracks the Infinite Trading DAO Safe and DAO gas Safe on Ethereum, Optimism, Base, Arbitrum and Polygon: token balances, the DAO's own relayer and Velodrome auto-compounder LP on Optimism, its shares of Aero v2 auto-compounder vaults, and its shares of dHEDGE vaults. ITP, the protocol's own token, is reported separately as own tokens and is excluded from treasury TVL, including the ITP side of LP tokens."
