@@ -568,7 +568,7 @@ const configs = {
   },
   "damm-capital": {
     config: {
-      methodology: 'Counts assets in DAMM Capital flagship funds. Internal DAMMethAlgo and DAMMbtcAlgo execution vehicles are excluded because their assets are already represented in the flagship funds.',
+      methodology: 'Counts assets in DAMM Capital flagship funds and in the Morpho vault it curates. Internal DAMMethAlgo and DAMMbtcAlgo execution vehicles are excluded because their assets are already represented in the flagship funds.',
       blockchains: {
         ethereum: {
           erc4626: [
@@ -579,6 +579,9 @@ const configs = {
         arbitrum: {
           erc4626: [
             '0xe5d6eb448ac5a762c1ebe8cd1692b9cd08025176', // DAMMstable
+          ],
+          morpho: [
+            '0x9Dd3F844747AB78d616BF76DB92756E17A064aDD', // ARGt Prime (Morpho V2); curator "DAMM Capital" per api.morpho.org
           ],
         },
       },
