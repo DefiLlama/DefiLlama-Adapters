@@ -32,6 +32,7 @@ const configs = {
             '0xb5e4576C2FAA16b0cC59D1A2f3366164844Ef9E0', // co-curator with tulip-capital
             '0x1E2aAaDcF528b9cC08F43d4fd7db488cE89F5741', // co-curator with tulip-capital
             '0x0bB2751a90fFF62e844b1521637DeD28F3f5046A', // co-curator with tulip-capital
+            '0xC30C60DE46dEc551B96326cBD05592C9245773ef', // Morpho V2: 9Summits Piku Ecosystem USDC
           ],
           erc4626: [
             '0x03D1eC0D01b659b89a87eAbb56e4AF5Cb6e14BFc', // Lagoon: 9Summits Flagship USDC
@@ -39,6 +40,9 @@ const configs = {
             '0xD0C4C9386F7509c44987F43136BE7d4349Ccddc9', // Lagoon: 9Summits Flagship EURC
             '0x7f35dEa44a192764aa50d50e5f0eCE1d5a8b0e45', // Lagoon: Flint USD
             '0xB09F761Cb13baCa8eC087Ac476647361b6314F98', // Lagoon: Flagship cbBTC, co-curated with Tulipa Capital
+            '0x5f9EfcC03b95609346798596494cF9dbaF176312', // Lagoon: Flint EUR
+            '0xD2386D8413C2eC4A761901dA14C74A98eBe5054B', // Lagoon: Flint USD (v2)
+            '0x4Ef75e307f7EDbf0462C679192C1FF7E911c389a', // Lagoon: f(x) Protocol - Leveraged ecosystem vault
           ],
           turtleclub: [
             '0xa853d8f5f253468495c5a92d54a3fe6cca2aa26b',
@@ -50,6 +54,9 @@ const configs = {
         base: {
           morphoVaultOwners: [
             '0x23E6aecB76675462Ad8f2B31eC7C492060c2fAEF',
+          ],
+          erc4626: [
+            '0x370f89DdD85cA2aFcd2c891e67D10289D9d8D2D1', // Lagoon: Venice AI - Liquid wrapped sVVV
           ],
         },
         unichain: {
