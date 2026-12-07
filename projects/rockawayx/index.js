@@ -102,6 +102,11 @@ const configs = {
         '0x1275671ccbff43d9a0676f70c22d99a9328a5842', // RockawayX Reservoir Ecosystem
       ],
     },
+    hyperliquid: {
+      morpho: [
+        '0x83107E84F9C5EAAf31F6D2e2B06e0aa14121370e', // RockawayX Liminal USDC (Morpho V2), curator RockawayX on api.morpho.org
+      ],
+    },
     solana: {
       kaminoLendVaults: KAMINO_VAULTS,
     },
