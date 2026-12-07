@@ -92,6 +92,8 @@ async function aeroVaultTvl(api) {
   if (!factory) return
   const vaults = await api.fetchList({ lengthAbi: 'uint256:vaultCount', itemAbi: 'function vaults(uint256) view returns (address)', target: factory })
   if (!vaults.length) return
+  // token discovery in baseTvl may already hold some of these shares: clear them so each is counted once
+  vaults.forEach(vault => api.removeTokenBalance(vault))
   return sumTokens2({ api, owners, tokens: vaults })
 }
 
