@@ -1,5 +1,9 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { sumTokensExport } = require('../helper/chain/ton')
+const { sumTokens2 } = require('../helper/solana')
+
+// One entry per live pool. A vault is the pool contract; its TVL is whatever
+// assets sit inside it, so a new pool is a new address here and nothing else.
 const VAULTS = {
   base: [
     '0x80669f196620597AC5740416CB85754761Ccb786', // MSFT
@@ -19,9 +23,23 @@ const VAULTS = {
   ],
 }
 
+// Solana: each pool's `asset_vault` holds the base asset. Reading the token
+// account directly works for both the JitoSOL pool and the Project Ø USDC pool,
+// and doesn't depend on our own program being readable.
+const SOLANA_ASSET_VAULTS = [
+  '7MDgSsLp6p537TBRgsFnjN3rcXxxYnekmLqTbYwrwJwq', // USDC pool (Project Ø)
+]
+
 const navTvl = (vaults) => async (api) => {
   const navs = await api.multiCall({ abi: 'uint256:nav', calls: vaults })
   navs.forEach((nav) => api.addUSDValue(Number(nav) / 1e18))
+}
+
+// Solana token accounts are passed as owners; the helper reads the mint of each
+// and sums the balances, so USDC counts as USDC without us naming the mint.
+const solanaTvl = async (api) => {
+  const res = await sumTokens2({ tokenAccounts: SOLANA_ASSET_VAULTS })
+  return res
 }
 
 module.exports = {
@@ -29,12 +47,14 @@ module.exports = {
     'TVL is the net asset value locked in each Resu pool. On EVM chains the ' +
     "pool's OracleVault.nav() returns its value in USD (read from Chainlink / " +
     'HyperCore oracles); on TON it is the base jetton (tsTON, tsUSDe) held by ' +
-    'each pool. Solana is live on devnet only and is excluded.',
+    'each pool; on Solana it is the base asset in each pool\'s asset vault ' +
+    '(USDC for the Project Ø pool).',
   base: { tvl: navTvl(VAULTS.base) },
   arbitrum: { tvl: navTvl(VAULTS.arbitrum) },
   hyperliquid: { tvl: navTvl(VAULTS.hyperliquid) },
   monad: { tvl: navTvl(VAULTS.monad) },
   robinhood: { tvl: navTvl(VAULTS.robinhood) },
+  solana: { tvl: solanaTvl },
   ton: {
     tvl: sumTokensExport({
       owners: [
