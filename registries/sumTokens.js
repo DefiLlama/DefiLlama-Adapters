@@ -1464,6 +1464,30 @@ const configs = {
       ]
     },
   },
+  "arrow-finance": {
+    "methodology": "TVL counts collateral tokens held directly by Arrow Finance vault managers and USDG reserves held by its main Peg Stability Module. The frxUSD reserve is excluded until a supported price source is available. Borrowed aUSD, Stability Pool aUSD deposits, governance tokens, and separate strategy balances are excluded.",
+    "robinhood": {
+      "tokensAndOwners": [
+        [ADDRESSES.robinhood.AAPL, "0x21928bC4026545bB7359db19d3C8e872da72279F"],
+        [ADDRESSES.robinhood.AMZN, "0x5Cd9573c3C5252AB4CDf8Bd7234B1aA84c44fa35"],
+        ["0xdf0992e440dd0be65bd8439b609d6d4366bf1cb5", "0xaEdc9B89D41f32b0691585fd3F1bE1E5D6Bc608D"], // CRCL
+        [ADDRESSES.robinhood.GOOGL, "0x0CC0e28f15E250307D141e261F42a709C0F213ea"],
+        [ADDRESSES.robinhood.META, "0x207d010A05AD4CbB951aC8c691E5612A8FB3621d"],
+        ["0xe93237c50d904957cf27e7b1133b510c669c2e74", "0x1fdc03cca8aEA23B9Bc7c272B07F1338Ea611616"], // MSFT
+        [ADDRESSES.robinhood.MU, "0xd180F0256BEc885c38A8d14Ef88CB51d3E9B598C"],
+        [ADDRESSES.robinhood.NVDA, "0xfeaD90B132B3C733c04F85E6dD4D299bB2D8C413"],
+        ["0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a", "0x7B900d63b61BaFB9D71760D7B903Fb522c591A15"], // PLTR
+        ["0x411efb0e7f985935daec3d4c3ebaea0d0ad7d89f", "0x7c18DaeB57Fe3C6dE699AcBb3fc120e46fAA9049"], // SLV
+        [ADDRESSES.robinhood.SPCX, "0x37a0E50FAF7EcEF39c7c9e69AEaD982F49149Bb5"],
+        ["0x117cc2133c37b721f49de2a7a74833232b3b4c0c", "0x0c96158BA514042ad4B9Ca8B24E77DE094478CFB"], // SPY
+        [ADDRESSES.robinhood.TSLA, "0xBcDc85766BfD254dDFC4b5F5C6e6dFA6d2251fbC"],
+        [ADDRESSES.robinhood.USDG, "0x9462F8b1Bf6d3a9e399CeC2d8b35B052F9e7327E"],
+        [ADDRESSES.robinhood.WETH, "0xE4B7f320195b9FBd404D5406d155CB97b1b4c6de"],
+        ["0x40858070814a57fdf33a613ae84fe0a8b4a874f7", "0x116198B6c8a2E9d27AD998619277Cd68b219A909"], // syrupUSDG
+        [ADDRESSES.robinhood.USDG, "0x87a30D236FBcdBfA1bf8E954D389811AEAA0Fa80"], // PSM USDG
+      ],
+    },
+  },
   "arrowpad": {
     "methodology": "ETH held in the ArrowPad bonding-curve contract: funds raised by launched tokens that have not yet graduated to Uniswap.",
     "robinhood": {
