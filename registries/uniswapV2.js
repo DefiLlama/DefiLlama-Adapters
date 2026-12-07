@@ -1,3 +1,4 @@
+const ADDRESSES = require('../projects/helper/coreAssets.json')
 const { getUniTVL } = require('../projects/helper/unknownTokens')
 const { buildProtocolExports } = require('./utils')
 
@@ -6,9 +7,12 @@ const _chainExtraKeys = new Set(['factory', 'tvl', 'staking', 'pool2', 'borrowed
 // V2 wrapper: normalizes chain configs (string factory or { factory, ...extras }) for getUniTVL
 function uniV2ExportFn(chainConfigs, options = {}) {
   const result = {
+    methodology: 'Value of the tokens locked in the liquidity pools.',
   }
   Object.entries(chainConfigs).forEach(([chain, config]) => {
-    if (typeof config === 'string') {
+    if (config === null) {
+      result[chain] = { tvl: () => ({}) } // chain kept for history, no factory to read
+    } else if (typeof config === 'string') {
       result[chain] = { tvl: getUniTVL({ factory: config, useDefaultCoreAssets: true, ...options }) }
     } else {
       const chainOpts = {}
@@ -22,6 +26,25 @@ function uniV2ExportFn(chainConfigs, options = {}) {
 }
 
 const uniV2Configs = {
+  'peddleswap-v2': {
+    start: '2026-09-12',
+    methodology: 'Value of reserves in PeddleSwap V2 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from each factory. Uses the standard core-asset reserve valuation.',
+    robinhood: '0x5612aEAE68a31f5dD1fb995e2d47B795fEDe8779',
+    base: '0x0fC7E9BB0b2F84b33a16F6b985F8e99c4E104cd9',
+    arc: '0x4dcBA0BD291e68D9A3A64A8900C4A67Cd1B149d3',
+    anubi: '0x3ca4C9F740003bCd7fEbF5d4C7c2956E5860D803',
+    bsc: '0x0482B678A56c65Bb96Aa82576d8B50a178a35613',
+    elysium: '0x0482B678A56c65Bb96Aa82576d8B50a178a35613',
+  },
+  'pentaswap': { pentagonchain: '0xC75C7E9352bC1475d7c308E65C0a21969DcEdEe7' },
+  'bbbfi-swap-v2': {
+    methodology: 'Value of reserves in BBBFi-owned V2 AMM pools on XDC and BSC, discovered from each factory. Uses the standard core-asset reserve valuation helper. Staked LP receipts are not added again; reward budgets and bridge reserves are excluded.',
+    xdc: '0xFe536C6a76487563D4393a3Bd03ef2621546A198',
+    bsc: '0xE9Eb4365b8BBb5D7A68c9aE98BcDbe18db3FCEb7',
+  },
+  'zero-swap': {
+    robinhood: '0xc802A440559cEE8A66E2023403d34Be9084A720e',
+  },
   '1pulse': {
     pulse: '0x17C335D22456c798D5A3D021583eDAcbD4Ef6444',
   },
@@ -81,9 +104,6 @@ const uniV2Configs = {
     base: '0xAf39606bec181887951Ab6912Ac7EA216Bd6E4B4',
     bsc: '0xAf39606bec181887951Ab6912Ac7EA216Bd6E4B4',
   },
-  'alienbase-area51': {
-    base: '0x2d5dd5fa7B8a1BFBDbB0916B42280208Ee6DE51e',
-  },
   'allinxswap': {
     bsc: '0xB755953681f0b54f59336294f6758aE9e2E3aB5e',
     op_bnb: '0xAFcA85A70Bd1C2Bf98DB7F24b2380134F76Af7f1',
@@ -123,11 +143,33 @@ const uniV2Configs = {
   'areon-swap': {
     area: '0x4df039804873717bff7d03694fb941cf0469b79e',
   },
-  'artexswap_xyz': {
-    artela: '0xa65f38efbE4b0b602C9FEBE887448263547aaeeD',
+  'artexswap_xyz': { artela: '0xa65f38efbE4b0b602C9FEBE887448263547aaeeD', },
+  'sheriff-v2': { robinhood: '0x10F7D1eF77f58181484936170430DF13539C5162', },
+  'up-v2': {
+    start: '2026-07-10',
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      fetchBalances: true,
+      hasStablePools: true,
+    },
+    robinhood: '0xFA5429AEBa338BEa2BFcc1b9a889862Ee395bc28',
   },
   'astarexchange': {
     astar: '0x95f506E72777efCB3C54878bB4160b00Cd11cd84',
+  },
+  'eticahub': {
+    misrepresentedTokens: true,
+    etica: {
+      factory: '0xfc8dE5A5087c8825AA54E2C57B3FFe0e23784bc3',
+      coreAssets: [ADDRESSES.etica.ETI], // ETI; ETX is priced through the ETI/ETX pair
+      blacklistedTokens: [
+        '0x75d81d03a98CD9195593b8963aF17E13fAa70334', // stETX, its ETX is counted under staking
+      ],
+      staking: { owner: '0x75d81d03a98CD9195593b8963aF17E13fAa70334', tokens: ['0xa5A1Bc6307b0b87989B8456D4b35F88a68650044'], lps: ['0x88f179117BE4402a71ca3e9094E7942D03Db84b3'], coreAssets: [ADDRESSES.etica.ETI] },
+    },
   },
   'asteroneo': {
     neox: '0x1dAbb81D9Faeb1DF4a8c97A60C5269c7D45e66B0',
@@ -181,6 +223,12 @@ const uniV2Configs = {
   'BBQSwap': {
     ham: '0x7304e5751973113fA7c4FFf677871B926258f27e',
   },
+  'bdex-v2': {
+    _options: {
+      blacklistedPools: ['0xF513CAB4C84516b3bb47Ad9A28C9FB964a9F4737'], // USDT/SOLEN: single-wallet pool, the LP holds the whole SOLEN supply and made the only swap
+    },
+    bot:'0x117115f3B72C8d1989178089A67D0C26f8EE0AA3',
+  },
   'beam-swap': {
     beam: '0x662b526FB70EBB508962f3f61c9F735f687C8fA5',
   },
@@ -201,6 +249,9 @@ const uniV2Configs = {
   },
   'biokript': {
     bsc: '0x795802cb01a7be4be2f7f114b232a83b3adce64a',
+  },
+  'bitcoin-swap': {
+    btcwchain: '0x453F946CB371a2039137453BAafFb83FF4ccf9f7',
   },
   'bitgenie-dex': {
     merlin: '0xEa51E2E458aE7Cb921d47fC463Ac4fED7ae65a41',
@@ -425,6 +476,14 @@ const uniV2Configs = {
   'coreswap': {
     core: '0x97814a1F542aFe7fd02de53926621b0D40e8Ad6C',
   },
+  'corgiswap': {
+    misrepresentedTokens: true,
+    methodology: 'TVL accounts for the liquidity on all AMM pools',
+    bsc: {
+      factory: '0x632F04bd6c9516246c2df373032ABb14159537cd',
+      staking: async () => ({}), // CORIS returning an incorrect staking value locked
+    },
+  },
   'crodex': {
     cronos: '0xe9c29cB475C0ADe80bE0319B74AD112F1e80058F',
   },
@@ -463,6 +522,23 @@ const uniV2Configs = {
   'cypher-v2': {
     start: '2025-11-22',
     ethereum: '0xCc8e4C2998395E56D06D985ba791138Edf48a8d4',
+  },
+  'dackieswap-v2': {
+    misrepresentedTokens: true,
+    xlayer: '0x757cd583004400ee67e5cc3c7a60c6a62e3f6d30',
+    optimism: '0xaedc38bd52b0380b2af4980948925734fd54fbf4',
+    arbitrum: '0x507940c2469e6e3b33032f1d4ff8d123bdde2f5c',
+    blast: '0xf5190e64db4cbf7ee5e72b55cc5b2297e20264c2',
+    inevm: '0x507940c2469e6e3b33032f1d4ff8d123bdde2f5c',
+    mode: '0x757cd583004400ee67e5cc3c7a60c6a62e3f6d30',
+    base: {
+      factory: '0x591f122D1df761E616c13d265006fcbf4c6d6551',
+      staking: [['0xF6C5b5Df9Bcee40cd474CCd6373f99b56dBCF5E5'], '0x73326b4d0225c429bed050c11C4422d91470AaF4'],
+    },
+    linea: '0x9790713770039CeFcf4FAaf076E2846c9B7a4630',
+    wc: '0x757cD583004400ee67e5cC3c7A60C6a62E3F6d30',
+    ethereum: '0x3D237AC6D2f425D2E890Cc99198818cc1FA48870',
+    unichain: '0x507940c2469e6E3B33032F1d4FF8d123BDDe2f5C',
   },
   'daiko-dex': {
     deadFrom: '2024-06-07',
@@ -518,6 +594,7 @@ const uniV2Configs = {
     bsc: '0x73d9f93d53505cb8c4c7f952ae42450d9e859d10',
   },
   'direct-exchange': {
+    deadFrom: '2026-09-30',
     kava: '0xcE08c3d20Ff00a9Cf0D28922768bD606592B5D4C',
   },
   'diviswap': {
@@ -566,9 +643,8 @@ const uniV2Configs = {
   'duneswap': {
     oasis: '0x9dd422B52618f4eDD13E08c840f2b6835F3C0585',
   },
-  'dynastyswap-xyz': {
-    pulse: '0x7abcEc2e35505aF1720431A6c414067717342B1F',
-  },
+  'dynastyswap-xyz': { pulse: '0x7abcEc2e35505aF1720431A6c414067717342B1F', },
+  'diamond-fi': { bitkub: '0x6E906Dc4749642a456907deCB323A0065dC6F26E', },
   'dystopia': {
     _options: {
       hasStablePools: true,
@@ -630,6 +706,10 @@ const uniV2Configs = {
   },
   'ethervista': {
     ethereum: '0x9a27cb5ae0B2cEe0bb71f9A85C0D60f3920757B4',
+    _options: {
+      fetchBalances: true,
+      permitFailure: true,
+    },
   },
   'ethwswap': {
     ethpow: '0x78376072F4945b2A5450B1A6B41a85ff20034527',
@@ -763,6 +843,9 @@ const uniV2Configs = {
     ],
     era: '0x065c8703132F2A38Be3d2dbF7Be6BE455930560c',
   },
+  'ggswap': {
+    ggchain: '0x82b163784b0d0371417B0eDbDF71A5B15c47B444',
+  },
   'ghost-ex': {
     blast: '0xbf246e99a848d9bf592c216118973204162d9650',
   },
@@ -824,6 +907,9 @@ const uniV2Configs = {
     arbitrum: '0x989CF6bFA8997E8A01Fa07F3009392d1C734c719',
   },
   'hebeswap': {
+    _options: {
+      skipUnknownTokens: true,
+    },
     ethereumclassic: '0x09fafa5eecbc11C3e5d30369e51B7D9aab2f3F53',
   },
   'heraswap': {
@@ -865,6 +951,7 @@ const uniV2Configs = {
       hasStablePools: true,
     },
     hyperliquid: '0x9c7397c9C5ecC400992843408D3A283fE9108009',
+    robinhood: '0x76c1D39C33b773ABe8fBDD6253f4D09B735b2e7b',
   },
   'HyperBlast': {
     blast: '0xD97fFc2041a8aB8f6bc4aeE7eE8ECA485381D088',
@@ -885,6 +972,12 @@ const uniV2Configs = {
   },
   'hypertrade-v2': {
     hyperliquid: '0x4b6ac7503d3fd79ce23d7ae463d14aaaf07f6573',
+  },
+  'hyperdrome': {
+    _options: {
+      hasStablePools: true,
+    },
+    hyperliquid: '0x2fd54310cE91919c2F328e7C9028A854De40673E',
   },
   'iceswap': {
     base: '0x79b8F15a3bEEcd5014B748499Ec89692665ea368',
@@ -960,6 +1053,7 @@ const uniV2Configs = {
     hallmarks: [
       ['2022-08-15', "incentives not given"]
     ],
+    deadFrom: "2022-08-15",
     kava: '0xc08BAEA14C14f25bcafe3e3E05550715505eF3dE',
   },
   'justmoney': {
@@ -970,12 +1064,14 @@ const uniV2Configs = {
     tron: 'TBfTeNjh7k8PbkTad8z6WS2vqh7SQZUfQ8',
   },
   'kapaswap': {
+    deadFrom: '2026-09-30',
     kava: '0xAb9F1D773Bde5657BC1492dfaF57b0b9EB59FDDc',
   },
   'kapinus': {
     bsc: '0x70e881fa43a7124e36639b54162395451cef1922',
   },
   'kasavadex': {
+    deadFrom: '2026-09-30',
     hallmarks: [
       ['2022-08-15', "incentives not given"]
     ],
@@ -983,6 +1079,7 @@ const uniV2Configs = {
   },
   'kaspacom-dex': {
     kasplex: '0xa9CBa43A407c9Eb30933EA21f7b9D74A128D613c',
+    igra: '0x21350BcDa9E81731CF4cDE3DbC457e3de2739c01',
   },
   'katana-ronin': {
     hallmarks: [
@@ -997,6 +1094,7 @@ const uniV2Configs = {
     chz: '0xE2918AA38088878546c1A18F2F9b1BC83297fdD3',
   },
   'kdex': {
+    deadFrom: '2026-09-30',
     kava: '0x9a6d197e85e61c23146F5b7FA55fc8a6EDDD2D57',
   },
   'kewl': {
@@ -1020,6 +1118,9 @@ const uniV2Configs = {
   },
   'kittypunch': {
     flow: '0x29372c22459a4e373851798bFd6808e71EA34A71',
+  },
+  'frothswap': {
+    robinhood: '0x2B1b1FB977e1CD5f18F45571C64E373b1A73dD7f',
   },
   'kittypunch-kona-v2': {
     abstract: '0x7c2e370CA0fCb60D8202b8C5b01f758bcAD41860',
@@ -1045,13 +1146,11 @@ const uniV2Configs = {
   'kokomoswap': {
     bsc: '0x971A5f6Ef792bA565cdF61C904982419AA77989f',
   },
-  'kokoswap': {
-    bsc: '0x971A5f6Ef792bA565cdF61C904982419AA77989f',
-  },
   'koone': {
     era: '0x6167ce530e710e29d0F32CFe50062028800e5918',
   },
   'kswap': {
+    deadFrom: '2026-09-30',
     kava: '0xEFD3ad14E5cF09b0EbE435756337fb2e9D10Dc1a',
   },
   'kswapfinance': {
@@ -1110,10 +1209,6 @@ const uniV2Configs = {
   },
   'LizardExchange': {
     oasis: '0xefA6861931991CCE372c477a015619A21dfEBE8c',
-  },
-  'lobsterswap': {
-    bsc: '0xF936CDe5138282eDC6370F9f5ac70d9a1AFC6F78',
-    ozone: '0xE6E64C926af9ABEc9D819f52c9572AB961CEF6C1',
   },
   'lootswap': {
     hallmarks: [
@@ -1274,6 +1369,7 @@ const uniV2Configs = {
     polygon: '0x800b052609c355cA8103E06F022aA30647eAd60a',
   },
   'mversex': {
+    deadFrom: '2026-09-30',
     kava: '0x266F951c525130a4E230bB40F0e3525C6C99B9c5',
   },
   'nanoswap': {
@@ -1288,11 +1384,16 @@ const uniV2Configs = {
   'neptunex': {
     blast: '0x922FeCbE8dbFDfe85FfF4734046347B8E2ee7c82',
   },
+  'tamaswap': {
+    ethereum: '0x00000021543ed46B665A74484c82B71E4eB61e34',
+    // base: '0x00000021543ed46B665A74484c82B71E4eB61e34',
+  },
   'nest-platform-v2': {
     _options: {
       hasStablePools: true,
     },
     hyperliquid: '0x889fd0ada8453c7619cd7f11e9029a1f0848fdf5',
+    elysium: '0x8b3f6eb2C9BFBEE74CFc5372EB88A6353EA0a887',
   },
   'netswap': {
     metis: '0x70f51d68D16e8f9e418441280342BD43AC9Dff9f',
@@ -1311,6 +1412,16 @@ const uniV2Configs = {
   },
   'noxa-fi': {
     abstract: '0xE1e98623082f662BCA1009a05382758f86F133b3',
+    megaeth: '0xd6a8198307a51Ae8d33695BDee2F82E48925B445',
+    monad: '0x8361060eD5F4E8789F1442FB4284eca9b4305985',
+    berachain: '0xec4a56061d86955d0df883efb2e5791d99ea71f2',
+    sonic: '0xfDE31CCAf95b8bF65a0D3805CD1668969787992c',
+    somnia: '0xeC4a56061d86955D0Df883efb2E5791d99Ea71f2',
+    '0g': '0xD9eC2db5f3D1b236843925949fe5bd8a3836FCcB',
+    plasma: '0x630957Cf4582baDa8B583B5A9476a7108cFdE0A4',
+    stable: '0xf306fEdB206ac1Baff1dB8BB63A14151Cb72ee7B',
+    katana: '0xeC4a56061d86955D0Df883efb2E5791d99Ea71f2',
+    hyperliquid: '0xec4a56061d86955d0df883efb2e5791d99ea71f2',
   },
   'oaswap': {
     oasis: '0x84b11e8fb9a5dE10347eEA24c73d02B835505FDd',
@@ -1440,6 +1551,9 @@ const uniV2Configs = {
     },
     monad: '0x6DBb0b5B201d02aD74B137617658543ecf800170',
   },
+  'parityswap-v2': {
+    robinhood: '0xaA5f8c18EF9be81ffED30c223F9CD0D012a2AdB9',
+  },
   'PattieSwap': {
     bsc: '0x71f6a913b317d2BF0Bf51Fd48d90e4cC6e62C4Dd',
   },
@@ -1467,6 +1581,7 @@ const uniV2Configs = {
   },
   'pheasantswap': {
     enuls: '0x7bf960B15Cbd9976042257Be3F6Bb2361E107384',
+    deadFrom: '2026-02-11'
   },
   'phenix-dex': {
     cronos: '0x6Bae09822c36a9359d563A22fc7d134eF27a5f60',
@@ -1549,12 +1664,6 @@ const uniV2Configs = {
   'pulsex': {
     pulse: '0x1715a3E4A142d8b698131108995174F37aEBA10D',
   },
-  'pumex': {
-    _options: {
-      hasStablePools: true,
-    },
-    injective: '0x105A0A9c1D9e29e0D68B746538895c94468108d2',
-  },
   'punkswap': {
     op_bnb: '0x5640113EA7F369E6DAFbe54cBb1406E5BF153E90',
     scroll: '0x5640113EA7F369E6DAFbe54cBb1406E5BF153E90',
@@ -1593,14 +1702,16 @@ const uniV2Configs = {
   'reservoir-tools-v2': {
     abstract: '0x566d7510dEE58360a64C9827257cF6D0Dc43985E',
     zero_network: '0x1B4427e212475B12e62f0f142b8AfEf3BC18B559',
-    shape: '0xb411eaf2f2070822b26e372e3ea63c5060ba45e6',
-    ink: '0xfe57a6ba1951f69ae2ed4abe23e0f095df500c04',
   },
   'revoswap': {
     xlayer: '0xa38498983e7b31DE851e36090bc9D1D8fB96BE5E',
   },
   'rexdex': {
     wan: '0xCc2F30462ED1C47Dd7Fb75C81c7F4Cd721eB2A66',
+  },
+  'rocketswap-anubis': {
+    methodology: 'TVL is calculated from RocketSwap AMM liquidity pools using the Uniswap V2 factory.',
+    anubi: '0xaf6F4e641C86A25518509BC840051A8652Af598A',
   },
   'rocketswap-cc': {
     base: '0x1b8128c3a1b7d20053d10763ff02466ca7ff99fc',
@@ -1681,6 +1792,7 @@ const uniV2Configs = {
     stable: '0x19E10fb5875C4901D9650aFc001197285dBBC060',
   },
   'sevenswap': {
+    deadFrom: '2026-09-30',
     kava: '0x72b97F61fdb9a3aD34cd284B2f9c55d04127019c',
   },
   'shadow-legacy': {
@@ -1692,6 +1804,9 @@ const uniV2Configs = {
   },
   'shadowswap': {
     core: '0x326Ee96748E7DcC04BE1Ef8f4E4F6bdd54048932',
+  },
+  'shapeswap-v2': {
+    shape: '0xb411eaf2f2070822b26e372e3ea63c5060ba45e6',
   },
   'sharelock': {
     era: '0xea51CE8A1f9C1Cbbf5B89D9B1dA4A94fB1557866',
@@ -1832,6 +1947,11 @@ const uniV2Configs = {
   'spacefi-zksync': {
     era: '0x0700Fb51560CfC8F896B2c812499D17c5B0bF6A7',
   },
+  'spaceswap': {
+    methodology: 'TVL is the sum of getReserves() for every pair created by the SpaceSwap Uniswap V2 factory on Flare (0xa920d30743393Ea820f7fdB0399e57dB43B7B19B). FTSO LP rewards are held in a separate rewardReserve and are not included in trading reserves or TVL. The previous custom factory is retired and is not counted.',
+    misrepresentedTokens: true,
+    flare: '0xa920d30743393Ea820f7fdB0399e57dB43B7B19B',
+  },
   'sparkdex-v2': {
     flare: '0x16b619B04c961E8f4F06C10B42FDAbb328980A89',
   },
@@ -1871,6 +1991,9 @@ const uniV2Configs = {
       hasStablePools: true,
     },
     stable: '0xc5ba86e4A6F674816fA7c3B7cA438D63ec136bE9',
+  },
+  'stableswap-xyz': {
+    stable: '0x25D2d657F539F2bB16eC82773cBE5ee49ddD3c69',
   },
   'standard-tech': {
     ethereum: '0x53AC1d1FA4F9F6c604B8B198cE29A50d28cbA893',
@@ -2025,8 +2148,6 @@ const uniV2Configs = {
     mantle: '0x5B54d3610ec3f7FB1d5B42Ccf4DF0fB4e136f249',
   },
   'turtleswap': {
-    methodology: 'TVL counts liquidity across TurtleSwap pools via factory reserves.',
-    start: 1719964800,
     vechain: '0x7751a8Df07F7Ae6f9E92B06a363b3c020F2830aC',
   },
   'ubeswap': {
@@ -2140,6 +2261,12 @@ const uniV2Configs = {
     theta: '0xa2De4F2cC54dDFdFb7D27E81b9b9772bd45bf89d',
   },
   'voltswap-v2': {
+    _options: {
+      blacklistedTokens: [
+        ADDRESSES.meter.WMTR,  // hacked
+        ADDRESSES.meter.MTRG,  // hacked
+      ],
+    },
     base: '0x2A5478bE24F9E536cCb91DBF650EFD6cE6C00398',
     meter: '0xb33dE8C0843F90655ad6249F20B473a627443d21',
   },
@@ -2150,6 +2277,9 @@ const uniV2Configs = {
     cronos: '0x45523BD2aB7E563E3a0F286be1F766e77546d579',
   },
   'vvs-finance': {
+    _options: {
+      permitFailure: true,
+    },
     cronos: '0x3b44b2a187a7b3824131f8db5a74194d0a42fc15',
   },
   'wagyuswap': {
@@ -2162,6 +2292,9 @@ const uniV2Configs = {
   },
   'wakafinance': {
     fantom: '0xb2435253c71fca27be41206eb2793e44e1df6b6d',
+  },
+  'wanswap': {
+    wan: '0x1125C5F53C72eFd175753d427aA116B972Aa5537',
   },
   'weero-v2': {
     _options: {
@@ -2294,7 +2427,39 @@ const uniV2Configs = {
   },
 
   // --- Migrated simple getUniTVL adapters ---
+  'mdex': {
+    misrepresentedTokens: true,
+    heco: '0xb0b670fc1F7724119963018DB0BfA86aDb22d941',
+    bsc: '0x3CD1C46068dAEa5Ebb0d3f55F6915B10648062B8',
+    bittorrent: '0x36117cc868139FA3AeD4067142C5EF3C121c6a72',
+  },
+  'fusion': {
+    methodology: `Fusion calculates all LPs across the different compatible chains to determine the TVL, and uses CoinGecko to determine the USD denomination. Staking is calculated separately using all staking contracts across the different networks, and CoinGecko to determine the USD denomination of the TVL. Visit https://fusion.novanetwork.io/ for more information or https://info.fusion.novanetwork.io/ for in-depth analytics (available exclusively on Nova Network).`,
+    nova: { factory: '0x9550b0c83AD5a58898cD4267987Af67e7E52bF55', staking: () => ({}) },
+    fantom: {
+      factory: '0x9550b0c83AD5a58898cD4267987Af67e7E52bF55',
+      staking: {
+        __sumTokens: {
+          owners: ['0xe9749a786c77A89fd45dAd3A6Ad1022eEa897F97', '0x1eEAF2AC0fA5D608CC803014DB9A943a80Eaa8eB', '0xaaBaB0FB0840DFfFc93dbeed364FB46b1ffD92EE', '0x2A3605d98e26Ee6f682084d8E8018f71d867dcB3', '0x1bF49Db5Cb35575483dB2E630510fac8d8F177b9'],
+          tokens: [ADDRESSES.null, '0x69D17C151EF62421ec338a0c92ca1c1202A427EC', ADDRESSES.fantom.nUSD],
+          lps: ['0x00501ed66d67b1127809e54395f064e256b75b23'],
+        }
+      },
+    },
+    ethereumclassic: {
+      factory: '0x9fAEd210e14F95a15b89C0D09D1a55519aC2F26d',
+      staking: {
+        __sumTokens: {
+          owners: ['0x3C7360A48Ceb3C985D611aA9D0de6d6d9Df96D09', '0x7d9c6eC5Cd1fC08b3a9B168dE6c988649270e1af', '0x5bD915b4DDfE26D9Ba8Ad795231D7B068ADdc03E', '0xb6B824D46B3Bd0698E5180bDb010a2C2bf012e1d'],
+          tokens: [ADDRESSES.null, '0x5D33f65Cc32CAB4065074E8fb1c08Df727e7F7cB', '0xab1E9D7551c1B161cedf96AeaC66b95bc5cCd7d4'],
+          lps: ['0x9599ceBf169A1F3503996CBf90deA38C515ddd54'],
+        }
+      },
+    },
+  },
   'GlyphExchange': {
+    deadFrom: '2026-09-11',
+    hallmarks: [['2026-09-11', 'Glyph Core DEX no longer maintained']],
     core: { factory: '0x3e723c7b6188e8ef638db9685af45c7cb66f77b9', staking: ["0x6bf16B2645b13db386ecE6038e1dEF76d95696fc", "0xb3A8F0f0da9ffC65318aA39E55079796093029AD"] },
   },
   'KibbleSwap': {
@@ -2311,37 +2476,44 @@ const uniV2Configs = {
     canto: { factory: '0xb12aF64E128A1D4489D13314eB4Df81cBCE126aC', staking: ["0x990efF367C6c4aece43c1E98099061c897730F27", "0x2Baec546a92cA3469f71b7A091f7dF61e5569889", "canto"] },
   },
   'Viridian': {
-    methodology: 'TVL shows the sum of tokens deposited in our pools and Staking shows the number of $VIRI locked in the Voting Escrow contract.',
     _options: { hasStablePools: true },
     core: { factory: '0xb54a83cfEc6052E05BB2925097FAff0EC22893F3', staking: ["0x49360Bc1727113F56f5A256678AC27F93ee6D368", "0x189d2849AF2031e20c670E755Fa3F0121f2be409"] },
   },
   'afraswap': {
-    methodology: 'Factory address (0xa098751D407796d773032f5Cc219c3e6889fB893) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     bsc: { factory: '0xa098751D407796d773032f5Cc219c3e6889fB893', staking: ["0x259C852834375864b65202375558AB11B2d330fd", "0x5badD826AeFa700446Fa6d784e6ff97eD6eeDca9", "0x1Da189c1BA3d718Cc431a2ed240a3753f89CD47A", "wbnb"] },
   },
   'alienbase': {
-    methodology: 'Uses Uniswap-style factory address to find and price liquidity pairs.',
-    base: { factory: '0x3E84D913803b02A4a7f027165E8cA42C14C0FdE7', staking: [["0x52eaecac2402633d98b95213d0b473e069d86590","0x365c6d588e8611125De3bEA5B9280C304FA54113"], "0x1dd2d631c92b1aCdFCDd51A0F7145A50130050C4"] },
+    methodology: 'Tokens in Alien Base V2 pairs. Staking is the ALB held by the esALB and govALB escrow contracts, plus legacy ALB still escrowed until migration closes.',
+    base: {
+      factory: '0x3E84D913803b02A4a7f027165E8cA42C14C0FdE7',
+      staking: {
+        __sumTokens: {
+          tokensAndOwners: [
+            ['0x1B23704e3f4bC7081FB00Cec582183e3fE43cEf7', '0x32D9F29170a023794025375Df6949f56844E4473'], // ALB in esALB
+            ['0x1B23704e3f4bC7081FB00Cec582183e3fE43cEf7', '0x7fdb2cBe3Dd946b6b4521D4a2CCE62296ec1441D'], // ALB in govALB
+            ['0x1dd2d631c92b1aCdFCDd51A0F7145A50130050C4', '0x365c6d588e8611125De3bEA5B9280C304FA54113'], // legacy esALB
+            ['0x1dd2d631c92b1aCdFCDd51A0F7145A50130050C4', '0x52eaeCAC2402633d98b95213d0b473E069D86590'], // legacy masterchef
+          ],
+        },
+      },
+    },
   },
   'alienfi': {
-    methodology: 'TVL consists of pools created by the factory contract',
     arbitrum: { factory: '0xac9d019B7c8B7a4bbAC64b2Dbf6791ED672ba98B', staking: { tokensAndOwners: [['0x6740Acb82ac5C63A7ad2397ee1faed7c788F5f8c', '0xCf8D01c1a20dabcC025368607020473cCb119F5C']], lps: ['0xE145A5710Be68C3C9C50c5288909E813c5e92F4e'] } },
   },
   'alita-finance': {
     bsc: { factory: '0xC7a506ab3ac668EAb6bF9eCf971433D6CFeF05D9', staking: ["0x4f7b2Be2bc3C61009e9aE520CCfc830612A10694", "0x557233E794d1a5FbCc6D26dca49147379ea5073c"] },
   },
   'aliumswap': {
-    bsc: { factory: '0xbEAC7e750728e865A3cb39D5ED6E3A3044ae4B98', staking: [["0x95CDf618b6aF0ec1812290A777955D3609B0508d","0x4f388167F8B52F89C87A4E46706b9C1408F2c137"], "0x7C38870e93A1f959cB6c533eB10bBc3e438AaC11"] },
+    bsc: { factory: '0xbEAC7e750728e865A3cb39D5ED6E3A3044ae4B98', staking: [["0x95CDf618b6aF0ec1812290A777955D3609B0508d", "0x4f388167F8B52F89C87A4E46706b9C1408F2c137"], "0x7C38870e93A1f959cB6c533eB10bBc3e438AaC11"] },
   },
   'ampleswap': {
-    methodology: 'Uses factory(0x381fefadab5466bff0e8e96842e8e76a143e8f73) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     bsc: { factory: '0x381fefadab5466bff0e8e96842e8e76a143e8f73', staking: ["0xF5987603323AA99DDe0777a55E83C82D59cCA272", "0x19857937848c02afbde8b526610f0f2f89e9960d"] },
     alv: '0x01dC97C89DF7d3C616a696dD53F600aB3FF12983',
     dsc: { tvl: () => ({}) },
   },
   'apeswap-amm': {
-    methodology: 'TVL comes from the DEX liquidity pools, staking TVL is accounted as the banana on 0x5c8D727b265DBAfaba67E050f2f739cAeEB4A6F9 and 0x71354AC3c695dfB1d3f595AfA5D4364e9e06339B',
-    bsc: { factory: '0x0841BD0B734E4F5853f0dD8d7Ea041c241fb0Da6', staking: [["0x5c8D727b265DBAfaba67E050f2f739cAeEB4A6F9","0x71354AC3c695dfB1d3f595AfA5D4364e9e06339B"], ["0x603c7f932ED1fc6575303D8Fb018fDCBb0f39a95","0x34294AfABCbaFfc616ac6614F6d2e17260b78BEd"], "bsc"] },
+    bsc: { factory: '0x0841BD0B734E4F5853f0dD8d7Ea041c241fb0Da6', staking: [["0x5c8D727b265DBAfaba67E050f2f739cAeEB4A6F9", "0x71354AC3c695dfB1d3f595AfA5D4364e9e06339B"], ["0x603c7f932ED1fc6575303D8Fb018fDCBb0f39a95", "0x34294AfABCbaFfc616ac6614F6d2e17260b78BEd"], "bsc"] },
     polygon: '0xcf083be4164828f00cae704ec15a36d711491284',
     ethereum: '0xBAe5dc9B19004883d0377419FeF3c2C8832d7d7B',
     telos: '0x411172Dfcd5f68307656A1ff35520841C2F7fAec',
@@ -2351,52 +2523,44 @@ const uniV2Configs = {
     astar: { factory: '0xA9473608514457b4bF083f9045fA63ae5810A03E', staking: ["0x42d175a498Cb517Ad29d055ea7DcFD3D99045404", "0xde2578edec4669ba7f41c5d5d2386300bcea4678"] },
   },
   'babydogeswap': {
-    methodology: 'Total TVL in all farms and BabyDoge staking pool',
     _options: {
       blacklistedTokens: ['0xe320df552e78d57e95cf1182b6960746d5016561'],
     },
-    bsc: { factory: '0x4693B62E5fc9c0a45F89D62e6300a03C85f43137', staking: ["0xcecd3e7eadae1ad0c94f53bf6a2af188df1a90d0", "0xc748673057861a797275CD8A068AbB95A902e8de"] },
+    bsc: { factory: '0x4693B62E5fc9c0a45F89D62e6300a03C85f43137', staking: ["0xcecd3e7eadae1ad0c94f53bf6a2af188df1a90d0", ADDRESSES.bsc.babydoge] },
   },
   'babyswap': {
-    methodology: 'Uses factory(0x86407bEa2078ea5f5EB5A52B2caA963bC1F889Da) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     bsc: { factory: '0x86407bEa2078ea5f5EB5A52B2caA963bC1F889Da', staking: ["0xdfAa0e08e357dB0153927C7EaBB492d1F60aC730", "0x53E562b9B7E5E94b81f10e96Ee70Ad06df3D2657"] },
   },
   'biswap': {
     hallmarks: [
       ['2022-05-07', 'UST depeg'],
     ],
-    bsc: { factory: '0x858e3312ed3a876947ea49d572a7c42de08af7ee', staking: [["0xDbc1A13490deeF9c3C12b44FE77b503c1B061739","0x13e9031133E901d5214fb4D593DF8ECc034c8237","0xD4855892a3188DA76da0066b9e4918939511E67a","0x9b9F3F1112E74765518cE93B1489c70F6db52bFf","0x683963df7331c65Df8ACE6818651a7611bdc39E5","0xBD09D5E5dcC904bbf8649af78d323eEfdf7b0D1D","0x8b10E6959F2915f532fE142b9C53B167eEC42fF4","0x7D621C9F70B3743CbAb15c22d781754FcD7c9589","0x1F337dea1679730906F46A06fd6034054BD32970","0x131010022654B57b0C39c918ef8313ce79Fa04B8","0x6653c3c4CD2083fEbFf49A52F9a5ce4c30978A25","0x44EeCE1e9ccbaa5Ad0b8C14192467Ab83BE0BA51","0xA394dD5ADC4AAF41aa1f9CFf28158A6AF2823459","0x6cBbA2f3BD677Da630aEd2311253713e8Ba1394D","0xa3A911033af250f7013597A6AF6a719906Ac4444","0xE42D17b1a734e04d2e0cB33234Ab074E21c175A7","0xAa2b37d023Ffa244022A9aa60EeB351cc79FD4e5","0x69C4c9cf979431DA6C4B4a2F3874E6378DFC8157","0xE056FB8Ce6A3437530B1AfF799185A009b25990b","0xf31F62A6Afb0546771a821e0F98FD187Ee7f7d4C","0x2792Ccd3F02a22beBa49F28F3ab0B52dF18BD280","0x109eAA8b5Ea469fb5aCe0647A93695D8DCD5e836"], "0x965f527d9159dce6288a2219db51fc6eef120dd1"] },
+    bsc: { factory: '0x858e3312ed3a876947ea49d572a7c42de08af7ee', staking: [["0xDbc1A13490deeF9c3C12b44FE77b503c1B061739", "0x13e9031133E901d5214fb4D593DF8ECc034c8237", "0xD4855892a3188DA76da0066b9e4918939511E67a", "0x9b9F3F1112E74765518cE93B1489c70F6db52bFf", "0x683963df7331c65Df8ACE6818651a7611bdc39E5", "0xBD09D5E5dcC904bbf8649af78d323eEfdf7b0D1D", "0x8b10E6959F2915f532fE142b9C53B167eEC42fF4", "0x7D621C9F70B3743CbAb15c22d781754FcD7c9589", "0x1F337dea1679730906F46A06fd6034054BD32970", "0x131010022654B57b0C39c918ef8313ce79Fa04B8", "0x6653c3c4CD2083fEbFf49A52F9a5ce4c30978A25", "0x44EeCE1e9ccbaa5Ad0b8C14192467Ab83BE0BA51", "0xA394dD5ADC4AAF41aa1f9CFf28158A6AF2823459", "0x6cBbA2f3BD677Da630aEd2311253713e8Ba1394D", "0xa3A911033af250f7013597A6AF6a719906Ac4444", "0xE42D17b1a734e04d2e0cB33234Ab074E21c175A7", "0xAa2b37d023Ffa244022A9aa60EeB351cc79FD4e5", "0x69C4c9cf979431DA6C4B4a2F3874E6378DFC8157", "0xE056FB8Ce6A3437530B1AfF799185A009b25990b", "0xf31F62A6Afb0546771a821e0F98FD187Ee7f7d4C", "0x2792Ccd3F02a22beBa49F28F3ab0B52dF18BD280", "0x109eAA8b5Ea469fb5aCe0647A93695D8DCD5e836"], ADDRESSES.bsc.BSW] },
   },
   'bscswap': {
-    methodology: 'Factory address on BSC (0xCe8fd65646F2a2a897755A1188C04aCe94D2B8D0) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     bsc: { factory: '0xCe8fd65646F2a2a897755A1188C04aCe94D2B8D0', staking: ["0x7B2dAC429DF0b39390cD3D4E6a8b8bcCeB331E2D", "0xacc234978a5eb941665fd051ca48765610d82584"] },
   },
   'burgerswap': {
-    methodology: 'TVL is equal to AMMs liquidity plus the Assets deposited on Burger Shack',
-    bsc: { factory: '0x8a1E9d3aEbBBd5bA2A64d3355A48dD5E9b511256', staking: ["0x9154c2684aeF8d106babcB19Aa81d4FabF7581ec", "0xae9269f27437f0fcbc232d39ec814844a51d6b8f"] },
+    bsc: { factory: '0x8a1E9d3aEbBBd5bA2A64d3355A48dD5E9b511256', staking: ["0x9154c2684aeF8d106babcB19Aa81d4FabF7581ec", ADDRESSES.bsc.burger] },
   },
   'cafeswap': {
     bsc: { factory: '0x3e708fdbe3ada63fc94f8f61811196f1302137ad', staking: ["0xc772955c33088a97d56d0bbf473d05267bc4febb", "0x790be81c3ca0e53974be2688cdb954732c9862e1"] },
     polygon: { factory: '0x5ede3f4e7203bf1f12d57af1810448e5db20f46c', staking: ["0xca2DeAc853225f5a4dfC809Ae0B7c6e39104fCe5", "0xb5106A3277718eCaD2F20aB6b86Ce0Fee7A21F09", "polygon", "bsc:0x790be81c3ca0e53974be2688cdb954732c9862e1"] },
   },
   'canary': {
-    avax: { factory: '0xCFBA329d49C24b70F3a8b9CC0853493d4645436b', staking: ["0x39124Af473501Ccd83a5791eA1eFBc2e6dd78f10", "0x8D88e48465F30Acfb8daC0b3E35c9D6D7d36abaf"] },
-    scroll: '0x8D88e48465F30Acfb8daC0b3E35c9D6D7d36abaf',
+    avax: { factory: '0xCFBA329d49C24b70F3a8b9CC0853493d4645436b', staking: ["0x39124Af473501Ccd83a5791eA1eFBc2e6dd78f10", ADDRESSES.avax.CNR] },
+    scroll: ADDRESSES.avax.CNR,
   },
   'candycity': {
-    methodology: 'Factory address (0x84343b84EEd78228CCFB65EAdEe7659F246023bf) is used to find the LP pairs. TVL is equal to the liquidity on the AMM and the candy tokens in the staking pools / vault / vesting contract / lock contract.',
-    cronos: { factory: '0x84343b84EEd78228CCFB65EAdEe7659F246023bf', staking: [["0xDAf7c0e2882818b46c36AdBCe95399821Eca08F8","0x8FEf43b1f3046F8f58A76c64aD01Bc8d82ff0ad1","0xA46C4a3428a5E9B5C84A4457215D98BC8DC17AbB","0xCa207941946218126BD7BBe44C5d457753490b4A","0x7CeA583ea310b3A8a72Ed42B3364aff16d24B3A2","0xE56C1A8D4E90d82BA06F3f49efEc69f736a32070","0xc568Ce4C714c5Ec819eA8F52596a6Fd9523A2B81"], "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977"], vesting: ["0x427f1230A547566a51F5Ffd5698BB65c06acA2D2", "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977"] },
+    cronos: { factory: '0x84343b84EEd78228CCFB65EAdEe7659F246023bf', staking: [["0xDAf7c0e2882818b46c36AdBCe95399821Eca08F8", "0x8FEf43b1f3046F8f58A76c64aD01Bc8d82ff0ad1", "0xA46C4a3428a5E9B5C84A4457215D98BC8DC17AbB", "0xCa207941946218126BD7BBe44C5d457753490b4A", "0x7CeA583ea310b3A8a72Ed42B3364aff16d24B3A2", "0xE56C1A8D4E90d82BA06F3f49efEc69f736a32070", "0xc568Ce4C714c5Ec819eA8F52596a6Fd9523A2B81"], "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977"], vesting: ["0x427f1230A547566a51F5Ffd5698BB65c06acA2D2", "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977"] },
   },
   'casinocronos': {
-    methodology: 'Factory address (0x570aA1E0aa3d679Bc9DaAA47564ed3Daba1208FE) is used to find the LP pairs. TVL is equal to the liquidity on the AMM, while staking is the amount of CASINO tokens found in the Masterchef(0x81b5118bF8A720B19FEC6F3078d2b555790cb0AB).',
     cronos: { factory: '0x570aA1E0aa3d679Bc9DaAA47564ed3Daba1208FE', staking: ["0x81b5118bF8A720B19FEC6F3078d2b555790cb0AB", "0x95ac4a86c0677971c4125ACe494e3C17a87a4C61"] },
   },
   'champagne-swap': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://champagne.finance/ as the source. Staking accounts for the CHAM locked in MasterChef (0x15C17442eb2Cd3a56139e877ec7784b2dbD97270)',
     bsc: { factory: '0xb31A337f1C3ee7fA2b2B83c6F8ee0CA643D807a0', staking: ["0x15C17442eb2Cd3a56139e877ec7784b2dbD97270", "0x4957c1c073557BFf33C01A7cA1436D0d2409d439"] },
   },
   'claimswap': {
-    methodology: 'Tvl counts the tokens locked on AMM pools and staking counts the CLA that has been staked',
     klaytn: { factory: '0x3679c3766E70133Ee4A7eb76031E49d3d1f2B50c', staking: ["0x5f5dec0d6402408ee81f52ab985a9c665b6e6010", "0xcf87f94fd8f6b6f0b479771f10df672f99eada63"] },
   },
   'cleopatra-exchange-v1': {
@@ -2404,41 +2568,40 @@ const uniV2Configs = {
     mantle: { factory: '0xAAA16c016BF556fcD620328f0759252E29b1AB57', staking: ["0xAAAEa1fB9f3DE3F70E89f37B69Ab11B47eb9Ce6F", "0xC1E0C8C30F251A07a894609616580ad2CEb547F2"] },
   },
   'cowswap-cash': {
-    methodology: 'The CryptoSwap subgraph and the CryptoSwap factory contract address are used to obtain the balance held in every LP pair.',
     smartbch: '0x72cd8c0B5169Ff1f337E2b8F5b121f8510b52117',
   },
   'cronaswap': {
-    methodology: 'Factory address (0x73A48f8f521EB31c55c0e1274dB0898dE599Cb11) is used to find the LP pairs. TVL is equal to the liquidity on the AMM, while staking is the amount of CRONA tokens found in the Masterchef(0x77ea4a4cF9F77A034E4291E8f457Af7772c2B254).',
     _options: {
       blacklistedTokens: ['0x5b5fe1238aca91c65683acd7f9d9bf922e271eaa'],
     },
     cronos: { factory: '0x73A48f8f521EB31c55c0e1274dB0898dE599Cb11', staking: ["0x77ea4a4cF9F77A034E4291E8f457Af7772c2B254", "0xadbd1231fb360047525BEdF962581F3eee7b49fe"] },
   },
   'cryptoswap': {
-    methodology: 'The CryptoSwap subgraph and the CryptoSwap factory contract address are used to obtain the balance held in every LP pair.',
     start: '2022-05-02',
     bsc: '0x4136A450861f5CFE7E860Ce93e678Ad12158695C',
   },
   'crystalvale': {
-    methodology: 'Factory address (0x794C07912474351b3134E6D6B3B7b3b4A07cbAAa) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     dfk: { factory: '0x794C07912474351b3134E6D6B3B7b3b4A07cbAAa', staking: ["0x6E7185872BCDf3F7a6cBbE81356e50DAFFB002d2", "0x04b9dA42306B023f3572e106B11D82aAd9D32EBb", "dfk", "defi-kingdoms-crystal", 18] },
   },
   'currentx': {
-    _options: { coreAssets: ['0x4200000000000000000000000000000000000006'] },
+    _options: { coreAssets: [ADDRESSES.optimism.WETH_1] },
     megaeth: '0xC60940F182F7699522970517f6d753A560546937',
   },
   'dddx': {
-    bsc: { factory: '0xb5737A06c330c22056C77a4205D16fFD1436c81b', staking: [["0x488f0252B4bEa5A851FE9C827894d08868D552C0","0xAd8Ab2C2270Ab0603CFC674d28fd545495369f31","0x37056DbB4352877C94Ef6bDbB8C314f749258fCA"], "0x4B6ee8188d6Df169E1071a7c96929640D61f144f"] },
+    bsc: { factory: '0xb5737A06c330c22056C77a4205D16fFD1436c81b', staking: [["0x488f0252B4bEa5A851FE9C827894d08868D552C0", "0xAd8Ab2C2270Ab0603CFC674d28fd545495369f31", "0x37056DbB4352877C94Ef6bDbB8C314f749258fCA"], "0x4B6ee8188d6Df169E1071a7c96929640D61f144f"] },
   },
   'dogmoney': {
     dogechain: { factory: '0xaF85e6eD0Da6f7F5F86F2f5A7d595B1b0F35706C', staking: { owner: '0xC5c70fA7A518bE9229eB0Dc84e70a91683694562', tokens: ['0x93C8a00416dD8AB9701fa15CA120160172039851'], lps: ['0x9ab710cd0bfbee60e14115d19c76213c4d4b1687'], useDefaultCoreAssets: true } },
   },
   'equilibre': {
     _options: { hasStablePools: true },
-    kava: { factory: '0xA138FAFc30f6Ec6980aAd22656F2F11C38B56a95', staking: ["0x35361C9c2a324F5FB8f3aed2d7bA91CE1410893A", "0xE1da44C0dA55B075aE8E2e4b6986AdC76Ac77d73"] },
+    kava: {
+      factory: '0xA138FAFc30f6Ec6980aAd22656F2F11C38B56a95', staking: ["0x35361C9c2a324F5FB8f3aed2d7bA91CE1410893A", "0xE1da44C0dA55B075aE8E2e4b6986AdC76Ac77d73"], blacklistedPools: [
+        '0x78Ef6D3E3d0da9B2248C11BE11743B4C573ADd25',
+      ]
+    },
   },
   'etcmc': {
-    methodology: 'Factory address (0x164999e9174686b39987dfB7E0FAb28465b867A5) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     ethereumclassic: { factory: '0x164999e9174686b39987dfB7E0FAb28465b867A5', staking: { tokensAndOwners: [['0x6c3B413C461c42a88160Ed1B1B31d6f7b02a1C83', '0xca1F5a20E07610d82e28683519c72f6817A3505a']], lps: ['0x730F59a8690b50724914D7b9b2f49a8dD18F5572'], useDefaultCoreAssets: true } },
   },
   'etherex-legacy': {
@@ -2453,7 +2616,6 @@ const uniV2Configs = {
     polygon: { factory: '0x937e0c67d21Df99eaEa0e6a1055A5b783291DC8f', staking: ["0x56BE76031A4614370fA1f188e01e18a1CF16E642", "0x4853365bC81f8270D902076892e13F27c27e7266", "0x69c894Dce6FA2E3b89D3111d29167F0484AC0b2A"] },
   },
   'galoswap': {
-    methodology: 'Counts liquidity in pools',
     _options: { hasStablePools: true },
     era: '0x48E571C645bbeD451b7C58650E643F534fCaB693',
   },
@@ -2461,7 +2623,6 @@ const uniV2Configs = {
     oasis: { factory: '0xa7200334f652425A12BF2f7e4F0F5409CCA4d963', staking: ["0x25070fA2244b41EA39B964DBFA9E0ab70A886e72", "0x72Ad551af3c884d02e864B182aD9A34EE414C36C", "0xb29553faf847ba5b79b6ae13fa82d0b216faf626"] },
   },
   'gibxswap': {
-    methodology: 'Factory address on BSC (0x97bCD9BB482144291D77ee53bFa99317A82066E8) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     bsc: { factory: '0x97bCD9BB482144291D77ee53bFa99317A82066E8', staking: ["0xC31A355277228C1bf9A88599647faEaaE664Ea1f", "0xAe28714390e95B8dF1Ef847C58AEaC23ED457702"] },
   },
   'glacier-finance': {
@@ -2469,7 +2630,6 @@ const uniV2Configs = {
     avax: { factory: '0xaC7B7EaC8310170109301034b8FdB75eCa4CC491', staking: ["0xed1eE3f892fe8a13A9BE02F92E8FB7410AA84739", "0x3712871408a829C5cd4e86DA1f4CE727eFCD28F6"] },
   },
   'glide-finance': {
-    methodology: 'Factory address (0xaAbe38153b25f0d4b2bDa620f67059B3a45334e5) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     elastos: { factory: '0xaAbe38153b25f0d4b2bDa620f67059B3a45334e5', staking: ["0x7F5489f77Bb8515DE4e0582B60Eb63A7D9959821", "0xd39eC832FF1CaaFAb2729c76dDeac967ABcA8F27", "0xbeeAAb15628329C2C89Bc9F403d34b31fbCb3085", "elastos"] },
   },
   'groveswap': {
@@ -2478,24 +2638,19 @@ const uniV2Configs = {
     grove: '0x401e7e28e0C679E1a3242ac6CD93C9c56208A260',
   },
   'hermes': {
-    methodology: 'We calculate liquidity on all pairs with data retreived from the "hermes-defi/hermes-graph" subgraph plus the total amount in dollars of our staking pools xHermes and sHermes.',
     harmony: { factory: '0xfe5e54a8e28534fffe89b9cfddfd18d3a90b42ca', staking: { owners: ['0x28a4e128f823b1b3168f82f64ea768569a25a37f', '0x8812420fb6e5d971c969ccef2275210ab8d014f0'], tokens: ['0xba4476a302f5bc1dc4053cf79106dc43455904a3'], useDefaultCoreAssets: true, lps: ['0x8604197eb7123888b551fe78a8828b895608d093'] } },
   },
   'honkswap': {
-    methodology: 'Factory address (0x34D7ffF45108De08Ca9744aCdf2e8C50AAC1C73C) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     smartbch: '0x34D7ffF45108De08Ca9744aCdf2e8C50AAC1C73C',
   },
   'huckleberry': {
-    methodology: 'Liquidity on DEX and supplied and borrowed amounts found using the comptroller address(0xcffef313b69d83cb9ba35d9c0f882b027b846ddc)',
     moonriver: { factory: '0x017603C8f29F7f6394737628a93c57ffBA1b7256', staking: { owner: '0x37619cC85325aFea778830e184CB60a3ABc9210B', tokens: ['0x9A92B5EBf1F6F6f7d93696FCD44e5Cf75035A756'], lps: ['0xbBe2f34367972Cb37ae8dea849aE168834440685'], useDefaultCoreAssets: true } },
     clv: { tvl: () => ({}) },
   },
   'ifswap': {
-    methodology: 'We count liquidity of all paris through Factory Contract and Pools (single tokens) seccions through MasterChef Contract.',
     csc: '0x44b7864D360BFf7879402E3B860aF47e6e371208',
   },
   'illuminex': {
-    methodology: 'Counts liquidity on illumineX Exchange, as well as IX token single staking together with liquidity mining locked LP',
     start: '2024-01-28',
     sapphire: { factory: '0x045551B6A4066db850A1160B8bB7bD9Ce3A2B5A5', staking: ["0x494847e173D6CE28b6eF7a5596df6Bc7830175e1", "0x08Fe02Da45720f754e6FCA338eC1286e860d2d2f", "0xf0f7c4e8edb9edcbe200a4eaec384e8a48fc7815", "oasis-network", true] },
   },
@@ -2503,16 +2658,13 @@ const uniV2Configs = {
     bsc: { factory: '0xbFB0A989e12D49A0a3874770B1C1CdDF0d9162aA', staking: ["0x21F17c2eC5741c1bEb76d50F08171138A6BA97bf", "0xa8a33e365D5a03c94C3258A10Dd5d6dfE686941B"] },
   },
   'keller': {
-    methodology: 'TVL shows the sum of tokens deposited in our pools and Staking shows the number of $KELL locked in the Voting Escrow contract.',
     _options: { hasStablePools: true },
     scroll: { factory: '0xbc83f7dF70aE8A3e4192e1916d9D0F5C2ee86367', staking: ["0x3aC0Bd8433bFC451BB1E1E90CcEF697750512CA2", "0xCF4706120623c527e32493057A4DC0cae5FC8201"] },
   },
   'kryptodex': {
-    methodology: 'Factory address (0x33c04bD4Ae93336BbD1024D709f4A313cC858EBe) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     cronos: { factory: '0x33c04bD4Ae93336BbD1024D709f4A313cC858EBe', staking: ["0x53cE820Ed109D67746a86b55713E30252275c127", "0xF0681BB7088Ac68A62909929554Aa22ad89a21fB", "0xD2219106310E46D7FD308c0eC9d9FCc2d2c8a9B5", "crypto-com-chain"] },
   },
   'kyotoswap': {
-    methodology: 'Uses factory(0x1c3E50DBBCd05831c3A695d45D2b5bCD691AD8D8) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     bsc: { factory: '0x1c3E50DBBCd05831c3A695d45D2b5bCD691AD8D8', staking: [["0xd8e86cfD71A19AcF79B60fB75F0470185C95B06b"], "0x29ABc4D03D133D8Fd1F1C54318428353CE08727E"] },
   },
   'leetswap': {
@@ -2520,13 +2672,13 @@ const uniV2Configs = {
     canto: '0x116e8a41E8B0A5A87058AF110C0Ddd55a0ed82B7',
     linea: '0x4DDf0fa98B5f9Bd7Cb0645c25bA89A574fe9Be8c',
     shibarium: '0xd3Ea3BC1F5A3F881bD6cE9761cbA5A0833a5d737',
-    op_bnb: '0xa2899c776baaf9925d432f83c950d5054a6cf59c',
+    op_bnb: ADDRESSES.shibarium.BONE_4,
     base: { factory: '0x169C06b4cfB09bFD73A81e6f2Bb1eB514D75bB19', hasStablePools: true, stablePoolSymbol: 'sLS2' },
-    manta: '0xa2899c776baaf9925d432f83c950d5054a6cf59c',
-    scroll: '0xa2899c776baaf9925d432f83c950d5054a6cf59c',
+    manta: ADDRESSES.shibarium.BONE_4,
+    scroll: ADDRESSES.shibarium.BONE_4,
   },
   'leonicornswap': {
-    bsc: { factory: '0xEB10f4Fe2A57383215646b4aC0Da70F8EDc69D4F', staking: ["0x72F8fE2489A4d480957d5dF9924166e7a8DDaBBf", ["0x2c8368f8F474Ed9aF49b87eAc77061BEb986c2f1","0x27E873bee690C8E161813DE3566E9E18a64b0381"]] },
+    bsc: { factory: '0xEB10f4Fe2A57383215646b4aC0Da70F8EDc69D4F', staking: ["0x72F8fE2489A4d480957d5dF9924166e7a8DDaBBf", ["0x2c8368f8F474Ed9aF49b87eAc77061BEb986c2f1", "0x27E873bee690C8E161813DE3566E9E18a64b0381"]] },
   },
   'lfgswap-core': {
     core: '0xA1ADD165AED06D26fC1110b153ae17a5A5ae389e',
@@ -2535,15 +2687,12 @@ const uniV2Configs = {
     mantle: '0x5bef015ca9424a7c07b68490616a4c1f094bedec',
   },
   'mindgames': {
-    methodology: 'Factory address (0x7C7F1c8E2b38d4C06218565BC4C9D8231b0628c0) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
-    arbitrum: { factory: '0x7C7F1c8E2b38d4C06218565BC4C9D8231b0628c0', staking: { owner: '0x35AfE95662fdf442762a11E4eD5172C81fBceF7e', tokens: ['0xb21Be1Caf592A5DC1e75e418704d1B6d50B0d083'], coreAssets: ['0xff970a61a04b1ca14834a43f5de4533ebddb5cc8'], lps: ['0xf7305D209BFeCF40Bd53ccBdbe5303B3153d0660'] } },
+    arbitrum: { factory: '0x7C7F1c8E2b38d4C06218565BC4C9D8231b0628c0', staking: { owner: '0x35AfE95662fdf442762a11E4eD5172C81fBceF7e', tokens: ['0xb21Be1Caf592A5DC1e75e418704d1B6d50B0d083'], coreAssets: [ADDRESSES.arbitrum.USDC], lps: ['0xf7305D209BFeCF40Bd53ccBdbe5303B3153d0660'] } },
   },
   'mistswap': {
-    methodology: 'Factory address (0x6008247F53395E7be698249770aa1D2bfE265Ca0) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     smartbch: { factory: '0x6008247F53395E7be698249770aa1D2bfE265Ca0', staking: ["0xC41C680c60309d4646379eD62020c534eB67b6f4", "0x5fA664f69c2A4A3ec94FaC3cBf7049BD9CA73129", "smartbch", "mistswap", 18] },
   },
   'mm-finance': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://mm.finance as the source. Staking accounts for the MMF locked in MasterChef (0x6bE34986Fdd1A91e4634eb6b9F8017439b7b5EDc)',
     _options: {
       blacklistedTokens: [
         '0xd8d40dcee0c2b486eebd1fedb3f507b011de7ff0',
@@ -2551,22 +2700,20 @@ const uniV2Configs = {
         '0x388c07066aa6cea2be4db58e702333df92c3a074',
       ],
     },
-    cronos: { factory: '0xd590cC180601AEcD6eeADD9B7f2B7611519544f4', staking: ["0x6bE34986Fdd1A91e4634eb6b9F8017439b7b5EDc", "0x97749c9B61F878a880DfE312d2594AE07AEd7656"] },
+    cronos: { factory: '0xd590cC180601AEcD6eeADD9B7f2B7611519544f4', staking: ["0x6bE34986Fdd1A91e4634eb6b9F8017439b7b5EDc", ADDRESSES.cronos.MMF] },
   },
   'mm-finance-arbitrum': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://arbimm.finance as the source. Staking accounts for the MMF locked in MasterChef (0xa73Ae666CEB460D5E884a20fb30DE2909604557A)',
     arbitrum: { factory: '0xfe3699303D3Eb460638e8aDA2bf1cFf092C33F22', staking: ["0xa73Ae666CEB460D5E884a20fb30DE2909604557A", "0x56b251d4b493ee3956e3f899d36b7290902d2326"] },
   },
   'mm-finance-polygon': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://polymm.finance as the source. Staking accounts for the MMF locked in MasterChef (0xa2B417088D63400d211A4D5EB3C4C5363f834764)',
     polygon: { factory: '0x7cFB780010e9C861e03bCbC7AC12E013137D47A5', staking: ["0xa2B417088D63400d211A4D5EB3C4C5363f834764", "0x22a31bD4cB694433B6de19e0aCC2899E553e9481"] },
   },
   'mochiswap': {
     hallmarks: [
-      [["2022-06-23","Horizon bridge Hack $100m"]],
+      [["2022-06-23", "Horizon bridge Hack $100m"]],
     ],
     bsc: { factory: '0xCBac17919f7aad11E623Af4FeA98B10B84802eAc', staking: ["0x464F1A30e5A5b5b2D3c5f4F0e823e01EeFE304df", "0x2d0e75b683e8b56243b429b24f2b08bcc1ffd8da"] },
-    harmony: { factory: '0x3bEF610a4A6736Fd00EBf9A73DA5535B413d82F6', staking: ["0xd0cb3e55449646c9735d53e83eea5eb7e97a52dc", "0x691f37653f2fbed9063febb1a7f54bc5c40bed8c"],},
+    harmony: { factory: '0x3bEF610a4A6736Fd00EBf9A73DA5535B413d82F6', staking: ["0xd0cb3e55449646c9735d53e83eea5eb7e97a52dc", "0x691f37653f2fbed9063febb1a7f54bc5c40bed8c"], },
   },
   'moonbase': {
     base: '0xe396465A85deDB00FA8774162B106833dE51Ea41',
@@ -2583,13 +2730,11 @@ const uniV2Configs = {
     neon_evm: { factory: '0xd43F135f6667174f695ecB7DD2B5f953d161e4d1', staking: ["0xa3da566fdE97c90c08052f612BdBed8F3B8004B7", "0x2043191e10a2A4b4601F5123D6C94E000b5d915F", "0xe6faaf048b2A9b9Bf906aBdD8623811458d81Cf3"] },
   },
   'mute': {
-    methodology: 'Counts liquidity in pools and KOI token in the veKOI contract',
     _options: { hasStablePools: true, stablePoolSymbol: 'sMLP' },
-    era: { factory: '0x40be1cba6c5b47cdf9da7f963b6f761f4c60627d', staking: [["0x98dB4e3Df6502369dAD7AC99f3aEE5D064721C4C"], ["0xa995ad25ce5eb76972ab356168f5e1d9257e4d05"]] },
+    era: { factory: '0x40be1cba6c5b47cdf9da7f963b6f761f4c60627d', staking: [["0x98dB4e3Df6502369dAD7AC99f3aEE5D064721C4C"], [ADDRESSES.era.KOI]] },
   },
   'neuronswap': {
     timetravel: false,
-    methodology: "Tvl counts the tokens locked on AMM pools and staking counts the NR that has been staked. Data is pulled from the 'https://core.neuronswap.com/api/dashboard'",
     klaytn: { factory: '0xe334e8c7073e9aaae3cab998eecca33f56df6621', staking: { tokens: ['0x340073962a8561cb9e0c271aab7e182d5f5af5c8'], owner: '0x92a47a5c6b742b2056f0f4afb7724112c83715e1', lps: ['0x908a4E95b447bD2e0fd7c020618Ab84b5d6FFc87'], useDefaultCoreAssets: true } },
   },
   'newswap': {
@@ -2604,26 +2749,22 @@ const uniV2Configs = {
     scroll: { factory: '0xAAA16c016BF556fcD620328f0759252E29b1AB57', staking: ["0xAAAEa1fB9f3DE3F70E89f37B69Ab11B47eb9Ce6F", "0xAAAE8378809bb8815c08D3C59Eb0c7D1529aD769"] },
   },
   'omniswap': {
-    methodology: 'TVL consists of liquidity pools created through the factory contract',
     nibiru: '0x2043d6f72CcD82c4Eae36fF331ADAE8C77bA5897',
   },
   'oni': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://info.oni.exchange/ as the source. Staking accounts for ONI locked in MasterChef (0xE93fC7e6103EF86F3329635B8197D462B74F0cb8)',
     bsc: { factory: '0xED13950fD0a2E10788E830e60CFA0D018125310e', staking: ["0xE93fC7e6103EF86F3329635B8197D462B74F0cb8", "0x6c77BB19C69d66bEA9E3CDAea108A76eA8D2Fd2A", "0x7A070189A28875aC936F517A9d452248619F0CA6"] },
   },
   'openxswap': {
     optimism: { factory: '0xf3C7978Ddd70B4158b53e897f980093183cA5c52', staking: ["0x2513486f18eeE1498D7b6281f668B955181Dd0D9", "0xc3864f98f2a61A7cAeb95b039D031b4E2f55e0e9"] },
   },
   'oracleswap': {
-    methodology: 'Factory address (0xDcA8EfcDe7F6Cb36904ea204bb7FCC724889b55d) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     songbird: { factory: '0xDcA8EfcDe7F6Cb36904ea204bb7FCC724889b55d', staking: ["0x5795377c85e0fdF6370fae1B74Fe03b930C4a892", "0xd7565b16b65376e2ddb6c71e7971c7185a7ff3ff", "0x1987E504E70b9ACbAa4E042FDDE4ecB6CEaf5b77", "songbird"] },
   },
   'orbitalswap': {
-    methodology: 'Uses factory(0x1A04Afe9778f95829017741bF46C9524B91433fB) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     bsc: { factory: '0x1A04Afe9778f95829017741bF46C9524B91433fB', staking: ["0xd67a0CE4B1484DBa8dB53349F9b26a3272dB04F5", "0x42b98A2f73a282D731b0B8F4ACfB6cAF3565496B"] },
   },
   'paintswap': {
-    fantom: { factory: '0x733A9D1585f2d14c77b49d39BC7d7dd14CdA4aa5', staking: [["0xCb80F529724B9620145230A0C866AC2FACBE4e3D","0x9076C96e01F6F13e1eC4832354dF970d245e124F"], "0x85dec8c4b2680793661bca91a8f129607571863d"] },
+    fantom: { factory: '0x733A9D1585f2d14c77b49d39BC7d7dd14CdA4aa5', staking: [["0xCb80F529724B9620145230A0C866AC2FACBE4e3D", "0x9076C96e01F6F13e1eC4832354dF970d245e124F"], "0x85dec8c4b2680793661bca91a8f129607571863d"] },
   },
   'partyswap': {
     avax: { factory: '0x58a08bc28f3e8dab8fb2773d8f243bc740398b09', staking: ["0xA07d1932775f22DaeDA671812c16F859b4257363", "0x25afd99fcb474d7c336a2971f26966da652a92bc", "0x379842a6cd96a70ebce66004275ce0c68069df62", "avalanche-2"] },
@@ -2640,12 +2781,9 @@ const uniV2Configs = {
     bsc: { factory: '0x7D2Ce25C28334E40f37b2A068ec8d5a59F11Ea54', staking: ["0xe981676633dCf0256Aa512f4923A7e8DA180C595", "0x702b3f41772e321aacCdea91e1FCEF682D21125D"] },
   },
   'polycat-dex': {
-    methodology: 'TVL are from the pools created by the factory and TVL in vaults',
     polygon: { factory: '0x477Ce834Ae6b7aB003cCe4BC4d8697763FF456FA', staking: ["0xfaBC099AD582072d26375F65d659A3792D1740fB", "0xbc5b59ea1b6f8da8258615ee38d40e999ec5d74f"] },
   },
   'ponder': {
-    methodology: 'TVL includes the liquidity in all Ponder trading pairs on Bitkub Chain. Staking counts PONDER tokens locked in the staking contract.',
-    start: 1704067200,
     _options: { fetchBalances: true },
     bitkub: { factory: '0x20b17e92dd1866ec647acaa38fe1f7075e4b359e', staking: ["0x6c8119d33fd43f6b254d041cd5d2675586731dd5", "0xe0432224871917fb5a137f4a153a51ecf9f74f57", "bitkub", "ethereum:0xe0432224871917fb5a137f4a153a51ecf9f74f57"] },
   },
@@ -2654,32 +2792,46 @@ const uniV2Configs = {
   },
   'ramses': {
     _options: { hasStablePools: true, stablePoolSymbol: 'crAMM' },
-    arbitrum: { factory: '0xAAA20D08e59F6561f242b08513D36266C5A29415', staking: ["0xAAA343032aA79eE9a6897Dab03bef967c3289a06", "0xaaa6c1e32c55a7bfa8066a6fae9b42650f262418"] },
-    hyperliquid: '0xd0a07E160511c40ccD5340e94660E9C9c01b0D27',
+    arbitrum: { factory: '0xAAA20D08e59F6561f242b08513D36266C5A29415', staking: ['0xAAA343032aA79eE9a6897Dab03bef967c3289a06', ADDRESSES.arbitrum.RAM] },
   },
-  'ramses-hl-legacy': {
+  'ramses-legacy-v2': {
     _options: { hasStablePools: true, stablePoolSymbol: 'cAMM' },
-    hyperliquid: '0xd0a07E160511c40ccD5340e94660E9C9c01b0D27',
+    methodology: 'Pool TVL is the value of tokens held in liquidity pools. HyperEVM staking is the RAM balance held by xRAM.',
+    hyperliquid: {
+      factory: '0xd0a07E160511c40ccD5340e94660E9C9c01b0D27',
+      staking: ['0xAE6D5FcE541216BDA471D311425B5412D9f1DEb9', '0x555570a286F15EbDFE42B66eDE2f724Aa1AB5555'],
+    },
+    arbitrum: '0xADd32480630A16dfAcEe6eeFcB3ab2181449Dc3B',
+    polygon: '0xA87c8308722237F6442Ef4762B7287afB84fB191',
+    robinhood: '0x43B2Bf9f33036a02fC7A00935571c2A6b0108e66',
+    elysium: "0x088703700f4FA35BF9EABc8CDbCeAD3678432779",
+  },
+  'raphael': {
+    misrepresentedTokens: true,
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      hasStablePools: true,
+    },
+    robinhood: '0x1A6745F84099Fa7E84D1f3B34c23482865194bd1',
   },
   'sharkyswap': {
     arbitrum: { factory: '0x36800286f652dDC9bDcFfEDc4e71FDd207C1d07C', staking: ["0xD5f406eB9E38E3B3E35072A8A35E0DcC671ea8DB", "0x73eD68B834e44096eB4beA6eDeAD038c945722F1"] },
   },
   'shibance': {
-    methodology: 'We count liquidity on the dexes, pulling data from subgraphs',
     kcc: '0x1aDb92364888C9A65e65C287DaE48032681327c8',
     bsc: '0x092EE062Baa0440B6df6BBb7Db7e66D8902bFdF7',
   },
   'smartdexbch': {
-    methodology: 'Count TVL as liquidity on the dex',
     smartbch: { factory: '0xDd749813a4561100bDD3F50079a07110d148EaF5', staking: ["0x46269c22848738573761eC50a736916272857f83", "0x47c259DFe165Cef3e429C9B66bf9ce9dc3e68aC2", "0xce6c8D26d370C18618DEE42a18190624105B212F", "bitcoin-cash", false, 18] },
   },
   'smbswap': {
-    methodology: 'The SMBswap subgraph and the SMBswap factory contract address are used to obtain the balance held in every LP pair.',
     start: '2022-02-19',
     bsc: '0x2Af5c23798FEc8E433E11cce4A8822d95cD90565',
   },
   'smolswap': {
-    methodology: 'Factory address (0x7Aa2149fF9EF4A09D4ace72C49C26AaE8C89Fb48) is used to find the LP pairs. TVL is equal to the liquidity on the AMM, while staking is the amount of SMOL tokens found in the Masterchef(0x66a5f06d9c8bdc27bb0768eeff71d22b468fb464).',
     cronos: { factory: '0x7Aa2149fF9EF4A09D4ace72C49C26AaE8C89Fb48', staking: ["0x66a5f06d9c8bdc27bb0768eeff71d22b468fb464", "0x2Ad63Da83d6ff5dA9E716DcaE844D4f157405BDd", "0x408b982fDC78eA8fdF8f8652C7893181A645d782", "crypto-com-chain", true] },
   },
   'solisnek': {
@@ -2687,18 +2839,15 @@ const uniV2Configs = {
     avax: '0xeeee1F1c93836B2CAf8B9E929cb978c35d46657E',
   },
   'soyfinance': {
-    methodology: 'Factory address (0x9CC7C769eA3B37F1Af0Ad642A268b80dc80754c5) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
-    callisto: { factory: '0x9CC7C769eA3B37F1Af0Ad642A268b80dc80754c5', blacklistedTokens: ['0x9fae2529863bd691b4a7171bdfcf33c7ebb10a65'] },
+    callisto: { factory: '0x9CC7C769eA3B37F1Af0Ad642A268b80dc80754c5', blacklistedTokens: [ADDRESSES.callisto.SOY] },
     ethereumclassic: '0x23675f1Ac7cce101Aff647B96d7201EfCf66E4b0',
-    bittorrent: '0xbf6c50889d3a620eb42c0f188b65ade90de958c4',
+    bittorrent: ADDRESSES.callisto.BUSDT,
     bsc: '0x23675f1Ac7cce101Aff647B96d7201EfCf66E4b0',
   },
   'starswap': {
-    methodology: 'StarSwap TVL Calculation',
     astar: { factory: '0x0b657e81a0C3E903cbe1228579fBd49AC5D81Ac1', staking: ["0x0262592d5f489e19afe070abc88a0808afc75250", "0x8489f4554790F5A103F2B0398537eAEe68B73884"] },
   },
   'swapfish': {
-    methodology: 'Uses factory(0x71539D09D3890195dDa87A6198B98B75211b72F3) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     arbitrum: { factory: '0x71539D09D3890195dDa87A6198B98B75211b72F3', staking: ["0x33141e87ad2DFae5FBd12Ed6e61Fa2374aAeD029", "0xb348B87b23D5977E2948E6f36ca07E1EC94d7328"] },
     bsc: { factory: '0x71539D09D3890195dDa87A6198B98B75211b72F3', staking: ["0x671eFBa3F6874485cC39535fa7b525fe764985e9", "0xb348B87b23D5977E2948E6f36ca07E1EC94d7328"] },
   },
@@ -2706,28 +2855,25 @@ const uniV2Configs = {
     arbitrum: { factory: '0xD757C986a28F82761Fe874Bc40073718dC1e980C', staking: [["0x2B6deC18E8e4DEf679b2E52e628B14751F2f66bc"], "0x2aE25460c44d578E6f41aB900a7A5425b6492C16"] },
   },
   'tangoswap': {
-    methodology: 'Count TVL as liquidity on the dex',
     smartbch: { factory: '0x2F3f70d13223EDDCA9593fAC9fc010e912DF917a', staking: ["0x98Ff640323C059d8C4CB846976973FEEB0E068aA", "0x73BE9c8Edf5e951c9a0762EA2b1DE8c8F38B5e91", "smartbch", "tangoswap", 18] },
   },
   'tendieswap': {
-    methodology: 'TVL counts the liquidity in each of the Tendieswap pairs. Pairs are found using the factory address. Staking TVL accounts for TENDIE on its masterchef contract.',
     bsc: { factory: '0xb5b4aE9413dFD4d1489350dCA09B1aE6B76BD3a8', staking: ["0x6dDb25ca46656767f8f2385D653992dC1cdb4470", "0x9853A30C69474BeD37595F9B149ad634b5c323d9"] },
   },
   'tendieswap-app': {
     tenet: '0x2D2ee1a4aec9f3c8c14dFcE837e1C89b639dd1E4',
   },
   'tethys': {
-    methodology: 'Metis tokens, USDC, USDT, WETH, TETHYS allocated in LP',
     metis: { factory: '0x2CdFB20205701FF01689461610C9F321D1d00F80', staking: ["0x54A8fB8c634dED694D270b78Cb931cA6bF241E21", "0x69fdb77064ec5c84FA2F21072973eB28441F43F3"] },
   },
   'tideswap': {
-    ink: {factory: '0x2ebE0528aDED9fA8d745B7C7082fb90d7C7B6Ec8'}
+    ink: { factory: '0x2ebE0528aDED9fA8d745B7C7082fb90d7C7B6Ec8' }
   },
   'tulip': {
     oasis: { factory: '0x90a5e676EFBdeFeeeb015cd87484B712fd54C96A', staking: ["0xceF2f95f185D49bcd1c10DE7f23BEaCBaae6eD0f", "0x2736643C7fFFe186984f60a2d34b91b1b7398bF1"] },
   },
   'ultronSwap': {
-    ultron: { factory: '0xe1F0D4a5123Fd0834Be805d84520DFDCd8CF00b7', staking: { owner: '0xf26E50c26Ed51AbeC4078380Ed1F13440011F2A1', tokens: ['0x3a4f06431457de873b588846d139ec0d86275d54'] } },
+    ultron: { factory: '0xe1F0D4a5123Fd0834Be805d84520DFDCd8CF00b7', staking: { owner: '0xf26E50c26Ed51AbeC4078380Ed1F13440011F2A1', tokens: [ADDRESSES.ultron.wULX] } },
   },
   'unifi-protocol': {
     timetravel: false,
@@ -2749,21 +2895,21 @@ const uniV2Configs = {
   'venera': {
     bsc: '0x95F9c44fA1585811e1D1a0F59e74174B657B37A5',
   },
+  'krokoswap-v2': {
+    kasplex: '0x4373b7Fcf5059A785843cD224129e01d243Aef71',
+  },
   'versedex': {
-    methodology: 'Factory address (0x16bc2B187D7C7255b647830C05a6283f2B9A3AF8) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     ethereum: '0xee3E9E46E34a27dC755a63e2849C9913Ee1A06E2',
     smartbch: '0x16bc2B187D7C7255b647830C05a6283f2B9A3AF8',
   },
   'w3swap': {
-    methodology: "Counts the tokens locked on AMM pools. Data is getting from the 'satoshirock/w3infov2' subgraph.",
     bsc: '0xD04A80baeeF12fD7b1D1ee6b1f8ad354f81bc4d7',
     pg: { tvl: () => ({}) },
   },
   'wannaswap': {
-    aurora: { factory: '0x7928D4FeA7b2c90C732c10aFF59cf403f0C38246', staking: ["0x5205c30bf2E37494F8cF77D2c19C6BA4d2778B9B", "0x7faA64Faf54750a2E3eE621166635fEAF406Ab22"] },
+    aurora: { factory: '0x7928D4FeA7b2c90C732c10aFF59cf403f0C38246', staking: ["0x5205c30bf2E37494F8cF77D2c19C6BA4d2778B9B", ADDRESSES.aurora.WANNA] },
   },
   'wardenswap': {
-    methodology: "TVL is calculated from total liquidity of WardenSwap's active pools listed on our farm page https://farm.wardenswap.finance/?t=1&s=1/#/farm, excluding pools at PancakeSwap and inactive pools are not included, plus total warden staked in Warden pool",
     hallmarks: [
       ['2021-08-25', "Announcement 2 week left before pool's rewards end"],
       ['2021-08-27', "Start pool's reward 100x warden pool"],
@@ -2772,7 +2918,7 @@ const uniV2Configs = {
     bsc: { factory: '0x3657952d7bA5A0A4799809b5B6fdfF9ec5B46293', staking: ["0xde866dD77b6DF6772e320dC92BFF0eDDC626C674", "0x0fEAdcC3824E7F3c12f40E324a60c23cA51627fc"] },
   },
   'warpx': {
-    _options: { fetchBalances: true, coreAssets: ['0x4200000000000000000000000000000000000006'] },
+    _options: { fetchBalances: true, coreAssets: [ADDRESSES.optimism.WETH_1] },
     megaeth: '0xB3Ae00A68F09E8b8a003B7669e2E84544cC4a385',
   },
   'whaleswap': {
@@ -2785,7 +2931,6 @@ const uniV2Configs = {
     kava: '0xabc26f8364cc0dd728ac5c23fa40886fda3dd121',
   },
   'wind-swap-cl': {
-    methodology: 'TVL includes liquidity in Slipstream CL pools, staking includes WIND locked in veWIND (VotingEscrow) for voting rewards.',
     sei: {
       factory: '0xA0E081764Ed601074C1B370eb117413145F5e8Cc',
       fetchBalances: true,
@@ -2797,21 +2942,19 @@ const uniV2Configs = {
       staking: ['0x9312A9702c3F0105246e12874c4A0EdC6aD07593', '0x80B56cF09c18e642DC04d94b8AD25Bb5605c1421'],
     },
     base: {
-      factory: '0x88888493d3e3a133cB80da23610f23a6D563D083',
+      factory: '0x8888A3D87EF6aBC5F50572661E4729A45b255cF6',
       fetchBalances: true,
       abis: {
         allPairsLength: 'uint256:allPoolsLength',
         allPairs: 'function allPools(uint) view returns (address)',
       },
-      staking: ['0x88889e34e5Eb7a8F0f986DDce5f2711220A0c02F', '0x888859FEaAb4922DFBB9Add836172ec6f38caBb2'],
+      staking: ['0x88889C4Be508cA88eba6ad802340C0563891D426', '0x888a4F89aF7dD0Be836cA367C9FF5490c0F6e888'],
     },
   },
   'wingswap': {
-    methodology: 'Factory address (0xc0719a9A35a2D9eBBFdf1C6d383a5E8E7b2ef7a8) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     fantom: { factory: '0xc0719a9A35a2D9eBBFdf1C6d383a5E8E7b2ef7a8', staking: ["0x546dA2105c52dc2dBA3a4320b43bc2cfDA9cB311", "0xF24be6c063Bee7c7844dD90a21fdf7d783d41a94", "0x194C3973Eb43Ba98941C5e9D8e3D06EF9e6aa399"] },
   },
   'wojakfinance': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools, using the TVL chart on https://wojak.fi/info as the source. Staking accounts for the WOJK locked in MasterChef (0x065AAE6127D2369C85fE3086b6707Ac5dBe8210a)',
     dogechain: { factory: '0xc7c86B4f940Ff1C13c736b697e3FbA5a6Bc979F9', staking: { owners: ['0x065AAE6127D2369C85fE3086b6707Ac5dBe8210a', '0xDF21058099e69D3635005339721C4826c4c47F8A'], tokens: ['0x570C41a71b5e2cb8FF4445184d7ff6f78A4DbcBD'], useDefaultCoreAssets: true, lps: ['0xC1FaBe61B9cFC005a51e1Ea899C3D65fb6392497'] } },
   },
   'wswap': {
@@ -2820,29 +2963,29 @@ const uniV2Configs = {
     bsc: '0x5105989c863e801fC610396529BE9f2A6B95bF0A',
   },
   'wtfdex': {
-    methodology: 'Uses factory(0x63FD0a6acBfFB128E7BC7753BFA3B8639A233d50) address and whitelisted tokens address to find and price Liquidity Pool pairs',
     arbitrum: { factory: '0x63FD0a6acBfFB128E7BC7753BFA3B8639A233d50', staking: ["0x8F4Ed4Cf0300E22c739d2E5A22220497B123b66e", "0x4e6482b05D13085f1C4A7e2Ef612ba43104f71b9"] },
   },
   'yieldfields': {
-    methodology: 'The YieldFields subgraph and the YieldFields factory contract address are used to obtain the balance held in every LP pair.',
     start: '2021-05-17',
     bsc: '0x0A376eE063184B444ff66a9a22AD91525285FE1C',
   },
   'zenithswap': {
-    methodology: 'Factory address (0x8F086a081621bbc13B6d02A9e1123212CF07fdf8) is used to find the LP pairs. TVL is equal to the liquidity on the AMM.',
     arbitrum: { factory: '0x8F086a081621bbc13B6d02A9e1123212CF07fdf8', staking: ["0xa3b19C3aFD545900B778Cc7B3e2dC35848672aC2", "0xb2dcbd5258a22385240e4ac13fc6726b66f0de96"] },
   },
   'zk-swap': {
     era: { factory: '0x5da48a338647e2DD79329b557b5729D8496aD83D', staking: ["0x7bA76d4e4cBD4A9B7E3fd9a3B7Db067a51ca9682", "0xAbdb137D013b8B328FA43Fc04a6fA340D1CeA733", "0x8489727b22Dd7eF8BbC91E0E88ee781cb2B27274"] },
   },
   'zkSwap-finance': {
-    methodology: 'TVL is total liquidity of all liquidity pools.',
-    era: { factory: '0x3a76e377ed58c8731f9df3a36155942438744ce3', staking: [["0x9F9D043fB77A194b4216784Eb5985c471b979D67","0x4Ca2aC3513739ceBF053B66a1d59C88d925f1987","0x056f1960b5CF53676AD9C0A7113363A812DC0c8e"], ["0x31C2c031fDc9d33e974f327Ab0d9883Eae06cA4A"]] },
+    era: { factory: '0x3a76e377ed58c8731f9df3a36155942438744ce3', staking: [["0x9F9D043fB77A194b4216784Eb5985c471b979D67", "0x4Ca2aC3513739ceBF053B66a1d59C88d925f1987", "0x056f1960b5CF53676AD9C0A7113363A812DC0c8e"], ["0x31C2c031fDc9d33e974f327Ab0d9883Eae06cA4A"]] },
     sonic: '0xCe98a0E578b639AA90EE96eD5ba8E5a4022de529',
     monad: '0x0ff16867BcaC3C5fdc2dc73558e3F8e2ed89EEA2',
   },
   'zkevmswap': {
-    polygon_zkevm: '0x213c25900f365f1be338df478cd82bef7fd43f85',
+    polygon_zkevm: ADDRESSES.shibarium.BONE_1,
+  },
+  'bcswap': {
+    deadFrom: '2026-10-29', // chain state  wiped
+    bcypher: '0x927bf500361987b365f6d0ff38c1d45155f4975c',
   },
   'velox': {
     base: '0xa28dBAE4D926067F4c343aA8071e833b04C8b99E',
@@ -2867,6 +3010,563 @@ const uniV2Configs = {
     bsc: {
       factory: '0x9d5ef0f61a5e88d90fb231f84413b5fc43bf6a9e',
       staking: ['0xb6C6B8bF9d415E2D91B95134800De146Dcc5dc94', '0x11cf6bf6d87cb0eb9c294fd6cbfec91ee3a1a7d0'],
+    },
+  },
+  'mezo-tigris-v3': {
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      fetchBalances: true,
+    },
+    mezo: '0xBB24AF5c6fB88F1d191FA76055e30BF881BeEb79',
+  },
+  'sentrix-dex': {
+    srx: '0xC5344f0DDE0B9916217449Ad9222e446475aD936'
+  },
+  'myrxswap': {
+    mrt: '0x7E4A7CC7D9e4e416E7277F8309cC54cF5FD8AF2b'
+  },
+  'brownfi-v3': {
+    berachain: '0x6Ccf36d3EaE84b2eB608704070B90f4419BBcD28',
+    hyperliquid: '0x6A4Bd89709b67eC846F02cF9E95A0dd2Fb515720',
+    arbitrum: '0xe49805412EDFDF4C458B297e7C1534588Fa3F1F0',
+    linea: '0xD9a702839510ee2859bCE697F51Aae49bF8949d7',
+    robinhood: '0x831880Bd3b331249DF63bacC6e21495e5e8f1eAA'
+  },
+  'hyperlynx': {
+    hyperliquid: '0x11cD396F814Bd31eBa7969c1B27a7C347785951f',
+  },
+  'nadfun-v2': {
+    monad: '0xA25b13127e63ddae6d0b35570FF3D39dBD621001',
+  },
+  'robinswap': {
+    robinhood: '0xa95DA9b9fCef09A07F99444fE9304457d6ECdccA',
+  },
+  'swaphood': {
+    robinhood: '0xE7206Ecac3A51afe7e6179182ad4130A26068dD1',
+  },
+  'bitblocks-finance': {
+    bsc: '0x65b3cc7a7cb167221266fc93884717de2dbd074e',
+  },
+  'catnip': {
+    robinhood: {
+      factory: '0x002EC9782d70f4e79396c58964D4691cA648FB49',
+      staking: ['0x5d00D31C9A464d51679A88d0F073401aA6Fc5d6B', '0xb06f3BE6d2b2D04e6e9276d99b3F134F5429934b'],
+    }
+  },
+  'alligator-exchange': {
+    avax: { factory: '0xD9362AA8E0405C93299C573036E7FB4ec3bE1240', staking: ['0x32A948F018870548bEd7e888Cd97a257b700D4c6', '0x43C812Ba28cb061b1Be7514145A15C9E18a27342'] },
+  },
+  'auraswap': {
+    polygon: { factory: '0x015DE3ec460869eb5ceAe4224Dc7112ac0a39303', staking: ['0x44Bb1a3E56Cb12b7B1a8E925f09A170e3646346d', '0x1b7805e2829fd7D194DCc3078a4199b13c77E467'] },
+  },
+  'auroraswap': {
+    aurora: { factory: '0xC5E1DaeC2ad401eBEBdd3E32516d90Ab251A3aA3', staking: ['0x35CC71888DBb9FfB777337324a4A60fdBAA19DDE', '0x12c87331f086c3C926248f964f8702C0842Fd77F'] },
+  },
+  'autoshark': {
+    bsc: { factory: '0xe759Dd4B9f99392Be64f1050a6A8018f73B53a13', staking: ['0x5D2112Ba0969EC66012380C1fb88F2A3D182Eb90', '0xdd97ab35e3c0820215bc85a395e13671d84ccba2'] },
+  },
+  'bakeryswap': {
+    bsc: { factory: '0x01bF7C66c6BD861915CdaaE475042d3c4BaE16A7', staking: ['0x6a8dbbfbb5a57d07d14e63e757fb80b4a7494f81', ADDRESSES.bsc.bake] },
+  },
+  'butterswap': {
+    heco: { factory: '0x874D01CA682C9c26BA7E6D9f6F801d1a1fb49201', staking: ['0x89a3BfA840CF4C9022789CC60500Ec03df8C2935', '0xbf84214ea409A369774321727595F218889eD943'] },
+    bsc: { factory: '0x1Ba94C0851D96b2c0a01382Bf895B5b25361CcB2', staking: ['0xa49f4CF57eaFE0098D398DF3eD3A7dF10EAaBfAB', '0x5eF7814f4cB17b38408F1F641e4b5b61c5D023a8'] },
+  },
+  'degenhaus': {
+    fantom: { factory: '0xA01C3d760738c79e10334408aE59684Aa36B1131', staking: ['0x72A7A3770B4BC999026F3663F1534581E0c59f2a', '0xd948efcc99be419ca9bdace89b2bec31edf13adb'] },
+  },
+  'dinoexchange': {
+    bsc: { factory: '0x35E9455c410EacD6B4Dc1D0ca3144031f6251Dc2', staking: ['0x26CB55795Cff07Df3a1Fa9Ad0f51d6866a80943b', '0xf317932ee2c30fa5d0e14416775977801734812d'] },
+  },
+  'Equalizer': {
+    _options: {
+      hasStablePools: true,
+      stablePoolSymbol: 's-',
+    },
+    fantom: { factory: '0xc6366EFD0AF1d09171fe0EBF32c7943BB310832a', staking: ['0x8313f3551C4D3984FfbaDFb42f780D0c8763Ce94', '0x3Fd3A0c85B70754eFc07aC9Ac0cbBDCe664865A6'] },
+    sonic: '0xDDD9845Ba0D8f38d3045f804f67A1a8B9A528FcC',
+  },
+  'fuzzfinance': {
+    harmony: { factory: '0x5245d2136dc79Df222f00695C0c29d0c4d0E98A6', staking: ['0x847b46ed6c3df75e34a0496ef148b89bf5eb41b1', '0x984b969a8e82f5ce1121ceb03f96ff5bb3f71fee'] },
+  },
+  'hakuswap': {
+    avax: { factory: '0x2Db46fEB38C57a6621BCa4d97820e1fc1de40f41', staking: ['0xa95C238B5a72f481f6Abd50f951F01891130b441', '0x695Fa794d59106cEbd40ab5f5cA19F458c723829'] },
+  },
+  'hermes-protocol': {
+    _options: {
+      hasStablePools: true,
+    },
+    hallmarks: [
+      ['2022-10-19', 'Metis Grant'],
+      ['2024-08-14', 'V1 set to withdraw-only'],
+      ['2024-08-20', 'V2 Launch'],
+    ],
+    metis: '0x633a093C9e94f64500FC8fCBB48e90dd52F6668F',
+  },
+  'ionex-v1': {
+    _options: {
+      hasStablePools: true,
+    },
+    plasma: '0xbf05db69176E47Bf89A6b19F7492d50751D20452',
+  },
+  'jetswap': {
+    bsc: { factory: '0x0eb58E5c8aA63314ff5547289185cC4583DfCBD5', staking: ['0x63d6EC1cDef04464287e2af710FFef9780B6f9F5', '0x0487b824c8261462f88940f97053e65bdb498446'] },
+    polygon: { factory: '0x668ad0ed2622C62E24f0d5ab6B6Ac1b9D2cD4AC7', staking: ['0x4e22399070aD5aD7f7BEb7d3A7b543e8EcBf1d85', '0x845E76A8691423fbc4ECb8Dd77556Cb61c09eE25'] },
+    fantom: { factory: '0xf6488205957f0b4497053d6422F49e27944eE3Dd', staking: ['0x9180583C1ab03587b545629dd60D2be0bf1DF4f2', '0x3D8f1ACCEe8e263F837138829B6C4517473d0688'] },
+  },
+  'kaco': {
+    bsc: { factory: '0xa5e48a6E56e164907263e901B98D9b11CCB46C47', staking: ['0x81b71D0bC2De38e37978E6701C342d0b7AA67D59', '0xf96429A7aE52dA7d07E60BE95A3ece8B042016fB'] },
+    shiden: { factory: '0xcd8620889c1dA22ED228e6C00182177f9dAd16b7', staking: ['0x293A7824582C56B0842535f94F6E3841888168C8', '0xb12c13e66ade1f72f71834f2fc5082db8c091358'] },
+  },
+  'knightswap': {
+    bsc: { factory: '0xf0bc2E21a76513aa7CC2730C7A1D6deE0790751f', staking: ['0xE50cb76A71b0c52Ab091860cD61b9BA2FA407414', '0xd23811058eb6e7967d9a00dc3886e75610c4abba'] },
+    fantom: { factory: '0x7d82F56ea0820A9d42b01C3C28F1997721732218', staking: ['0xb02e3A4B5ebC315137753e24b6Eb6aEF7D602E40', '0x6cc0e0aedbbd3c35283e38668d959f6eb3034856'] },
+  },
+  'kronosdao': {
+    bsc: { factory: '0xcc045ebC2664Daf316aa0652E72237609EA6CB4f', staking: ['0x30e9f20414515116598D073F3EBA116c68A6f4aC', '0xbeC68a941feCC79E57762e258fd1490F29235D75'] },
+  },
+  'latte': {
+    bsc: { factory: '0x4DcE5Bdb81B8D5EdB66cA1b8b2616A8E0Dd5f807', staking: ['0xbCeE0d15a4402C9Cc894D52cc5E9982F60C463d6', ['0x8D78C2ff1fB4FBA08c7691Dfeac7bB425a91c81A', '0xa269A9942086f5F87930499dC8317ccC9dF2b6CB']] },
+  },
+  'levinswap': {
+    xdai: { factory: '0x965769C9CeA8A7667246058504dcdcDb1E2975A5', staking: ['0xafa57Fb9d8D63Ff8124E17c1495C73bc3a7678D0', '0x1698cD22278ef6E7c0DF45a8dEA72EDbeA9E42aa'] },
+  },
+  'neopin': {
+    klaytn: '0x1a1F14ec33BF8c2e66731f46D0A706e8025b43e9',
+    polygon: '0x1289ae78422b94414c1F827C534a1fE8E31E71Aa',
+    ethereum: '0x2D723f60ad8da76286B2aC120498A5EA6bAbC792',
+  },
+  'reddex': {
+    ethereum: '0xBC7D212939FBe696e514226F3FAfA3697B96Bf59',
+    bsc: '0x6D642253B6fD96d9D155279b57B8039675E49D8e',
+    rbn: { factory: '0x262E06314Af8f4EEd70dbd8C7EFe2a5De686C142', staking: [['0x634579156A20C50d0c3525233b1C39AAF500F867', '0x43A1dc107BBb06dF266278056055AE7Fc5bd2817', '0x5E8040e85D0E6363D798a43BEa939C026449946d'], [ADDRESSES.rbn.LQDX, ADDRESSES.null]] },
+  },
+  'Scale': {
+    _options: {
+      hasStablePools: true,
+    },
+    base: { factory: '0xEd8db60aCc29e14bC867a497D94ca6e3CeB5eC04', staking: ['0x28c9c71c776a1203000b56c0cca48bef1cd51c53', '0x54016a4848a38f257b6e96331f7404073fd9c32c'] },
+  },
+  'smxswap': {
+    cronos: '0x1Ed37E4323E429C3fBc28461c14A181CD20FC4E8',
+    bsc: '0x2C3408a4827DF0419DA2f53eAe92f338B4d314ec',
+    polygon: '0xDD4047F11c80f7831922904Ddb61E370E83D5fbb',
+  },
+  'solidly-v2': {
+    hallmarks: [
+      ['2023-03-10', 'USDC depeg (90% TVL in USDC-USDT)'],
+      ['2023-03-15', 'Solidly V2 sunset'],
+    ],
+    ethereum: { factory: '0x777de5Fe8117cAAA7B44f396E93a401Cf5c9D4d6', staking: ['0x77730ed992D286c53F3A0838232c3957dAeaaF73', '0x777172D858dC1599914a1C4c6c9fC48c99a60990'] },
+  },
+  'twindex': {
+    bsc: { factory: '0x4E66Fda7820c53C1a2F601F84918C375205Eac3E', staking: ['0x22A5C7376C76D2D7ddC88D314912217B20d6eEc0', '0x41171d5770c4c68686d1af042ada88a45b02f82b'] },
+  },
+  'vampireswap': {
+    fantom: { factory: '0xdf0a0a62995ae821d7a5cf88c4112c395fc41358', staking: ['0xa9d452E3CEA2b06d7DBE812A6C3ec81cf52334dD', '0x97058c0B5ff0E0E350e241EBc63b55906a9EADbc'] },
+  },
+  'viperswap': {
+    hallmarks: [
+      ['2022-06-23', 'Horizon bridge Hack $100m'],
+    ],
+    harmony: { factory: '0x7d02c116b98d0965ba7b642ace0183ad8b8d2196', staking: ['0xe064a68994e9380250cfee3e8c0e2ac5c0924548', '0xea589e93ff18b1a1f1e9bac7ef3e86ab62addc79'] },
+  },
+  'wagmidao': {
+    harmony: { factory: '0xfe33b03a49a1fcd095a8434dd625c2d2735e84b8', staking: [['0xaa2c3396cc6b3dc7b857e6bf1c30eb9717066366', '0xf046e84439813bb0a26fb26944001c7bb4490771'], '0x8750f5651af49950b5419928fecefca7c82141e3'] },
+  },
+  'wigoswap': {
+    fantom: { factory: '0xC831A5cBfb4aC2Da5ed5B194385DFD9bF5bFcBa7', staking: ['0xA1a938855735C0651A6CfE2E93a32A28A236d0E9', '0xE992bEAb6659BFF447893641A378FbbF031C5bD6'] },
+  },
+  'wraithswap': {
+    fantom: { factory: '0xCC738D2fDE18fe66773b84c8E6C869aB233766D1', staking: ['0x37b106f101a63D9d06e53140E52Eb6F8A3aC5bBc', '0x4cf098d3775bd78a4508a13e126798da5911b6cd'] },
+  },
+  'giga-dex': { robinhood: '0x6Fdf38f92eAd1adFc04B73aaa947ab254f6c0916' },
+  'daily-dex': { dly: '0x11c0d58d7D9B01e4B07013d3476F7b913803E875' },
+  'ladyswap': {
+    lady: { factory: '0x224531f8130A7F639444E17e1D43966dB1dEa431', staking: ['0x09022c3e699B4DdCc9eDf52c9545F33783eB9F43', '0x8635dE218E5d4faC62432d6bfB20E199aeDe366F'] },
+  },
+  'seleman-dex': { seleman: '0x5fD1138b4C75B953fbC58B154fC6D8806BAEcAaf' },
+  'phos-swap': { xp: '0xde4e7629Dc3eb7517774866D9ced192F26AF4Da6' },
+  'kolswap': {
+    robinhood: '0xdB2Ec80E55527b5D858b54173083139679f5DE6f',
+    bsc: '0x6af79510599dE74E5922A2771b29160dA8b7b4c1'
+  },
+  'alandale-v2': {
+    start: '2026-08-04',
+    _options: {
+      hasStablePools: true,
+    },
+    robinhood: '0xe0799417eff30A12249b8c30941BC2d7c52A0339',
+  },
+  'qomx': { bsc: '0x356037CbC77B3A2B36E0484d96DF0De247e66785' },
+  'lobsterswap': { ozone: '0x89687777012E7FF91a6ecDDDc0aebAb38BbC098A' },
+  'icarus-v2': {
+    start: '2026-01-23',
+    methodology: 'Value of the tokens locked in the classic stable and volatile liquidity pools.',
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      hasStablePools: true,
+    },
+    rise: '0xEe10C6a0f158bFEeef3d48Dc0D26130Cf6115615',
+  },
+  'icarus-cl': {
+    start: '2026-01-26',
+    rise: '0x6f7DA11c13Ba09A153dA06d376044e5859Db607B',
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      fetchBalances: true,
+    },
+  },
+  'helios-v2': {
+    start: '2026-05-31',
+    rise: '0xd479E71C45aEB1E846A7B549c346D62fE77B39bA',
+  },
+  'ilyris': {
+    start: '2026-08-31',
+    _options: {
+      fetchBalances: true,
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+        token0: 'address:tokenX',
+        token1: 'address:tokenY',
+      },
+    },
+    robinhood: {
+      factory: '0x3Bf76F2E41Ac7996c822455f4c78fa2026465C4D',
+      staking: ['0x868ae20E6c1EA3b6Fdab5042Ea721eB51b237183', '0xD6af4536baB5EA74bCF872CA181619Cc3157683E'],
+    },
+  },
+  'dropswap': {
+    arbitrum: '0xDCed5445409398dc609C2f87849B44bc9479664A',
+    robinhood: '0xDCed5445409398dc609C2f87849B44bc9479664A'
+  },
+  'trenchdex-v2': {
+    start: '2026-06-01',
+    pulse: '0xA024e4574406BEf89e624c75758c700B5bED27C7',
+  },
+  'megapump-dex': {
+    _options: {
+      fetchBalances: true
+    },
+    megaeth: {
+      factory: '0x4188aDbFfBec026EdE44F2C3A7E22beDD880a46f',
+    },
+    start: '2026-07-10',
+  },
+  'arctide-dex': {
+    start: '2026-09-16',
+    methodology: 'Value of the tokens locked in the liquidity pools. LP fees are paid in native USDC outside the reserves and are not counted. Staking is the TIDE deposited in Hardstake, priced against USDC in its Arctide pool.',
+    arc: {
+      factory: '0x6AFd30Cb35D8B70Cfd84C9AcA92ddc2Dda2879Cb',
+      staking: {
+        owner: '0x5bd527c326Ab26d2969C40EF83D7Bbd2Ac454588', // Hardstake
+        tokens: ['0x92395d0cD51BB504a39E53105CB6862948aF1B8E'], // TIDE
+        lps: ['0x8E61d497784779C31936Fdfc223B7D53fB2664B7'], // TIDE/USDC
+        useDefaultCoreAssets: true,
+      },
+    },
+  },
+  'motoswap-amm': {
+    start: '2026-09-29', // factory deployed at block 26075263 (2026-09-28 10:09 UTC), so 2026-09-29 is the first daily snapshot where it exists
+    methodology: 'Value of the tokens in Motoswap pairs, enumerated from the factory. Motoswap LP tokens staked in the Motoswap farms are not added again.',
+    ethereum: '0x81C9CBC47d700dA1777aBd831D8dA3f526DfAe24',
+  },
+  'unitflow-finance-v2': {
+    methodology: 'Token balances held in every Unitflow v2.5 pair, enumerated from the factory.',
+    arc: '0xFc1EC6761e246D5cb0c4C22669f8635098B22ba1',
+  },
+  'architect-swap-v2': {
+    methodology: 'Value of the tokens held in the Architect Swap V2 pairs on Robinhood Chain, enumerated from the factory.',
+    robinhood: '0xfa6253ee74F7956b022998F7bfa271990C8A82a8',
+  },
+  'ouro-dex-v2': {
+    start: '2026-09-26', // factory deployed at block 72056067 (2026-09-25 07:41 UTC)
+    methodology: 'Value of the tokens held in the Ouro DEX V2 pairs on Robinhood Chain, enumerated from the factory. LP tokens staked in the Ouro farms are not added again.',
+    robinhood: '0xaf0660Fd4d96F4e925AE85eba7A90a74C727fA2F',
+  },
+  'topaz-amm': {
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      hasStablePools: true,
+    },
+    bsc: '0x65E6cD0eF5D3467030103cf3d433034E570b5784',
+    robinhood: '0x1E3aC31cF96b20619c913384C9bf6010A824fB95',
+    base: '0x1E3aC31cF96b20619c913384C9bf6010A824fB95',
+    ethereum: '0x1E3aC31cF96b20619c913384C9bf6010A824fB95',
+    arc: '0x1E3aC31cF96b20619c913384C9bf6010A824fB95',
+  },
+  // --- migrated 2026-10-22 ---
+  'ABCDEFX': {
+    misrepresentedTokens: true,
+    methodology: "Using DefiLlama's SDK for making on-chain calls to ABcDeFX Factory Contract to iterate over Liquidity Pools & count token balances therein.",
+    _options: { hasStablePools: true, stablePoolSymbol: 'ABcDeFx.LP' },
+    fantom: '0x01F43D2A7F4554468f77e06757e707150e39130c',
+    kcc: '0x01F43D2A7F4554468f77e06757e707150e39130c',
+    echelon: '0x01F43D2A7F4554468f77e06757e707150e39130c',
+    multivac: '0x01F43D2A7F4554468f77e06757e707150e39130c',
+    kava: '0x01F43D2A7F4554468f77e06757e707150e39130c',
+  },
+  'DegenDex': {
+    misrepresentedTokens: true,
+    bsc: '0x858FdBfD94C298D511F5Fb839d1f59eb1d8840D2',
+    dogechain: '0xfc5F561aa36D4f85BfA9A89Dbf058932223d43dB',
+  },
+  'GateSwap': {
+    misrepresentedTokens: true,
+    gatelayer: '0xaD8d59f3e026c02Aed0DAdFB46Ceca127030DFa2',
+  },
+  'PyreSwap': {
+    misrepresentedTokens: true,
+    fantom: '0x045d720873f0260e23da812501a7c5930e510aa4',
+    bsc: '0x045d720873f0260e23da812501a7c5930e510aa4',
+    avax: '0x045d720873f0260e23da812501a7c5930e510aa4',
+  },
+  'aborean-CL': {
+    // original passed no useDefaultCoreAssets, so keep the core-asset set empty
+    abstract: {
+      factory: '0x8cfE21F272FdFDdf42851f6282c0f998756eEf27', blacklistedTokens: [], fetchBalances: true, useDefaultCoreAssets: false,
+      abis: { allPairsLength: 'uint256:allPoolsLength', allPairs: 'function allPools(uint) view returns (address)' },
+    },
+  },
+  'abstraDex': {
+    misrepresentedTokens: true,
+    xlayer: '0xa7afb6163c331ddb0845843889d6f9544328846f',
+    zkfair: '0x174c4C03DfeA09682728A5959A253bf1F7C7766F',
+    zeta: '0x174c4C03DfeA09682728A5959A253bf1F7C7766F',
+    blast: '0xA7afB6163c331DDb0845843889D6f9544328846F',
+    cyeth: '0x174c4c03dfea09682728a5959a253bf1f7c7766f',
+    cronos_zkevm: '0x76D1fC018676f8A973474C24F40A2e14e401b770',
+    morph: '0x174c4C03DfeA09682728A5959A253bf1F7C7766F',
+  },
+  'aerodrome-ignition': {
+    // 0xade65... is the Slipstream "Gauge Caps" CL factory, also counted by aerodrome-CL (Aerodrome Slipstream)
+    doublecounted: true,
+    methodology: 'Value of the tokens in all pools of the Aerodrome Slipstream Gauge Caps CL factory 0xaDe65c38CD4849aDBA595a4323a8C7DdfE89716a on Base. This is a general Slipstream factory that also holds non-Ignition pools, and Aerodrome Slipstream (aerodrome-CL) counts all of them, so this listing is marked as double counted.',
+    base: {
+      factory: '0xade65c38cd4849adba595a4323a8c7ddfe89716a', blacklistedTokens: [], fetchBalances: true, useDefaultCoreAssets: false,
+      abis: { allPairsLength: 'uint256:allPoolsLength', allPairs: 'function allPools(uint) view returns (address)' },
+    },
+  },
+  'bamboodefi': {
+    misrepresentedTokens: true,
+    methodology: 'TVL is calculated from the Bamboo DeFi factory smart contracts on each chain.',
+    ethereum: '0x3823Ac41b77e51bf0E6536CE465479cBdedcaEa9',
+    bsc: '0xFC2604a3BCB3BA6016003806A288E7aBF75c8Aa3',
+    polygon: '0x25cc30af6b2957b0ed7ceca026fc204fdbe04e59',
+    velas: '0xFC2604a3BCB3BA6016003806A288E7aBF75c8Aa3',
+  },
+  'coffeefi': {
+    misrepresentedTokens: true,
+    _options: { hasStablePools: true },
+    scroll: '0x23537BCe0533e53609A49dffdd400e54A825cb81',
+    arbitrum: '0xdAF8b79B3C46db8bE754Fc5E98b620ee243eb279',
+  },
+  'dyorswap': {
+    misrepresentedTokens: true,
+    mode: '0xE470699f6D0384E3eA68F1144E41d22C6c8fdEEf',
+    blast: '0xA1da7a7eB5A858da410dE8FBC5092c2079B58413',
+    merlin: '0xA1da7a7eB5A858da410dE8FBC5092c2079B58413',
+    zeta: '0xA1da7a7eB5A858da410dE8FBC5092c2079B58413',
+    degen: '0x2CcaDb1e437AA9cDc741574bDa154686B1F04C09',
+    xlayer: '0x2ccadb1e437aa9cdc741574bda154686b1f04c09',
+    bob: '0x2CcaDb1e437AA9cDc741574bDa154686B1F04C09',
+    ink: '0x6c86ab200661512fDBd27Da4Bb87dF15609A2806',
+    sonic: '0xd8863d794520285185197F97215c8B8AD04E8815',
+    soneium: '0x4f0c1b4c6FdF983f2d385Cf24DcbC8c68f345E40',
+    unichain: '0x6c86ab200661512fDBd27Da4Bb87dF15609A2806',
+    plasma: '0xA9F2c3E18E22F19E6c2ceF49A88c79bcE5b482Ac',
+    stable: { factory: '0x61a425ab7e1f6b3fa1eb6af6162cf471fa0e7c62', coreAssets: [...Object.values(ADDRESSES.stable), '0x817997Ca8394E26CCE3dE3A076a4889b27DbF9dE'] },
+    arc: '0x942Bd5BFdc5317C5507e326f8EB4BB6058AB5C10',
+  },
+  'dyson': {
+    misrepresentedTokens: true,
+    _options: { fetchBalances: true }, // get reserves call fails
+    linea: '0xecD30C099c222AbffDaf3E2A3d2455FC8e8c739E',
+    polygon_zkevm: '0x51a0d4b81400581d8722627dafcd0c1ff9357d1d',
+    blast: '0x51a0d4b81400581d8722627dafcd0c1ff9357d1d',
+  },
+  'elkfinance': {
+    misrepresentedTokens: true,
+    timetravel: true,
+    _options: { blacklistedTokens: ['0xa9536b9c75a9e0fae3b56a96ac8edf76abc91978'] },
+    xdai: '0xCB018587dA9590A18f49fFE2b85314c33aF3Ad3B',
+    polygon: '0xE3BD06c7ac7E1CeB17BdD2E5BA83E40D1515AF2a',
+    fantom: '0x7Ba73c99e6f01a37f3e33854c8F544BbbadD3420',
+    bsc: '0x31aFfd875e9f68cd6Cd12Cee8943566c9A4bBA13',
+    heco: '0x997fCE9164D630CC58eE366d4D275B9D773d54A4',
+    avax: '0x091d35d7F63487909C863001ddCA481c6De47091',
+    kcc: '0x1f9aa39001ed0630dA6854859D7B3eD255648599',
+    harmony: '0xCdde1AbfF5Ae3Cbfbdb55c1e866Ac56380e18720',
+    okexchain: '0x1116f8B82028324f2065078b4ff6b47F1Cc22B97',
+    moonriver: '0xd45145f10fD4071dfC9fC3b1aefCd9c83A685e77',
+    cronos: '0xEEa0e2830D09D8786Cb9F484cA20898b61819ef1',
+    telos: '0x47c3163e691966f8c1b93B308A236DDB3C1C592d',
+    hoo: '0x9c03E724455306491BfD2CE0805fb872727313eA',
+    elastos: '0x440a1B8b8e968D6765D41E6b92DF3cBb0e9D2b1e',
+    fuse: '0x779407e40Dad9D70Ba5ADc30E45cC3494ec71ad2',
+    iotex: '0xF96bE66DA0b9bC9DFD849827b4acfA7e8a6F3C42',
+    ethereum: '0x6511eBA915fC1b94b2364289CCa2b27AE5898d80',
+    optimism: '0xedfad3a0F42A8920B011bb0332aDe632e552d846',
+    arbitrum: '0xA59B2044EAFD15ee4deF138D410d764c9023E1F0',
+    kava: '0xC012C4b3d253A8F22d5e4ADA67ea2236FF9778fc',
+    bittorrent: '0xc06348AEE3f3E92eE452816E0D3F25C919F6fB04',
+    bitgert: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    metis: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    wan: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    neon_evm: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    astar: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    base: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    linea: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    velas: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    q: '0xfbb4E52FEcc90924c79F980eb24a9794ae4aFFA4',
+    rsk: '0x69D10bc18cd588a4B70F836A471D4e9c2Fd86092',
+  },
+  'hybra-v4': {
+    hyperliquid: {
+      factory: '0x32b9dA73215255d50D84FeB51540B75acC1324c2', fetchBalances: true, permitFailure: true, useDefaultCoreAssets: false,
+      abis: { allPairsLength: 'uint256:allPoolsLength', allPairs: 'function allPools(uint) view returns (address)' },
+    },
+  },
+  'icecreamswap': {
+    shimmer_evm: '0x24cb308a4e2F3a4352F513681Bd0c31a0bd3BA31',
+    bob: '0x7b2a5C88AB9367147F6ac384F857CbaDF5aA70a7',
+    lightlink_phoenix: '0xC87De04e2EC1F4282dFF2933A2D58199f688fC3d',
+    taiko: '0xC87De04e2EC1F4282dFF2933A2D58199f688fC3d',
+    base: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    telos: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    core: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    dogechain: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    fuse: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    xdc: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    bitgert: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    scroll: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    neon_evm: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+    blast: '0x9E6d21E759A7A288b80eef94E4737D313D31c13f',
+  },
+  'izumi-iziswap-v2': {
+    _options: {
+      useDefaultCoreAssets: false,
+      blacklistedTokens: [
+        ADDRESSES.bsc.iUSD,
+        '0x1382628e018010035999A1FF330447a0751aa84f',
+        '0x078f712f038A95BeEA94F036cADB49188a90604b', // manta iUSD
+      ],
+    },
+    plume_mainnet: '0x88867BF3bB3321d8c7Da71a8eAb70680037068E4',
+  },
+  'megaswap': {
+    misrepresentedTokens: true,
+    megaeth: '0x72B94fA9F854Da1bCCD03F3bAB54cF60C32193F3',
+  },
+  'passdex': {
+    misrepresentedTokens: true,
+    soneium: '0x48E07EE0E8450811AD472fFf10aB68B895EA747A',
+    unichain: '0x242c913Ff5FE010430A709baab977e88435b7EBF',
+    hemi: '0x242c913Ff5FE010430A709baab977e88435b7EBF',
+  },
+  'plaxswap': {
+    methodology: 'Counts liquidity across all PlaxSwap LPs',
+    polygon: { factory: '0x709e3C6b22993189327a8CFebD572b6cc459fe40', useDefaultCoreAssets: false },
+  },
+  'satoriSwap': {
+    misrepresentedTokens: true,
+    base: '0x4858C605862A91A34d83C19a9704f837f64fa405',
+    linea: '0xfF5859B60BCb3F153431cA216B1b269EB66A2020',
+    xlayer: '0xd967A2A9B873ccD5a5Ede00869e353949F24c3dc',
+  },
+  'solidex-finance-v3': {
+    cronos: {
+      factory: '0x3AAAB2384e40C2F405EF87Ea7B893B406C32E59C', fetchBalances: true,
+      abis: { allPairsLength: 'uint256:allPoolsLength', allPairs: 'function allPools(uint) view returns (address)' },
+    },
+  },
+  'sphynx': {
+    misrepresentedTokens: true,
+    bsc: '0x8BA1a4C24DE655136DEd68410e222cCA80d43444',
+    cronos: '0x5019EF5dd93A7528103BB759Bb2F784D065b826a',
+    bitgert: '0xd4688F52e9944A30A7eaD808E9A86F95a0661DF8',
+    loop: '0xc0246b4f24475a11ee4383d29575394dc237fc36',
+  },
+  'stationdex-v2': {
+    misrepresentedTokens: true,
+    xlayer: '0xF7c16c5C5AF8838A884cF409543fdBE4Abd3D81d',
+  },
+  'swapr': {
+    misrepresentedTokens: true,
+    ethereum: '0xd34971BaB6E5E356fd250715F5dE0492BB070452',
+    xdai: '0x5d48c95adffd4b40c1aaadc4e08fc44117e02179',
+    arbitrum: '0x359f20ad0f42d75a5077e65f30274cabe6f4f01a',
+  },
+  'snowswap-xyz': {
+    misrepresentedTokens: true,
+    crab: null, // factory 0x36ABF1A7851fBF9ae9D79dc3E39C1227068158B3, no longer read
+    darwinia: '0x5669a449D892f03B4c541A321926f18e272c64A2',
+  },
+  'emberswap': {
+    misrepresentedTokens: true,
+    methodology: 'Factory address (0xE62983a68679834eD884B9673Fb6aF13db740fF0) is used to find the LP pairs. TVL is equal to the liquidity on the AMM. Ember tokens sent to vault are counted towards staking.',
+    smartbch: {
+      factory: '0xE62983a68679834eD884B9673Fb6aF13db740fF0',
+      staking: ['0xFFbE92fDA81f853bcf00d3c7686d5DAd5A6600bB', '0x6BAbf5277849265b6738e75AEC43AEfdde0Ce88D'], // vault, EMBER
+    },
+  },
+  'velodrome-CL': {
+    _options: {
+      fetchBalances: true, useDefaultCoreAssets: false,
+      abis: { allPairsLength: 'uint256:allPoolsLength', allPairs: 'function allPools(uint) view returns (address)' },
+    },
+    optimism: {
+      factory: [
+        '0xCc0bDDB707055e04e497aB22a59c2aF4391cd12F',
+        '0xe13Dd1fbA721Aa81a1826D9523AC9BC7d260c879', // Gauges V2 CL factory
+      ]
+    },
+    lisk: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    fraxtal: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    mode: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    ink: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    soneium: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    unichain: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    swellchain: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    celo: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+    sseed: '0x04625B046C69577EfC40e6c0Bb83CDBAfab5a55F',
+  },
+  'skydrome': {
+    misrepresentedTokens: true,
+    _options: { hasStablePools: true },
+    scroll: { factory: ['0x2516212168034b18a0155FfbE59f2f0063fFfBD9', '0x74B8738862E4814C6E6D6e0202F8386685ca7B9D'] }, // v1, v2
+  },
+  'nomiswap': {
+    bsc: {
+      factory: ['0xd6715A8be3944ec72738F0BFDC739d48C3c29349', '0xC6B7ee49D386bAe4FD501F2d2f8d18828F1f6285'], // constant product, stable swap
+      staking: [['0xdbf1b10fe3e05397cd454163f6f1ed0c1181c3b3'], ADDRESSES.bsc.NMX],
+    },
+  },
+  'udonswap': {
+    misrepresentedTokens: false,
+    methodology: 'TVL is calculated by summing the reserves of all DEX pairs on KUB.',
+    _options: { fetchBalances: true, permitFailure: true },
+    bitkub: { factory: ['0xe8150dCfe6De2c7EFc2e9f96C09d6b83106Af1dE', '0x18c7a4CA020A0c648976208dF2e3AE1BAA32e8d1'] },
+  },
+  'spiritswap': {
+    // no core assets: every pool token is priced directly. the blacklisted token only ever appears in pools of the second factory
+    _options: { useDefaultCoreAssets: false, blacklistedTokens: ['0x5b2af7fd27e2ea14945c82dd254c79d3ed34685e'] },
+    fantom: {
+      factory: ['0xEF45d134b73241eDa7703fa787148D9C9F4950b0', '0x9d3591719038752db0c8bEEe2040FfcC3B2c6B9c'],
+      staking: ['0x2fbff41a9efaeae77538bd63f1ea489494acdc08', '0x5cc61a78f164885776aa610fb0fe1257df78e59b'],
     },
   },
 }

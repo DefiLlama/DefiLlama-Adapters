@@ -43,7 +43,7 @@ async function Pool2(api) {
   api.add(WATER, (waterInLp * waterLpTokenAmount) / waterLpTotalSupply)
   api.add(LUMI, (lumiInLp * lumiLpTokenAmount) / lumiLpTotalSupply)
   api.add(nullAddress, (trxInWaterLp * waterLpTokenAmount) / waterLpTotalSupply)
-  api.add(nullAddress, (trxInLumiLp * lumiLpTokenAmount) / waterLpTotalSupply)
+  api.add(nullAddress, (trxInLumiLp * lumiLpTokenAmount) / lumiLpTotalSupply)
 }
 
 module.exports = {

@@ -1,9 +1,11 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 
-const { aaveExports } = require('../helper/aave')
+const { aaveExports: aaveMarketsExports } = require('../helper/aave')
 const methodologies = require('../helper/methodologies')
 const { mergeExports } = require('../helper/utils')
 
+// only records the market's data helper (the registry is unused when a data helper is set), markets are grouped per chain at the bottom
+const aaveExports = (_chain, _registry, _transform, dataHelpers, options) => ({ dataHelpers, options })
 
 
 //@note Main & Innovative Markets
@@ -21,10 +23,12 @@ const mainMarket = {
 	taiko: aaveExports('', '', undefined, ['0x43248dF19B9B55f7b488CF68A1224308Af2D81eC'], { v3: true }), // Taiko - Main
 	goat: aaveExports('', '', undefined, ['0x2c4aEB7C9f0D196a51136B3c7bec49cB2DBD1966'], { v3: true }), // Goat - Main
 	plume_mainnet: aaveExports('', '', undefined, ['0x522b3bc00f7DfC5657f8e195868FD062027859e8'], { v3: true }), // Plume - Main
+	pharos: aaveExports('', '', undefined, ['0x361D78678a453951320EFD11B5F9C67D539ca0a0'], { v3: true }), // Pharos - Main
 }
 
 const innovativeMarket = {
 	merlin: aaveExports('', '0x91b212e9FaF20117Eae59d6289CB38749DDFc070', undefined, ['0x883cb2E2d9c5D4D9aF5b0d37fc39Fa2284405682'], { v3: true }),
+	pharos: aaveExports('', '', undefined, ['0x867885c1dB3020E25A86Db7e20E35dC7b81d76A2'], { v3: true }),
 }
 
 //@note Protocol based markets: Solv, pumpBTC, stbtc, unibtc, others
@@ -107,7 +111,21 @@ const usdxMarkets = {
 		bsc: aaveExports('', '', undefined, ['0x9515dC23bBE46f9C9885D24Fa276745A11b7f9D8'], { v3: true, blacklistedTokens: ['0x7788a3538c5fc7f9c7c8a74eac4c898fc8d87d92', '0xf3527ef8de265eaa3716fb312c12847bfba66cef'] }),
 }
 
-module.exports = mergeExports(
+
+const allMarkets = [
 	mainMarket, innovativeMarket, solvMarkets, pumpBTCMarkets, unibtcMarkets, stbtcMarkets, otherProtocolTokenMarkets, obtcMarkets, ubtcMarkets, xaumMarkets, lbtcMarkets, listaMarkets, uniIotxMarkets, usdxMarkets
+]
+
+// markets on the same chain with the same blacklist are read together: one set of multicalls per group instead of per market
+const marketGroups = {}
+allMarkets.forEach(markets => Object.entries(markets).forEach(([chain, { dataHelpers, options }]) => {
+	const key = `${chain}-${(options.blacklistedTokens || []).join().toLowerCase()}`
+	if (!marketGroups[key]) marketGroups[key] = { chain, dataHelpers: [], options }
+	marketGroups[key].dataHelpers.push(...dataHelpers)
+}))
+
+module.exports = mergeExports(
+	Object.values(marketGroups).map(({ chain, dataHelpers, options }) => ({ [chain]: aaveMarketsExports('', '', undefined, dataHelpers, options) }))
 )
 module.exports.methodology = methodologies.lendingMarket
+module.exports.merlin.borrowed = async () => ({}) // is insolvent

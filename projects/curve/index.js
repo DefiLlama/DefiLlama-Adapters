@@ -3,7 +3,30 @@ const { nullAddress, sumTokens2, } = require("../helper/unwrapLPs");
 const { getUniqueAddresses } = require("../helper/utils");
 const { staking } = require("../helper/staking.js");
 const sdk = require("@defillama/sdk");
-const abi = require("./abi.json");
+const abi = {
+  "get_registry": "address:get_registry",
+  "pool_list": "function pool_list(uint256 arg0) view returns (address)",
+  "pool_count": "uint256:pool_count",
+  "get_id_info": "function get_id_info(uint256 arg0) view returns (address addr, bool is_active, uint256 version, uint256 last_modified, string description)",
+  "get_n_coins": {
+    "stableswap": "function get_n_coins(address _pool) view returns (uint256[2])",
+    "stableFactory": "function get_n_coins(address _pool) view returns (uint256)",
+    "crypto": "function get_n_coins(address _pool) view returns (uint256)",
+    "cryptoFactory": "function get_n_coins(address _pool) view returns (uint256)",
+    "triCryptoFactory": "function get_coins(address _pool) view returns (address[3])",
+    "CurveStableswapFactoryNG": "function get_n_coins(address _pool) view returns (uint256)"
+  },
+  "get_coins": {
+    "stableswap": "function get_coins(address _pool) view returns (address[8])",
+    "stableFactory": "function get_coins(address _pool) view returns (address[4])",
+    "crypto": "function get_coins(address _pool) view returns (address[8])",
+    "cryptoFactory": "function get_coins(address _pool) view returns (address[2])",
+    "triCryptoFactory": "function get_coins(address _pool) view returns (address[3])",
+    "CurveStableswapFactoryNG": "function get_coins(address _pool) view returns (address[])",
+    "CurveTwocryptoFactoryNG": "function get_coins(address _pool) view returns (address[2])",
+    "CurveTricryptoFactoryNG": "function get_coins(address _pool) view returns (address[3])"
+  }
+};
 const erc20Abi = require("../helper/abis/erc20.json");
 const contracts = require("./contracts.json");
 const { getLogs } = require('../helper/cache/getLogs')
@@ -38,7 +61,9 @@ const chains = [
   "plasma",
   "unichain",
   "stable",
-  "monad"
+  "monad",
+  "robinhood",
+  "arc"
 ];
 const registryIds = {
   stableswap: 0,
@@ -107,7 +132,7 @@ function getRegistryType(registryId) {
   return registryIdsReverse[registryId]
 }
 
-async function getPools(block, chain) {
+async function getPools(block, chain, api) {
   let { registriesMapping, addressProvider } = contracts[chain]
   if (!registriesMapping) {
     registriesMapping = {};
@@ -122,13 +147,17 @@ async function getPools(block, chain) {
         .forEach(({ input: { params: [registryId] }, output: { addr } }) => registriesMapping[getRegistryType(registryId)] = addr)
     }
   }
-  if (contracts[chain].CurveStableswapFactoryNG) {
+  // factories added to a chain after its first deployment list their deployment block, earlier dates skip them
+  const { startBlocks = {} } = contracts[chain]
+  const currentBlock = Object.keys(startBlocks).length ? await api.getBlock() : undefined
+  const isDeployed = name => !startBlocks[name] || currentBlock >= startBlocks[name]
+  if (contracts[chain].CurveStableswapFactoryNG && isDeployed('CurveStableswapFactoryNG')) {
     registriesMapping.CurveStableswapFactoryNG = contracts[chain].CurveStableswapFactoryNG
   }
-  if (contracts[chain].CurveTricryptoFactoryNG) {
+  if (contracts[chain].CurveTricryptoFactoryNG && isDeployed('CurveTricryptoFactoryNG')) {
     registriesMapping.CurveTricryptoFactoryNG = contracts[chain].CurveTricryptoFactoryNG
   }
-  if (contracts[chain].CurveTwocryptoFactoryNG) {
+  if (contracts[chain].CurveTwocryptoFactoryNG && isDeployed('CurveTwocryptoFactoryNG')) {
     registriesMapping.CurveTwocryptoFactoryNG = contracts[chain].CurveTwocryptoFactoryNG
   }
   const poolList = {}
@@ -270,7 +299,7 @@ async function tvl(api) {
   const { plainFactoryConfig = [] } = config[chain] ?? {}
   const { block } = api
   let balances = {};
-  let poolLists = await getPools(block, chain);
+  let poolLists = await getPools(block, chain, api);
   const bl = new Set((blacklistedPools[chain] || []).map(a => a.toLowerCase()));
 
   for (const [registry, pools] of Object.entries(poolLists)) {
