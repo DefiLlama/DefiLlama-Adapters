@@ -1,8 +1,18 @@
 const { treasuryExports } = require("../helper/treasury");
 const { sumTokens2 } = require("../helper/unwrapLPs");
 
-const TREASURY = "0xb5dB6e5a301E595B76F40319896a8dbDc277CEfB"
-const owners = [TREASURY, "0x1E2cD0E5905AFB73a67c497D82be271Cc65302Eb"]
+const TREASURY = "0xb5dB6e5a301E595B76F40319896a8dbDc277CEfB" // DAO Safe (same address on every chain)
+const DAO_GAS_SAFE = "0x1E2cD0E5905AFB73a67c497D82be271Cc65302Eb" // DAO gas Safe, owned by the DAO Safe; receives API execution fees
+const owners = [TREASURY, DAO_GAS_SAFE]
+
+// ITP, the protocol token; Optimism is the only official deployment
+const ITP = { optimism: "0x0a7B751FcDBBAA8BB988B9217ad5Fb5cfe7bf7A0" }
+
+// Aero v2 auto-compounder factories; the DAO holds shares of the official vaults
+const AERO_FACTORIES = {
+  optimism: "0x337Fe450bCD603B1c637AB0F4C073d926a1aE3Dc",
+  base: "0xB60ce95161506EeC22A2D68A784DD21cf78adcA9",
+}
 
 const VELODROME_RELAYER = "0x865e21A07d0915b72488860c3f3961f25e2c9347"
 const ITP_VELO_LP = "0xC04754F8027aBBFe9EeA492C9cC78b66946a07D1"
@@ -27,6 +37,7 @@ const DHEDGE_FACTORY = {
   arbitrum: "0xffFb5fB14606EB3a548C113026355020dDF27535",
   polygon: "0xfdc7b8bFe0DD3513Cc669bB8d601Cb83e2F69cB0",
   base: "0x49Afe3abCf66CF09Fab86cb1139D8811C8afe56F",
+  ethereum: "0x96D33bCF84DdE326014248E2896F79bbb9c13D6d",
 }
 
 async function relayerTvl(api) {
@@ -60,9 +71,10 @@ async function dhedgeTvl(api) {
   if (!factory) return api.getBalances()
 
   const allVaults = await api.call({ abi: 'function getDeployedFunds() view returns (address[])', target: factory })
-  const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: allVaults.map(v => ({ target: v, params: [TREASURY] })), permitFailure: true })
+  const calls = allVaults.flatMap(v => owners.map(owner => ({ target: v, params: [owner] })))
+  const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls, permitFailure: true })
 
-  const held = balances.map((bal, i) => ({ vault: allVaults[i], bal })).filter(({ bal }) => bal && BigInt(bal) > 0n)
+  const held = balances.map((bal, i) => ({ vault: calls[i].target, bal })).filter(({ bal }) => bal && BigInt(bal) > 0n)
   if (!held.length) return api.getBalances()
 
   const summaries = await api.multiCall({ abi: 'function getFundSummary() view returns (tuple(string name, uint256 totalSupply, uint256 totalFundValue))', calls: held.map(h => h.vault), permitFailure: true })
@@ -74,20 +86,44 @@ async function dhedgeTvl(api) {
   return api.getBalances()
 }
 
+// DAO-held shares of Aero v2 auto-compounder vaults, converted to the pool LP they redeem for
+async function aeroVaultTvl(api) {
+  const factory = AERO_FACTORIES[api.chain]
+  if (!factory) return
+  const count = await api.call({ target: factory, abi: 'uint256:vaultCount' })
+  const vaults = await api.multiCall({ target: factory, abi: 'function vaults(uint256) view returns (address)', calls: Array.from({ length: Number(count) }, (_, i) => i) })
+  if (!vaults.length) return
+  const calls = vaults.flatMap(vault => owners.map(owner => ({ target: vault, params: [owner] })))
+  const shares = await api.multiCall({ abi: 'erc20:balanceOf', calls })
+  const held = calls.map((c, i) => ({ vault: c.target, shares: shares[i] })).filter(h => BigInt(h.shares) > 0n)
+  if (!held.length) return
+  const [lps, assets] = await Promise.all([
+    api.multiCall({ abi: 'address:asset', calls: held.map(h => h.vault) }),
+    api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: held.map(h => ({ target: h.vault, params: [h.shares] })) }),
+  ])
+  held.forEach((h, i) => {
+    api.removeTokenBalance(h.vault)
+    api.add(lps[i], assets[i])
+  })
+}
+
 const config = {}
 const chains = ['ethereum', 'arbitrum', 'optimism', 'polygon', 'base']
-chains.forEach(chain => { config[chain] = { owners, resolveLP: true, ownTokens: [DHT[chain]] } })
+chains.forEach(chain => {
+  config[chain] = { owners, resolveLP: true, ownTokens: ITP[chain] ? [ITP[chain]] : [], tokens: [DHT[chain]] }
+})
 
 const exportObj = treasuryExports(config)
-Object.keys(DHEDGE_FACTORY).forEach(chain => {
+chains.forEach(chain => {
   const baseTvl = exportObj[chain].tvl
   exportObj[chain].tvl = async (api) => {
     await baseTvl(api)
     await dhedgeTvl(api)
+    await aeroVaultTvl(api)
     if (chain === 'optimism') await relayerTvl(api)
-    return api.getBalances()
+    return sumTokens2({ api, resolveLP: true })
   }
 })
 
 module.exports = exportObj
-module.exports.methodology = "Tracks Infinite Trading treasury holdings across multiple chains including token balances in multisig wallets, DAO-only relayer and auto-compounder LP exposure on Optimism, and the treasury's share of dHEDGE vaults it manages."
+module.exports.methodology = "Tracks the Infinite Trading DAO Safe and DAO gas Safe on Ethereum, Optimism, Base, Arbitrum and Polygon: token balances, the DAO's own relayer and Velodrome auto-compounder LP on Optimism, its shares of Aero v2 auto-compounder vaults (as the LP they redeem for), and its shares of dHEDGE vaults. ITP, the protocol's own token, is reported separately as own tokens."
