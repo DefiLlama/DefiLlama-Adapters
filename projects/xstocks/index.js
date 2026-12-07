@@ -1,4 +1,4 @@
-const { getTokenSupplies, sumTokens2 } = require('../helper/solana')
+const { getTokenSupplies, sumTokens2, getMultipleAccounts } = require('../helper/solana')
 
 const data = [
   { "name": "Honeywell xStock", "p": { "solana": "XsRbLZthfABAPAfumWNEJhPyiKDW6TvDVeAeW7oKqA2", "arbitrum-one": "0x62a48560861b0b451654bfffdb5be6e47aa8ff1b" } },
@@ -86,15 +86,38 @@ Object.keys(chainMapping).forEach(chain => {
   module.exports[chain] = { tvl }
 })
 
+// Solana xStocks are Token-2022 mints with the ScaledUiAmount extension: one raw unit is worth `multiplier`
+// shares (dividends, splits). xStock prices are per share, and the EVM totalSupply above is already scaled.
+const SCALED_UI_AMOUNT_EXTENSION = 25
+const MINT_TLV_START = 166
+
+function getScaledUiMultiplier(data, now) {
+  let offset = MINT_TLV_START
+  while (offset + 4 <= data.length) {
+    const type = data.readUInt16LE(offset)
+    const length = data.readUInt16LE(offset + 2)
+    if (type === SCALED_UI_AMOUNT_EXTENSION) {
+      const multiplier = data.readDoubleLE(offset + 36)
+      const newMultiplierEffectiveAt = Number(data.readBigInt64LE(offset + 44))
+      const newMultiplier = data.readDoubleLE(offset + 52)
+      return now >= newMultiplierEffectiveAt ? newMultiplier : multiplier
+    }
+    offset += 4 + length
+  }
+  return 1
+}
+
 async function solTvl(api) {
   const tokens = data.map(stock => stock.p.solana).filter(Boolean)
   const supplies = await getTokenSupplies(tokens)
-  api.add(tokens, tokens.map((token) => supplies[token] || '0'))
   const mintedBalance = await sumTokens2({ balances: {}, owner: 'S7vYFFWH6BjJyEsdrPQpqpYTqLTrPRK6KW3VwsJuRaS', computedTokenAccounts: true, tokens})
-  tokens.forEach(token => {
-    if (mintedBalance['solana:'+token]) {
-      api.add(token, mintedBalance['solana:'+token] * -1)  // exclude pre-minted tokens
-    }
+  const mintAccounts = await getMultipleAccounts(tokens)
+  const now = Math.floor(Date.now() / 1000)
+  tokens.forEach((token, i) => {
+    const preMinted = Number(mintedBalance['solana:' + token] || 0) // exclude pre-minted tokens
+    const circulating = Number(supplies[token] || 0) - preMinted
+    const multiplier = mintAccounts[i] ? getScaledUiMultiplier(mintAccounts[i].data, now) : 1
+    api.add(token, circulating * multiplier)
   })
 }
 
