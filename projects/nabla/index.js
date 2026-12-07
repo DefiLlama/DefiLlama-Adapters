@@ -1,30 +1,48 @@
 const config = {
   arbitrum: {
-    backstopPool: "0x337B03C2a7482c6eb29d8047eA073119dc68a29A",
+    backstopPools: ["0x337B03C2a7482c6eb29d8047eA073119dc68a29A"],
   },
   base: {
-    backstopPool: "0x50841f086891fe57829ee0a809f8B10174892b69",
+    // Crypto Hub + Meme Hub
+    backstopPools: [
+      "0x50841f086891fe57829ee0a809f8B10174892b69",
+      "0xAF60721650ff816d54dc82608486d779F9b35e6b",
+    ],
   },
   berachain: {
-    backstopPool: "0xfa158Cf7cD83F418eBD1326121810466972447F6",
+    backstopPools: ["0xfa158Cf7cD83F418eBD1326121810466972447F6"],
   },
   hyperliquid: {
-    backstopPool: "0x2cD52FF130FD8c4cB1F83c9a179C41FbB06d2363",
+    backstopPools: ["0x2cD52FF130FD8c4cB1F83c9a179C41FbB06d2363"],
   },
   monad: {
-    backstopPool: "0x11B06EF8Adc5ea73841023CB39Be614f471213cc",
+    backstopPools: ["0x11B06EF8Adc5ea73841023CB39Be614f471213cc"],
   },
-}
+};
 
 Object.keys(config).forEach((chain) => {
-  const { backstopPool } = config[chain];
+  const { backstopPools } = config[chain];
 
   module.exports[chain] = {
     tvl: async (api) => {
-      const pools = await api.fetchList({ lengthAbi: 'getBackedPoolCount', itemAbi: 'getBackedPool', target: backstopPool })
-      pools.push(backstopPool)
-      const assets = await api.multiCall({ abi: 'address:asset', calls: pools })
-      return api.sumTokens({ tokensAndOwners2: [assets, pools] })
+      // Every backstop covers one or more swap pools. Batch the length and
+      // item calls for all backstops into a single multicall.
+      const backedPools = await api.fetchList({
+        lengthAbi: "getBackedPoolCount",
+        itemAbi: "getBackedPool",
+        targets: backstopPools,
+      });
+
+      // The backstop pools hold their own asset as insurance liquidity, while
+      // the covered swap pools hold the liquidity of their respective assets.
+      const owners = [
+        ...new Map(
+          [...backstopPools, ...backedPools].map((pool) => [pool.toLowerCase(), pool])
+        ).values(),
+      ];
+      const assets = await api.multiCall({ abi: "address:asset", calls: owners });
+
+      return api.sumTokens({ tokensAndOwners2: [assets, owners] });
     },
   };
 });
