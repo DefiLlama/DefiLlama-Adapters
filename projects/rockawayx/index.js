@@ -123,7 +123,12 @@ const configs = {
       midasTokens: [
         '0x6CF55183eA297ba200Cf88419Bba156EBA2Ed206'
       ]
-    }
+    },
+    hyperliquid: {
+      morpho: [
+        '0x83107E84F9C5EAAf31F6D2e2B06e0aa14121370e', // RockawayX Liminal USDC (Morpho V2)
+      ],
+    },
   }
 }
 
