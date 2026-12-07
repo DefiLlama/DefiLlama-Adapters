@@ -17,7 +17,7 @@ const CHAIN_MAP = {
   Manta: 'manta', Litecoin: 'litecoin', Dogecoin: 'doge', Cosmos: 'cosmos', Celo: 'celo',
   Polkadot: 'polkadot', KLAY: 'klaytn', KAIA: 'klaytn', KAVAEVM: 'kava', EOS: 'eos', Dydx: 'dydx', Sonic: 'sonic',
   HyperEVM: 'hyperliquid', PLASMA: 'plasma', MONAD: 'monad', Cardano: 'cardano', Starknet: 'starknet',
-  SEIEVM: 'sei', HBAR: 'hedera', STABLE: 'stable', Bera: 'berachain',
+  SEIEVM: 'sei', HBAR: 'hedera', STABLE: 'stable', Bera: 'berachain', CODEX: 'codex',
 }
 
 async function fetchLatestCsv() {
@@ -105,6 +105,7 @@ function mergeOwners(slug, ...lists) {
 // Chains whose PoR balance sits in a token that has no default list in helper/cex.js
 const EXTRA_TOKENS = {
   berachain: [ADDRESSES.null, ADDRESSES.xlayer.USDT0], // BERA, USDT0
+  codex: [ADDRESSES.null, ADDRESSES.codex.USDC], // ETH, USDC
 }
 
 // MNT, reported under ownTokens instead of tvl
