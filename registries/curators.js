@@ -1264,6 +1264,7 @@ const configs = {
         ethereum: {
           morphoVaultOwners: [
             '0xB0552b6860CE5C0202976Db056b5e3Cc4f9CC765', // Stake DAO governance : frxUSD v1/v2
+            '0x52ea58f4FC3CEd48fa18E909226c1f8A0EF887DC', // Stake DAO deployer (Morpho V2)
           ],
           morpho: [
             '0x13AA4f80AD5F06cE4f1A3a3cA58C37059F0EE4c5', // Stake DAO USDC v1
