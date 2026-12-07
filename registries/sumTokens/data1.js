@@ -30,6 +30,7 @@ module.exports = {
   },
   "aliora-vault": {
     "methodology": "Tracks on-chain USDC reserve buffers and Aave V3 BSC yield-bearing aUSDC reserves held across Aliora Vault Protocol BEP-20 strategy vaults (ALOR, MAG7, BOIL) on BNB Smart Chain.",
+    doublecounted: true,
     "bsc": {
       "owners": [
         "0xef084929164d10842635d2b29c8a6b421b0d521e",
@@ -38,7 +39,7 @@ module.exports = {
       ],
       "tokens": [
         ADDRESSES.bsc.USDC,
-        "0x00901a076785e0906d1028c7d6372d24768d6104"
+        "0x00901a076785e0906d1028c7d6372d247bec7d61"
       ]
     },
   },
