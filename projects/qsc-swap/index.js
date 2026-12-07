@@ -2,9 +2,8 @@
 // QSC is not EVM-RPC compatible: methods are qrl_*, addresses are 64 bytes ("Q" + 128 hex) and the
 // QRVM ABI uses 64-byte words. So this adapter talks JSON-RPC directly instead of using api.call.
 const { post } = require('../helper/http')
-const { getEnv } = require('../helper/env')
 
-const RPC = () => getEnv('QSC_RPC') || 'https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/rpc/mainnet'
+const RPC = () => 'https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/rpc/mainnet'
 const FACTORY = 'Q47419e0D43E5e5A65B9E1AAD8d4836D733d7AA87bE5394f2f3F23bc5e979A06A1c905E23246dAbee9eaCD36E4114Dfa81Ef3B6c3B627AA3e7adAc54214715CB4'
 const WQSC = 'Q9f34CEd77a222601F980E22eb259210775817ac66b6A2427af26659593B7db54E5e9eCb7d2dcde14Bd56E652B9CEc8E2bFE4213F05A7bBA4C5764d81A2d23246'
 const SEL = { allPairsLength: '574f2ba3', allPairs: '670f09f8', token0: '0dfe1681', token1: 'd21220a7', balanceOf: '70a08231' }
