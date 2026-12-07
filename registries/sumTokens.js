@@ -18780,17 +18780,69 @@ const configs = {
     },
   },
   "mixoor": {
-    "methodology": "Value of SOL, USDC and USD1 in mixoor pools.",
+    "methodology": "Value of assets held in Mixoor privacy pools: SOL, USDC, USDT and USD1 in the Solana program pools, and the native coin or USDG held by the EVM pool contracts.",
     "solana": {
       "owners": [
-        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD"
+        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD",
+        "5cMKyZ58Z3nCMPenf1HiANGkbBfZE8GCtPD1kzZwo2jb",
+        "4kpQ5uSJkkuJLJwMgPcvGV4YcGVe5FGyj5uVkuyr8cCG",
+        "23hfPW7MjTfcTBEpBmPLZAfa5udREURgMRGtm6tX4cUK",
+        "26SQbaTVNcsNN5qpxp77U4xNRQqiMWfQvR1m4VRyDqHT"
       ],
       "tokens": [
         ADDRESSES.solana.USDC,
+        ADDRESSES.solana.USDT,
         "USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB"
       ],
       "solOwners": [
-        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD"
+        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD",
+        "5cMKyZ58Z3nCMPenf1HiANGkbBfZE8GCtPD1kzZwo2jb"
+      ]
+    },
+    "ethereum": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "bsc": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "base": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "robinhood": {
+      "owners": [
+        "0xc53c78099dde43836979f5381a552174fc58f83c",
+        "0xbb3c29523eaff9685dc0d373d71cc5f216dfd595"
+      ],
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.robinhood.USDG
+      ]
+    },
+    "hyperliquid": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "monad": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "arc": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.arc.USDC
       ]
     },
   },
