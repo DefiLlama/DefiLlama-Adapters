@@ -702,6 +702,16 @@ const configs = {
             '0x389abDf4355e0cF4f19298179991705a98f21c18', // Galaxy EURC (Morpho V2); curator "Galaxy Curation" per api.morpho.org
           ],
         },
+        stable: {
+          morpho: [
+            '0x8c3250F028a2C8D29319eb3Ee3214b90462394ba', // StableEarn Prime PYUSD (Morpho V2); curator "Galaxy Curation" per api.morpho.org
+          ],
+        },
+        robinhood: {
+          morpho: [
+            '0xd0dACE70434fF7567b108B5a8c2a36C150C830FE', // Galaxy USDG RH Stock Tokens (Morpho V2); curator "Galaxy Curation" per api.morpho.org
+          ],
+        },
       },
     },
   },
