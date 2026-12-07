@@ -1,5 +1,4 @@
 const { chains: { sui } } = require('@defillama/sdk')
-const { parseStructTag } = require('../helper/chain/sui')
 const { sui: { SUI } } = require('../helper/coreAssets.json')
 
 // Original package IDs identify these Move object types across upgrades.
@@ -9,16 +8,16 @@ const TEST_QUOTE = '0x963331df9a26c8674c33eb97655fe44807d5ff1aa4092bcbe2bdbe044b
 
 /** Use DefiLlama's short native SUI key; keep other package IDs canonical. */
 function getQuoteType(type) {
-  const [, quote] = parseStructTag(type).typeParams
+  const [, quote] = sui.parseStructTag(type).typeParams
   const normalized = sui.normalizeCoinType(quote)
   return normalized === sui.normalizeCoinType(SUI) ? SUI : normalized
 }
 
 /** Sum actual quote balances from live Sui objects; none require a Move type layout. */
 async function tvl(api) {
-  const [launches, presales] = await Promise.all(
-    [LAUNCH, PRESALE].map(type => sui.getObjectsByType({ type, skipLayout: true })),
-  )
+  const launches = await sui.getObjectsByType({ type: LAUNCH, skipLayout: true })
+  const presales = await sui.getObjectsByType({ type: PRESALE, skipLayout: true })
+
 
   for (const { type, fields } of launches) {
     const quote = getQuoteType(type)
