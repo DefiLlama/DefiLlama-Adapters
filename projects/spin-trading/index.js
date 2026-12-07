@@ -1,0 +1,44 @@
+const ADDRESSES = require('../helper/coreAssets.json')
+
+// Spin (spin.trading) on Robinhood Chain: each Spinner NFT has its own ERC-6551 (Tokenbound) account,
+// its agent's wallet. The holder deposits into that account and gives the Spin guard its trading key;
+// the agent then trades the account's funds within the holder's limits. TVL is the assets in the
+// accounts whose holder has given a Spin guard the key.
+const SPINNERS = '0xcdbCe79E9a7C6815E7E2926F410A92ab666FDFB5'
+const REGISTRY = '0x000000006551c19487814612e58FE06813775758' // ERC-6551 registry
+const ACCOUNT_IMPLEMENTATION = '0x41C8f39463A868d3A88af00cd0fe7102F30E44eC' // Tokenbound AccountV3
+const GUARDS = [
+  '0xC82694a63cCf7b65d911d2Ad132159f8506d439b', // SpinBotGuard
+]
+
+async function tvl(api) {
+  const minted = Number(await api.call({ target: SPINNERS, abi: 'uint256:totalMinted' }))
+  const ids = Array.from({ length: minted }, (_, i) => i + 1)
+
+  const accounts = await api.multiCall({
+    target: REGISTRY,
+    abi: 'function account(address implementation, bytes32 salt, uint256 chainId, address tokenContract, uint256 tokenId) view returns (address)',
+    calls: ids.map((id) => ({ params: [ACCOUNT_IMPLEMENTATION, '0x' + '0'.repeat(64), api.chainId, SPINNERS, id] })),
+  })
+  const holders = await api.multiCall({ target: SPINNERS, abi: 'function ownerOf(uint256 tokenId) view returns (address)', calls: ids, permitFailure: true })
+
+  // An account not yet deployed has no code, so its permissions call fails: no key was given.
+  const live = new Set()
+  for (const guard of GUARDS) {
+    const permitted = await api.multiCall({
+      abi: 'function permissions(address owner, address caller) view returns (bool)',
+      calls: accounts.map((account, i) => ({ target: account, params: [holders[i] ?? ADDRESSES.null, guard] })),
+      permitFailure: true,
+    })
+    permitted.forEach((ok, i) => { if (ok && holders[i]) live.add(accounts[i]) })
+  }
+
+  const tokens = [ADDRESSES.null, ...Object.values(ADDRESSES.robinhood)]
+  return api.sumTokens({ owners: [...live], tokens })
+}
+
+module.exports = {
+  methodology: 'TVL is the ETH, WETH, USDG and listed tokens held by the agent wallets (ERC-6551 accounts of Spinner NFTs) whose holder has given a Spin guard the trading key. Funds in a Spinner wallet without that key, and funds an agent has moved to another venue, are not counted.',
+  start: '2026-10-31',
+  robinhood: { tvl },
+}
