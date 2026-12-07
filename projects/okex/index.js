@@ -752,6 +752,7 @@ const config = {
   base: {
     owners: [
       "0x39591e7c099a379fd7b349ebfecaeef439c40454",
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
       "0x10b7dfc30e290b77ded2550d66974c6a124dfa0d",
       "0xc8802feab2fafb48b7d1ade77e197002c210f391",
       "0x0db6ffb36e26958cfa53cbe6d767f3cc7ba595d7",
