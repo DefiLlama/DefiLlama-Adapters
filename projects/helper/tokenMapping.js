@@ -48,11 +48,6 @@ const fixBalancesTokens = {
   xom: {
     '0x81f4072fcca24d373ffcb34c248995dfc6c1219c': { coingeckoId: 'usd-coin', decimals: 6 },
   },
-  // Codex (chain 81224): Circle's native USDC; coingecko lists no codex address for
-  // usd-coin, so the coins service has no price for it.
-  codex: {
-    '0xd996633a415985dbd7d6d12f4a4343e31f5037cf': { coingeckoId: 'usd-coin', decimals: 6 },
-  },
   provenance: {
     'ueurc.figure.se': { coingeckoId: 'euro-coin', decimals: 6 },
     'pm.pool.asset.3hjz8rcr3pejdc3msntlvy': { coingeckoId: 'usd-coin', decimals: 0 },
