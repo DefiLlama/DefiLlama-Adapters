@@ -15880,6 +15880,11 @@ const configs = {
       "tokens": []
     },
   },
+  "harbies": {
+    methodology: "USDC held by the Harbies game contract on Base: owners' prepaid tax deposits, players' unwithdrawn credits and rewards, and the round reward pool.",
+    start: '2026-10-29',
+    base: { owner: '0x094B1eaAa27894c0a542dAE36c5eeD61599d4a67', tokens: [ADDRESSES.base.USDC] },
+  },
   "hashai": {
     "ethereum": {
       "tvl": {
