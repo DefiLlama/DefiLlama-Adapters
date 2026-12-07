@@ -1436,6 +1436,12 @@ const configs = {
             '0xbeef00be37BdE921BAE06fad223125BAB16c41D1', // Steakhouse Prime EURC
           ],
         },
+        xlayer: {
+          morpho: [
+            '0xbEEFf8a9057E146E38a1853bdf2c5528184F2Ad4', // Steakhouse USDC
+            '0xBeeFf2E26d8181CA5711741d7AFc780304825BD0', // Steakhouse USDC
+          ],
+        },
         solana: {
           kaminoLendVaultAdmins: [
             '9ceRgz579BcfWogs3RE11FKNQaWW7Lmtnev3MXspxUjF',
