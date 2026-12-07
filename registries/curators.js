@@ -1663,6 +1663,11 @@ const configs = {
     config: {
       methodology: 'Count all assets deposited in vaults curated by Unified Labs.',
       blockchains: {
+        base: {
+          morpho: [
+            '0xb88A0269C0b7E665F15DE46F634e02cE81E361c9', // SoSoValue x Unified Labs USDC (Morpho V2); curator "Unified Labs" per api.morpho.org
+          ],
+        },
         monad: {
           morphoVaultOwners: [
             '0x75B3C335B85C931B1eE7BEeB3c0e40429F002373',
