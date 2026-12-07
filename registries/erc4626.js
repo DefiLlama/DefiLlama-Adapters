@@ -584,6 +584,14 @@ const configs = {
       '0x1d8E8039BB0579AbAD230f4B9Cc05dF8815c8b52', // bbUSDC
     ],
   },
+  'asentz': {
+    methodology: 'Counts totalAssets() of the Asentz ERC-4626 vault on Base, read on-chain and denominated in its underlying asset (USDC). The vault allocates to Aerodrome Slipstream and Uniswap V3 concentrated-liquidity positions, which are already counted by those DEXs, so it is marked doublecounted.',
+    start: '2026-12-03',
+    doublecounted: true,
+    base: [
+      '0x8D8438489ac5E6A94cA23aC2ED9b2e3FEEAFEb8b', // Asentz USDC vault (ERC1967 proxy)
+    ],
+  },
   // --- custom-abi vaults (migrated 2026-10-22) ---
   'deq': {
     ethereum: { vaults: ['0x3742f3Fcc56B2d46c7B8CA77c23be60Cd43Ca80a'], tokenAbi: 'avail', balanceAbi: 'assets' },
