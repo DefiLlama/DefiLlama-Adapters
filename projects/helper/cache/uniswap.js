@@ -142,6 +142,8 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
             if (!dat) return;
             const { _reserve0, _reserve1 } = dat
             const tokenIndex = batchIdx * queryBatched + i
+            const pool = cache.pairs[tokenIndex].toLowerCase()
+            if (blacklistedPoolsSet.has(pool)) return
             const token0 = cache.token0s[tokenIndex]
             const token1 = cache.token1s[tokenIndex]
             if (coreAssetsSet.has(token0.toLowerCase()))
@@ -202,7 +204,11 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
     }
 
     const blacklistedSet = new Set(blacklist)
-    reserves.forEach(({ _reserve0, _reserve1 }, i) => {
+    reserves.forEach((dat, i) => {
+      if (!dat) return
+      const pool = cache.pairs[i].toLowerCase()
+      if (blacklistedPoolsSet.has(pool)) return
+      const { _reserve0, _reserve1 } = dat
       if (!blacklistedSet.has(cache.token0s[i].toLowerCase())) sdk.util.sumSingleBalance(balances, cache.token0s[i], _reserve0)
       if (!blacklistedSet.has(cache.token1s[i].toLowerCase())) sdk.util.sumSingleBalance(balances, cache.token1s[i], _reserve1)
     })
