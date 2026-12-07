@@ -7,6 +7,9 @@ const ADDRESSES = require('../helper/coreAssets.json')
 const SPINNERS = '0xcdbCe79E9a7C6815E7E2926F410A92ab666FDFB5'
 const REGISTRY = '0x000000006551c19487814612e58FE06813775758' // ERC-6551 registry
 const ACCOUNT_IMPLEMENTATION = '0x41C8f39463A868d3A88af00cd0fe7102F30E44eC' // Tokenbound AccountV3
+// $SPIN is priced by its CoinGecko id, not by its Robinhood Chain address.
+const SPIN = '0x4497957BacC03d67012DEc81b27FAECe952b1111'
+const SPIN_COINGECKO_ID = 'spin-2'
 const GUARDS = [
   '0xC82694a63cCf7b65d911d2Ad132159f8506d439b', // SpinBotGuard
 ]
@@ -33,12 +36,16 @@ async function tvl(api) {
     permitted.forEach((ok, i) => { if (ok && holders[i]) live.add(accounts[i]) })
   }
 
+  const owners = [...live]
+  const spin = await api.multiCall({ target: SPIN, abi: 'erc20:balanceOf', calls: owners })
+  spin.forEach((balance) => api.addCGToken(SPIN_COINGECKO_ID, Number(balance) / 1e18))
+
   const tokens = [ADDRESSES.null, ...Object.values(ADDRESSES.robinhood)]
-  return api.sumTokens({ owners: [...live], tokens })
+  return api.sumTokens({ owners, tokens })
 }
 
 module.exports = {
-  methodology: 'TVL is the ETH, WETH, USDG and listed tokens held by the agent wallets (ERC-6551 accounts of Spinner NFTs) whose holder has given a Spin guard the trading key. Funds in a Spinner wallet without that key, and funds an agent has moved to another venue, are not counted.',
+  methodology: 'TVL is the ETH, WETH, USDG, $SPIN and listed tokens held by the agent wallets (ERC-6551 accounts of Spinner NFTs) whose holder has given a Spin guard the trading key. Funds in a Spinner wallet without that key, and funds an agent has moved to another venue, are not counted.',
   start: '2026-10-31',
   robinhood: { tvl },
 }
