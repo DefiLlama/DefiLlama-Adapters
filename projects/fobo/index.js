@@ -99,26 +99,26 @@ async function _getPoolQuotes(api) {
   return result
 }
 
-// paired assets in every launched token's pool, except $FOBO's own pool and pools paired with $FOBO
+// paired assets in every pool, $FOBO's own pool included (its paired asset is not the protocol's token), except
+// pools paired with $FOBO
 async function tvl(api) {
   const pools = await getPoolQuotes(api)
-  pools.forEach(({ quote, token, amount }) => {
-    if (token.toLowerCase() === FOBO.toLowerCase() || quote.toLowerCase() === FOBO.toLowerCase()) return
+  pools.forEach(({ quote, amount }) => {
+    if (quote.toLowerCase() === FOBO.toLowerCase()) return
     api.add(quote, amount)
   })
 }
 
-// pools holding the protocol's own token: the paired asset in the $FOBO pool, and $FOBO paired with launched tokens
+// the protocol's own token held as a paired asset: $FOBO paired with launched tokens
 async function pool2(api) {
   const pools = await getPoolQuotes(api)
-  pools.forEach(({ quote, token, amount }) => {
+  pools.forEach(({ quote, amount }) => {
     if (quote.toLowerCase() === FOBO.toLowerCase()) api.addCGToken(FOBO_GECKO_ID, amount / 1e18)
-    else if (token.toLowerCase() === FOBO.toLowerCase()) api.add(quote, amount)
   })
 }
 
 module.exports = {
-  methodology: 'TVL is the paired asset (ETH and other allowed quote assets) held in every FOBO Uniswap v4 pool, read on chain from the FOBO hooks and the PoolManager: the paired asset in the launch curve and in the floor band (the price the pool can always buy tokens back at), plus floor money the hooks hold for the floor until it is used. Launched tokens are not counted, nor are fees owed to creators, the team, partners or referrers. Pool2 is the paired asset in the $FOBO pool and the $FOBO paired with launched tokens.',
+  methodology: 'TVL is the paired asset (ETH and other allowed quote assets) held in every FOBO Uniswap v4 pool, read on chain from the FOBO hooks and the PoolManager: the paired asset in the launch curve and in the floor band (the price the pool can always buy tokens back at), plus floor money the hooks hold for the floor until it is used. Launched tokens are not counted, nor are fees owed to creators, the team, partners or referrers. Pool2 is the $FOBO paired with launched tokens, since $FOBO is the protocol token.',
   start: '2026-10-26',
   robinhood: {
     tvl,
