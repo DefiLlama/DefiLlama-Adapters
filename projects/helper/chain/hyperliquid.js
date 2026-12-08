@@ -90,9 +90,15 @@ async function getCoreTokenAdder({ api, blacklistedTokens = [] }) {
 
 /**
  * Add a user's HyperCore perp margin equity (accountValue, USDC-denominated) to the api.
+ *
+ * Unified and portfolio-margin accounts report their shared collateral in
+ * spotClearinghouseState, so skip perp marginSummary for those modes to avoid
+ * double-counting collateral alongside addHypercoreSpotBalances.
  */
 async function addHypercorePerpMargin({ api, owners = [] }) {
   for (const user of owners) {
+    const mode = await post(API_URL, { type: 'userAbstraction', user })
+    if (mode === 'unifiedAccount' || mode === 'portfolioMargin') continue
     const { marginSummary } = await post(API_URL, { type: 'clearinghouseState', user })
     const accountValue = +(marginSummary?.accountValue ?? 0)
     if (accountValue) api.addUSDValue(accountValue)
