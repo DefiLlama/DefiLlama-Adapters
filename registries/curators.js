@@ -785,12 +785,25 @@ const configs = {
   },
   "gamma-research": {
     config: {
-      methodology: 'TVL is the AUSD managed by the earnAUSD vault curated by Gamma Research, measured on Monad through the vault\'s getTotalAssets() value.',
+      methodology: 'Count all assets deposited in Upshift vaults curated by Gamma Research across Ethereum, Monad, and Solana.',
       start: '2025-11-24',
       blockchains: {
+        ethereum: {
+          upshiftV2: [
+            '0x3E4EF6Ccc7E4A045C9d3F48B08813D59Df14e256', // Upshift Gamma BTC Vault
+          ],
+          erc4626: [
+            '0x998D7b14c123c1982404562b68edDB057b0477cB', // Upshift Gamma USDC Vault
+          ],
+        },
         monad: {
           upshiftV2: [
             '0x36eDbF0C834591BFdfCaC0Ef9605528c75c406aA', // Upshift earnAUSD
+          ],
+        },
+        solana: {
+          upshiftSolana: [
+            'xxE8UeBpsKQN6njaUkCJfYH1W2QyQus7NAfVMXpcmbF', // Gamma Research USDC Vault (upGammaUSDC)
           ],
         },
       },
