@@ -175,7 +175,8 @@ module.exports = {
         "0x3F6cE1b36e5120BBc59D0cFe8A5aC8b6464ac1f7",
         "0x091dF5E1284E49fA682407096aD34cfD42B95B72",
         "0x450D55a4B4136805B0e5A6BB59377c71FC4FaCBb",
-        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E"
+        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E",
+        "0xbFbE28646a1d7847be1b79fBcF0222dD5402b688"
       ],
       "fetchCoValentTokens": true
     },
@@ -207,7 +208,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xbaedb5b6da67f96b4125f17dd92f618696494bd3",
-        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9"
+        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9",
+        "0x25652862217d243D6F4418845D884399F73374cF"
       ],
       "fetchCoValentTokens": true
     },
@@ -615,7 +617,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x8B34b14c7c7123459Cf3076b8Cb929BE097d0C07",
-        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21"
+        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21",
+        "0x5e8eC123a07bfdFbfc1183Bc9721cAb4AFb9e939"
       ],
       "fetchCoValentTokens": true
     },
@@ -715,7 +718,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xe07eA0436100918F157DF35D01dCE5c11b16D1F1",
-        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84"
+        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84",
+        "0x06E8Ea261aC5c738cEc064554e3895880aDB019A"
       ],
       "fetchCoValentTokens": true
     },
@@ -1112,7 +1116,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x3e2Ea9B92B7E48A52296fD261dc26fd995284631",
-        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054"
+        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054",
+        "0xD8AE5D4abB3D69656FEFF511839dd839A551104c"
       ],
       "fetchCoValentTokens": true
     },
