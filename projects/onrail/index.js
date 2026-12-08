@@ -18,7 +18,8 @@ async function tvl(api) {
   // USDC in the vault, plus funded-but-undrawn holdback, which the loan NFT contract
   // holds in USDC until the borrower draws it
   await api.sumTokens({ owners: [VAULT, LOAN_NFT], tokens: [USDC] })
-
+}
+async function borrowed(api) {
   // unpaid principal of every loan NFT the vault holds, read from the loan NFT contract
   const count = await api.call({ abi: abi.balanceOf, target: LOAN_NFT, params: [VAULT] })
   const calls = Array.from({ length: Number(count) }, (_, i) => ({ target: LOAN_NFT, params: [VAULT, i] }))
@@ -28,8 +29,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  misrepresentedTokens: true, // loan principal is added as USDC; the loans themselves are first-lien mortgages
-  methodology: 'TVL is the USDC held on Base by the Onrail vault and by the loan NFT contract (funded holdback not yet drawn), plus the unpaid principal of the first-lien residential transition loans the vault holds. Each loan is a token in the Onrail loan NFT contract, and its unpaid principal is read from that token on chain.',
+  methodology: 'TVL is the USDC held on Base by the Onrail vault and by the loan NFT contract (funded holdback not yet drawn), borrowed is the unpaid principal of the first-lien residential transition loans the vault holds. Each loan is a token in the Onrail loan NFT contract, and its unpaid principal is read from that token on chain.',
   start: '2026-11-24',
-  base: { tvl },
+  base: { tvl, borrowed },
 }
