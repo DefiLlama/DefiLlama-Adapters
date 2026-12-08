@@ -1063,6 +1063,10 @@ const configs = {
           symbiotic: [
             '0x35E44d92E8F738A272Bddbae53d1Dc9490e75Fe7',
           ],
+          midasTokens: [
+            '0x87c9053c819bb28e0d73d33059e1b3da80afb0cf', // Midas mRe7YIELD
+            '0x9fb442d6b612a6dcd2acc67bb53771ef1d9f661a', // Midas mRe7BTC
+          ],
         },
         base: {
           morphoVaultOwners: [
@@ -1074,6 +1078,9 @@ const configs = {
         optimism: {
           morphoVaultOwners: [
             '0xf86199f0D9F126CB548f4bc1756b6833121E132C', // Re7 WETH V2 initial owner
+          ],
+          midasTokens: [
+            '0xe7ba07519dfa06e60059563f484d6090dedf21b3', // Midas mRe7ETH
           ],
         },
         sonic: {
@@ -1151,6 +1158,9 @@ const configs = {
           eulerVaultOwners: [
             '0xE5EAE3770750dC9E9eA5FB1B1d81A0f9C6c3369c',
           ],
+          midasTokens: [
+            '0x0a72ed3c34352ab2dd912b30f2252638c873d6f0', // Midas mRe7YIELD
+          ],
         },
         linea: {
           eulerVaultOwners: [
@@ -1165,6 +1175,16 @@ const configs = {
         arc: {
           morpho: [
             '0xabb75DcDAC72ff9a4a3603119B1e6d060f212ECA', // Aerie x Plume USDC Core (Morpho V2)
+          ],
+        },
+        etlk: {
+          midasTokens: [
+            '0x733d504435a49fc8c4e9759e756c2846c92f0160', // Midas mRe7YIELD
+          ],
+        },
+        solana: {
+          kaminoLendVaults: [
+            'HJFEPRRRLBfJBfSJaC69r3nMYskViL9Yy1QLLAqjvnW', // Plume x Re7 USDC
           ],
         },
       }
