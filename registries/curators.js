@@ -1892,7 +1892,7 @@ const configs = {
   "allez-labs": {
     config: {
       methodology: 'Counts the assets (AUM) of all Kamino Lend vaults whose vault admin is the Allez Labs Squads multisig, plus the AUM of active Exponent strategy vaults whose curator role is an Allez Labs multisig. The vaults deploy into Kamino Lend and Exponent, so these assets are also counted under those protocols.',
-      start: '2025-04-17',
+      start: '2025-04-15', // first Allez Kamino vaults created
       blockchains: {
         solana: {
           kaminoLendVaultAdmins: [
