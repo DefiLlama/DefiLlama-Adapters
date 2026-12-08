@@ -1,13 +1,42 @@
+const ADDRESSES = require('../projects/helper/coreAssets.json')
 const { uniV3Export } = require('../projects/helper/uniswapV3')
 const { buildProtocolExports } = require('./utils')
 
 const uniV3Configs = {
+  'peddleswap-v3': {
+    start: '2026-09-12',
+    methodology: 'Token balances in PeddleSwap V3 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from factory PoolCreated events.',
+    robinhood: { factory: '0xd0E25fD59A18f9728E11A04a24CaF0982231cf95', fromBlock: 61044184 },
+    base: { factory: '0x8f5890e843C89a7f963ecdEFF84D0900518AE106', fromBlock: 51852483 },
+    arc: { factory: '0x94C0883ec4A24BD69610bdD408Fd8263119827A2', fromBlock: 23924352 },
+    anubi: { factory: '0xE645978542a389697c235763DacD2eb960295656', fromBlock: 18380937 },
+    bsc: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 136324000 },
+    elysium: { factory: '0xe16e255745B1403991D892DF4002ec668a1FE429', fromBlock: 12498620 },
+  },
+  'bbbfi-swap-v3': {
+    methodology: 'Token balances in BBBFi-owned V3 pools on XDC and BSC, discovered from factory PoolCreated events. Tokens retain their original chain and address for DefiLlama pricing. Staked position NFTs are not counted a second time; reward budgets and bridge reserves are excluded.',
+    xdc: { factory: '0x5037e5B64B677311Ed5332eee7b8C766fFe24088', fromBlock: 106991944 },
+    bsc: { factory: '0x33c27c73003666C61136B8b5c0C4e91939Ec95E3', fromBlock: 120709856 },
+  },
+  'noxa-fi-v3': {
+    megaeth: { factory: '0x1201EB5081eabc99b23DD952C1BFA5ea090d8779', fromBlock: 249856 },
+    monad: { factory: '0x35af92183701E54f751f8b0376da7F9b151bf5A5', fromBlock: 42804409 },
+    berachain: { factory: '0x0742d64925e4c78cb1baffce2fa1dceba8cf133c', fromBlock: 16694222 },
+    sonic: { factory: '0x630957Cf4582baDa8B583B5A9476a7108cFdE0A4', fromBlock: 11885860 },
+    somnia: { factory: '0x0742D64925E4C78cb1bAFfce2fA1dceBa8Cf133c', fromBlock: 152175636 },
+    '0g': { factory: '0xCd0BB681056b6Fc96E86a4cE0A9644B39bC90a53', fromBlock: 32000000 },
+    plasma: { factory: '0xE7d4E64079FE467A21801B36Ccc6D9B3F66BD372', fromBlock: 1871468 },
+    stable: { factory: '0x8b051B804684A0914a62a22145206bE5AB022D8f', fromBlock: 10757086 },
+    katana: { factory: '0x0742D64925E4C78cb1bAFfce2fA1dceBa8Cf133c', fromBlock: 3425888 },
+    hyperliquid: { factory: '0x0742d64925e4c78cb1baffce2fa1dceba8cf133c', fromBlock: 10002856 },
+  },
   // --- previously consolidated ---
   'blasterswap-v3': { blast: { factory: '0x1A8027625C830aAC43aD82a3f7cD6D5fdCE89d78', fromBlock: 4308657 } },
   'comet-swap-v3': { astar: { factory: '0x2C1EEf5f87F4F3194FdAAfa20aE536b1bA49863b', fromBlock: 12168518 } },
   'warpx-v3': { megaeth: { factory: '0xf67cF9d6FC433e97Ec39Ae4b7E4451B56B171C8a', fromBlock: 4630394 } },
   'sailfish-v3': { occ: { factory: '0x963A7f4eB46967A9fd3dFbabD354fC294FA2BF5C', fromBlock: 142495 } },
   'tradegpt': { '0g': { factory: '0x6F3945Ab27296D1D66D8EEb042ff1B4fb2E0CE70', fromBlock: 5711733 } },
+  'bond': { '0g': { factory: '0xBDDB3aCF0A90029a1e7ebC3F82C7D9391C429A75', fromBlock: 32738449 } },
   'ultrasolid-v3': { hyperliquid: { factory: '0xD883a0B7889475d362CEA8fDf588266a3da554A1', fromBlock: 10742640 } },
   'juiceswap': { citrea: { factory: '0xd809b1285aDd8eeaF1B1566Bf31B2B4C4Bba8e82', fromBlock: 2651539 } },
   'weero-v3': { klaytn: { factory: '0x6603E53b4Ae1AdB1755bAF62BcbF206f90874178', fromBlock: 186673202 } },
@@ -26,15 +55,22 @@ const uniV3Configs = {
     bsc: { factory: '0x30D9e1f894FBc7d2227Dd2a017F955d5586b1e14', fromBlock: 42363117, staking: ['0xb4d117f9c404652030f3d12f6de58172317a2eda', '0x701aca29ae0f5d24555f1e8a6cf007541291d110'] },
   },
   'basexfi': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools taken from the factory contract',
     base: { factory: '0xdC323d16C451819890805737997F4Ede96b95e3e', fromBlock: 4159800 },
   },
   'basex': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools taken from the factory contract',
     base: { factory: '0x38015d05f4fec8afe15d7cc0386a126574e8077b', fromBlock: 3152527 },
   },
+  'bdex-v3': {
+    bot: {
+      factory: '0x1C51c173323ec11BB4e3C4fD2314c225Dc4b5419',
+      fromBlock: 143372,
+    },
+  },
+  'betterswap-v3': {
+    vechain: { factory: '0xf9f1722f95d036efbd1352d84e3a3755f8027b39', fromBlock: 25403238 },
+  },
   'mute-cl': {
-    era: { factory: '0x488A92576DA475f7429BC9dec9247045156144D3', fromBlock: 32830523 },
+    era: { factory: '0x488A92576DA475f7429BC9dec9247045156144D3', fromBlock: 32830523, permitFailure: true },
   },
   'solidly-v3': {
     hallmarks: [['2023-09-03', 'Solidly V3 launch']],
@@ -46,16 +82,15 @@ const uniV3Configs = {
     sonic: { factory: '0x777fAca731b17E8847eBF175c94DbE9d81A8f630', fromBlock: 514659, permitFailure: true },
   },
   'prism-dex': {
-    methodology: 'Counts TVL from all Uniswap V3 pools deployed via the factory contract at 0x1adb8f973373505bb206e0e5d87af8fb1f5514ef',
     start: 7845865,
+    deadFrom: '2026-09-09',
+    hallmarks: [['2026-09-09', 'Prism DEX shut down']],
     megaeth: { factory: '0x1adb8f973373505bb206e0e5d87af8fb1f5514ef', fromBlock: 7845865 },
   },
   'superswap-v3': {
-    methodology: 'TVL accounts for the liquidity on all AMM pools taken from the factory contract',
     optimism: { factory: '0xe52a36Bb76e8f40e1117db5Ff14Bd1f7b058B720', fromBlock: 124982239 },
   },
   'summitx-finance': {
-    methodology: 'TVL is calculated by summing the token balances in all SummitX V3 pools on Camp Network using the standard Uniswap V3 helper functions for accurate pricing.',
     camp: { factory: '0xBa08235b05d06A8A27822faCF3BaBeF4f972BF7d', fromBlock: 1 },
   },
   'stationdex-v3': {
@@ -105,6 +140,7 @@ const uniV3Configs = {
     },
   },
   'alienbase-v3': {
+    methodology: 'Token balances in Alien Base V3 pools, including liquidity managed by the vaults.',
     base: {
       factory: '0x0Fd83557b2be93617c9C1C1B6fd549401C74558C',
       fromBlock: 7150708,
@@ -218,6 +254,12 @@ const uniV3Configs = {
       fromBlock: 3579833,
     },
   },
+  'bitblocks-finance-v3': {
+    bsc: {
+      factory: '0xa83f730fd076574f9ad6b54af653ab9e4743d3ac',
+      fromBlock: 127693063,
+    },
+  },
   'bitswap-bb-v3': {
     bouncebit: {
       factory: '0x30a326d09E01d7960a0A2639c8F13362e6cd304A',
@@ -255,6 +297,7 @@ const uniV3Configs = {
     morph: {
       factory: '0xFf8578C2949148A6F19b7958aE86CAAb2779CDDD',
       fromBlock: 25159,
+      onlyUseExistingCache: true,
       blacklistedTokens: [
         '0x6A9A65B84843F5fD4aC9a0471C4fc11AFfFBce4a',
         '0xe3C0FF176eF92FC225096C6d1788cCB818808b35',
@@ -312,16 +355,6 @@ const uniV3Configs = {
       fromBlock: 34710765,
     },
   },
-  'cmswap': {
-    jbc: {
-      factory: '0x5835f123bDF137864263bf204Cf4450aAD1Ba3a7',
-      fromBlock: 4990175,
-    },
-    bitkub: {
-      factory: '0x090C6E5fF29251B1eF9EC31605Bdd13351eA316C',
-      fromBlock: 25033350,
-    },
-  },
   'corexswap': {
     core: {
       factory: '0x526190295AFB6b8736B14E4b42744FBd95203A3a',
@@ -362,6 +395,7 @@ const uniV3Configs = {
       factory: '0xfb8Ed3485EfA29a0e4bed93351dD51B59fC4b0f0',
       fromBlock: 23739977,
       isAlgebra: true,
+      customPools: true,
     },
   },
   'dackieswap': {
@@ -432,6 +466,7 @@ const uniV3Configs = {
     era: {
       factory: '0x52a1865eb6903bc777a02ae93159105015ca1517',
       fromBlock: 7790768,
+      permitFailure: true,
     },
     base: {
       factory: '0xeddef4273518b137cdbcb3a7fa1c6a688303dfe2',
@@ -588,10 +623,12 @@ const uniV3Configs = {
     bsquared: {
       factory: '0x02eAFbE9dE030f69aF02B7D3F2f69B28016f3C83',
       fromBlock: 1,
-      blacklistedTokens: ['0x796e4d53067ff374b89b2ac101ce0c1f72ccaac2'],
+      blacklistedTokens: [ADDRESSES.bsquared.UBTC],
     },
   },
   'glyph-v4': {
+    deadFrom: '2026-09-11',
+    hallmarks: [['2026-09-11', 'Glyph Core DEX no longer maintained']],
     core: {
       factory: '0x74EfE55beA4988e7D92D03EFd8ddB8BF8b7bD597',
       fromBlock: 15770796,
@@ -651,10 +688,12 @@ const uniV3Configs = {
     era: {
       factory: '0x1153D1d27A558471eF051c5D2D075d7D07B84A07',
       fromBlock: 31199635,
+      permitFailure: true,
     },
     berachain: {
       factory: '0xCaca5910586473646F294d8FA5530cA9E8E3fc38',
       fromBlock: 782955,
+      permitFailure: true,
     },
   },
   'honeypop': {
@@ -680,6 +719,11 @@ const uniV3Configs = {
     hyperliquid: {
       factory: '0x2dC0Ec0F0db8bAF250eCccF268D7dFbF59346E5E',
       fromBlock: 6523521,
+      permitFailure: true,
+    },
+    robinhood: {
+      factory: '0xCeFc5Da47d766Fb6b48Da92D75d66b3264593d0f', 
+      fromBlock: 58245132
     },
   },
   'hydrex': {
@@ -706,6 +750,7 @@ const uniV3Configs = {
     hyperliquid: {
       factory: '0x1Cd8363DfAdA19911f745BA984fce02b42c943bF',
       fromBlock: 20255136,
+      permitFailure: true, // pools with hyperliquid pseudo-token addresses (0x333..., 0xccc...) revert balanceOf
     },
   },
   'icecreamswap-v3': {
@@ -777,12 +822,24 @@ const uniV3Configs = {
       blacklistedTokens: [],
     },
   },
+  'kittypunch-kona-v3': {
+    abstract: {
+      factory: '0xfeD3612D6865ca46F080f19fc34AA8Cac0C92cF6',
+      fromBlock: 64955000,
+    },
+  },
   'kodiak-v3': {
     berachain: {
       factory: '0xD84CBf0B02636E7f53dB9E5e45A616E05d710990',
       fromBlock: 12314,
       permitFailure: true,
       blacklistedOwners: ['0x24619368bad314d1635a54027c5231b9b83c4a7e', '0xe9703de93406cc31441a57ce5d08272ed545d32b'],
+    },
+  },
+  'krown-dex': {
+    krown: {
+      factory: '0x10ba7a9b45267caf016028cd398e68a19632bed2',
+      fromBlock: 50555,
     },
   },
   'kuraswap-cl': {
@@ -796,6 +853,13 @@ const uniV3Configs = {
       factory: '0x40059A6F242C3de0E639693973004921B04D96AD',
       fromBlock: 592235,
       blacklistedTokens: ['0x1d25eeeee9b61fe86cff35b0855a0c5ac20a5feb'],
+    },
+  },
+  'liberty-swap': {
+    start: '2026-05-25',
+    pulse: {
+      factory: '0x796fcbDC956b85797EFe21145Aa97599B7FB36a6',
+      fromBlock: 26620000,
     },
   },
   'linehub-v3': {
@@ -848,7 +912,7 @@ const uniV3Configs = {
     scroll: {
       factory: '0x9367c561915f9D062aFE3b57B18e30dEC62b8488',
       fromBlock: 77008,
-      blacklistedTokens: ['0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f'],
+      blacklistedTokens: [ADDRESSES.linea.WETH],
     },
   },
   'methlab-xyz': {
@@ -880,13 +944,6 @@ const uniV3Configs = {
     xrplevm: {
       factory: '0x678100B9095848FCD4AE6C79A7D29c11815D07fe',
       fromBlock: 1,
-    },
-  },
-  'molten-v4': {
-    core: {
-      factory: '0x74EfE55beA4988e7D92D03EFd8ddB8BF8b7bD597',
-      fromBlock: 15770796,
-      isAlgebra: true,
     },
   },
   'monday-trade-spot': {
@@ -932,6 +989,20 @@ const uniV3Configs = {
       fromBlock: 74340484,
     },
   },
+  'morpheus': {
+    start: '2026-08-13',
+    methodology: 'Counts tokens locked in Algebra Integral concentrated liquidity pools created by the Morpheus factory on Robinhood Chain and BSC.',
+    robinhood: {
+      factory: '0x10253594A832f967994b44f33411940533302ACb',
+      fromBlock: 35371149,
+      isAlgebra: true,
+    },
+    bsc: {
+      factory: '0x2D071bA94C32A8a9bA594771EbF628b2b48b4389',
+      fromBlock: 131415661,
+      isAlgebra: true,
+    },
+  },
   'naka-dex': {
     naka: {
       factory: '0xf6632D6fF6fc71DAf1fA96AbAd1bC269bD507dF8',
@@ -944,6 +1015,7 @@ const uniV3Configs = {
       factory: '0xF77Bd082c627aA54591cF2f2EaA811fd1AB3b1F3',
       fromBlock: 17877130,
       isAlgebra: true,
+      blacklistedTokens: ['0x9d0e8f5b25384c7310cb8c6ae32c8fbeb645d083'],
       blacklistedOwners: ['0xbAd2fB864FBD3f8b9bCC81512D7C8Ee1Aa0a8D6C'],
     },
   },
@@ -1094,7 +1166,7 @@ const uniV3Configs = {
       isAlgebra: true,
       permitFailure: true,
     },
-    dogechain: { tvl: () => ({ }) },
+    dogechain: { tvl: () => ({}) },
     polygon_zkevm: {
       factory: '0x4B9f4d2435Ef65559567e5DbFC1BbB37abC43B57',
       fromBlock: 300,
@@ -1117,11 +1189,7 @@ const uniV3Configs = {
       fromBlock: 277686,
       isAlgebra: true,
     },
-    soneium: {
-      factory: '0x8Ff309F68F6Caf77a78E9C20d2Af7Ed4bE2D7093',
-      fromBlock: 1681559,
-      isAlgebra: true,
-    },
+    soneium: { tvl: () => ({}) },
   },
   'rabbitswap-v3': {
     tomochain: {
@@ -1135,16 +1203,28 @@ const uniV3Configs = {
       factory: '0xaa2cd7477c451e703f3b9ba5663334914763edf8',
       fromBlock: 90593047,
     },
-    hyperliquid: {
-      factory: '0x07E60782535752be279929e2DFfDd136Db2e6b45',
-      fromBlock: 17985840,
-    },
   },
-  'ramses-hl-cl': {
+  'ramses-cl-v2': {
     hyperliquid: {
       factory: '0x07E60782535752be279929e2DFfDd136Db2e6b45',
       fromBlock: 18149975,
     },
+    polygon: {
+      factory: '0x2Bef16A0081565E72100D73CBe19B1Bd2d802380',
+      fromBlock: 82177771,
+    },
+    arbitrum: {
+      factory: '0xd0019e86edB35E1fedaaB03aED5c3c60f115d28b',
+      fromBlock: 420275312,
+    },
+    robinhood: {
+      factory: '0xE0c4ceb92d08CA985bB70fe0a22fEb121A9854A8',
+      fromBlock: 15761673,
+    },
+    elysium: {
+      factory: '0x29cd8852FF040CfE74fb20277A121eD1293AFb41',
+      fromBlock: 61399,
+    }
   },
   'reservoir-tools-v3': {
     abstract: {
@@ -1155,16 +1235,8 @@ const uniV3Configs = {
       factory: '0xA1160e73B63F322ae88cC2d8E700833e71D0b2a1',
       fromBlock: 1,
     },
-    shape: {
-      factory: '0xeCf9288395797Da137f663a7DD0F0CDF918776F8',
-      fromBlock: 1,
-    },
     redstone: {
       factory: '0xece75613Aa9b1680f0421E5B2eF376DF68aa83Bb',
-      fromBlock: 1,
-    },
-    ink: {
-      factory: '0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424',
       fromBlock: 1,
     },
   },
@@ -1173,6 +1245,10 @@ const uniV3Configs = {
       factory: '0x91e1B99072f238352f59e58de875691e20Dc19c1',
       fromBlock: 43939793,
     },
+  },
+  'rocketswap-anubis-v3': {
+    methodology: 'TVL is the value of tokens held in RocketSwap V3 liquidity pools on Anubis.',
+    anubi: { factory: '0xbf1b0e9878e782c799010454c1A65ACd334f666F', fromBlock: 16113175 },
   },
   'satsuma': {
     citrea: {
@@ -1185,6 +1261,7 @@ const uniV3Configs = {
     hedera: {
       factory: '0x00000000000000000000000000000000003c3951',
       fromBlock: 55651154,
+      permitFailure: true,
     },
   },
   'scribe-v4': {
@@ -1210,6 +1287,12 @@ const uniV3Configs = {
     sonic: {
       factory: '0xcD2d0637c94fe77C2896BbCBB174cefFb08DE6d7',
       fromBlock: 1705910,
+    },
+  },
+  'shapeswap-v3': {
+    shape: {
+      factory: '0xeCf9288395797Da137f663a7DD0F0CDF918776F8',
+      fromBlock: 6022152,
     },
   },
   'sheepdex': {
@@ -1446,18 +1529,23 @@ const uniV3Configs = {
       fromBlock: 2445228,
     },
   },
+  'tsunami-v3': {
+    ink: {
+      factory: '0xD8B0826150B7686D1F56d6F10E31E58e1BCF1193',
+      fromBlock: 39943040,
+      permitFailure: true,
+    },
+  },
+  'krokoswap-v3': {
+    kasplex: {
+      factory: '0x0dfb1Bb755d872EA1fa4d95E4ad0c2E6317Ce9B9',
+      fromBlock: 14294547,
+    },
+  },
   'tesseractworld': {
     ace: {
       factory: '0x699cf93f5dec3a3e314f0a31c1f885fb11b983c3',
       fromBlock: 197972,
-    },
-  },
-  'thena-integral': {
-    bsc: {
-      factory: '0x30055F87716d3DFD0E5198C27024481099fB4A98',
-      fromBlock: 44121855,
-      isAlgebra: true,
-      blacklistedTokens: ['0x39e3ca118ddfea3edc426b306b87f43da3251b4a'],
     },
   },
   'thena-v3': {
@@ -1467,7 +1555,7 @@ const uniV3Configs = {
       isAlgebra: true,
       blacklistedTokens: [
         '0x39e3ca118ddfea3edc426b306b87f43da3251b4a',
-        '0xe80772eaf6e2e18b651f160bc9158b2a5cafca65',
+        ADDRESSES.arbitrum.USDplus,
         '0x5335e87930b410b8c5bb4d43c3360aca15ec0c8c',
       ],
     },
@@ -1506,6 +1594,13 @@ const uniV3Configs = {
     base: {
       factory: '0xAC900f12fB25d514e3ccFE8572B153A9991cA4e7',
       fromBlock: 25118568,
+      isAlgebra: true,
+    },
+  },
+  'trebleswap-v2': {
+    base: {
+      factory: '0x6e606Cf94A4DDc01aEed2Fce16d1b4f5B33e0A31',
+      fromBlock: 39029383,
       isAlgebra: true,
     },
   },
@@ -1610,21 +1705,22 @@ const uniV3Configs = {
     xdc: {
       factory: '0x30F317A9EC0f0D06d5de0f8D248Ec3506b7E4a8A',
       fromBlock: 59782067,
-      methodology: 'TVL accounts for the liquidity on all AMM pools taken from the factory contract',
       permitFailure: true,
     },
   },
-  'xtrade': {
-    xlayer: {
-      factory: '0x612D9EA08be59479B112D8d400C7F0A2E4aD4172',
-      fromBlock: 813172,
-      isAlgebra: true,
-    },
-  },
+  'xtrade': { xlayer: { factory: '0x612D9EA08be59479B112D8d400C7F0A2E4aD4172', fromBlock: 813172, isAlgebra: true, }, },
+  'sheriff-v3': { robinhood: { factory: '0x21Fd9aB06cc927E66013e89b045c26b3eDE7bB20', fromBlock: 1, isAlgebra: true, }, },
+  'rayls-dex': { rls: { factory: '0x3f912b39A89708Db8E10205421d3726e2DF4984D', fromBlock: 946546, isAlgebra: true, }, },
   'zebra-v2': {
     scroll: {
       factory: '0x96a7F53f7636c93735bf85dE416A4Ace94B56Bd9',
       fromBlock: 810032,
+    },
+  },
+  'kayen-v3': {
+    chz: {
+      factory: '0x4bC8BDF50843Cc503E196Be4A9560134d358bb3C',
+      fromBlock: 32422500,
     },
   },
   'zendex': {
@@ -1668,6 +1764,245 @@ const uniV3Configs = {
       factory: '0x2e50b586d5bcD04cb6125E028A6a669f7f3cF1C2',
       fromBlock: 1440863,
     },
+  },
+  'virtus-protocol-cl': {
+    base: {
+      factory: '0x0e5Ab24beBdA7e5Bb3961f7E9b3532a83aE86B48',
+      fromBlock: 42960000,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2'],
+      extraKey: 'v1'
+    },
+  },
+  'stableswap-xyz-v3': {
+    stable: {
+      factory: '0x88F0a512eF09175D456bc9547f914f48C013E4aA',
+      fromBlock: 4874220,
+      extraKey: 'v3',
+      blacklistedTokens: ['0xded1660192d4d82e7c0b628ba556861edbb5cada', '0x5d442b349590a6048eb2dc0ec346caa5f47a9ab5'],
+    }
+  },
+  'phlox': {
+    lukso: { factory: '0xFce4C544f07E2ca758a179788fe56e6A2941E681', fromBlock: 7393687 },
+  },
+  'fluxflow-v3': {
+    fluent: { factory: '0x69Be606be7Fd2d27C8f9821329c748c77d24FF4f', fromBlock: 2189672 }
+  },
+  'topaz-cl': {
+    bsc: {
+      factory: '0x73DC984D9490286E735548f61dfCCec67Af82ed9',
+      fromBlock: 98756164,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2']
+    },
+    robinhood: {
+      factory: '0xaa5865dC3A60b25D305226d66fd573021f0D8fFB',
+      fromBlock: 60744015,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2']
+    },
+    base: {
+      factory: '0xaa5865dC3A60b25D305226d66fd573021f0D8fFB',
+      fromBlock: 51196358,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2']
+    },
+    ethereum: {
+      factory: '0xaa5865dC3A60b25D305226d66fd573021f0D8fFB',
+      fromBlock: 25958738,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2']
+    },
+    arc: {
+      factory: '0xaa5865dC3A60b25D305226d66fd573021f0D8fFB',
+      fromBlock: 21098115,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2']
+    }
+  },
+  'turbo': {
+    hyperliquid: { factory: '0xc72d2695A203696243Aa3EdD6CC98E43262E007E', fromBlock: 36463669 },
+  },
+  'kublerx-v3': {
+    bitkub: { factory: '0xD679d310008A2595B8d3DeB83bb93EB23F9b0942', fromBlock: 31936260 }
+  },
+  'intrinsic': {
+    rsk: { factory: '0x82dF0a279767021734EcE752979B34b3959C25D8', fromBlock: 8275250 }
+  },
+  'hyperlynx-v3': {
+    hyperliquid: { factory: '0x418CB4e449869e97DB45586EBD9350E1d0424f95', fromBlock: 38231735, permitFailure: true }
+  },
+  'machima': {
+    base: { factory: '0xADd30837a707cCE4567eEa2C27d0617270d54C75', fromBlock: 47460733 }
+  },
+  'robinswap-v3': {
+    robinhood: { factory: '0xea561e058313b96011e5070ca7d0f027a44e3748', fromBlock: 6027503 },
+  },
+  'swaphood-v3': {
+    robinhood: { factory: '0x0Ec554F0BfF0Be6C99d1e95C8015bb0950f6A2C7', fromBlock: 6052562 },
+  },
+  'up-v3': {
+    start: '2026-07-10',
+    robinhood: {
+      factory: '0x1ac9dB4a2608ba45D6127B1737949b51Bb54B7F3',
+      fromBlock: 6184096,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2'],
+    },
+  },
+  'parityswap-v3': {
+    robinhood: { factory: '0xd479E71C45aEB1E846A7B549c346D62fE77B39bA', fromBlock: 14320075 },
+  },
+  'giga-dex-cl': {
+    robinhood: { factory: '0xEce6eCd61177336ea6Fb9b17937AC439D85EE20B', fromBlock: 10357399 }
+  },
+  'alandale': {
+    start: '2026-08-04',
+    methodology: 'Value of the tokens locked in the concentrated liquidity pools.',
+    robinhood: {
+      factory: '0x16494A80E08Bcb9285D87b67149d7b01774D82F8',
+      fromBlock: 27941500,
+      isAlgebra: true,
+    },
+  },
+  'brownfi-clamm': {
+    hemi: {
+      factory: '0x10253594A832f967994b44f33411940533302ACb',
+      fromBlock: 4904397,
+      isAlgebra: true,
+    },
+  },
+  'helios-v3': {
+    start: '2026-05-31',
+    rise: { factory: '0xbF30bD8567628Dc4E120b7536d051EaFaA3fD0fa', fromBlock: 12557099 },
+  },
+  'phera-dex': {
+    start: '2026-08-25',
+    methodology: 'Value of the tokens locked in PheraDEX concentrated liquidity pools.',
+    // Generation-2 PheraCLFactory. The retired generation-1 factory (0xA7e3cBf3A9F12da335531e1dd986B616b6d6ed7c) never created a pool.
+    robinhood: { factory: '0x185f43b9E3e956798b7b9CF0a4FE00463aEe064B', fromBlock: 45979598 },
+  },
+  'raphael-cl': {
+    robinhood: {
+      factory: '0x5481864ddd46a2D798Df0925C23B7846e776E5E3',
+      fromBlock: 56766250,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool)',
+      topics: ['0xab0d57f0df537bb25e80245ef7748fa62353808c54d6e528a9dd20887aed9ac2'],
+    },
+  },
+  'nami-v4': {
+    start: '2026-09-13',
+    methodology: 'Value of the tokens locked in nami V4 CLMM concentrated liquidity pools.',
+    ethereum: {
+      factory: '0xD1Bf4A24DC17Da21410a7b047471E191eA538d43',
+      fromBlock: 25965060,
+      isAlgebra: true,
+    },
+    base: {
+      factory: '0xf4502A98A15e82D66d28D2381E2F3A407ea45b83',
+      fromBlock: 51235349,
+      isAlgebra: true,
+    },
+    robinhood: {
+      factory: '0xDeDB80903df19f9dB9b393eb66E07511CB9ABdA2',
+      fromBlock: 61554171,
+      isAlgebra: true,
+    },
+  },
+  'lunya-dex': {
+    start: '2026-09-16',
+    methodology: 'Counts the tokens held by every pool created by the Lunya factory. Balances are read from the pools directly rather than derived from liquidity, so the stable pools, whose reserves are not on the constant-product curve, are valued correctly.',
+    arc: {
+      factory: '0x711492DF23F320745de6fD7f0ab9564FDBfeA016',
+      fromBlock: 21067506,
+      eventAbi: 'event PoolCreated(address indexed token0, address indexed token1, uint8 indexed poolType, int24 tickSpacing, uint24 fee, address pool)',
+      topics: ['0x3871766f55926cc6499881a4481d190672266d76354ee598765dea432553fac7'],
+    },
+  },
+  'trenchdex-v3': {
+    start: '2026-06-01',
+    pulse: {
+      factory: '0xCAeF0a906F3323595A8faA14DF7eDee6F59220af',
+      fromBlock: 26817525,
+      // zero-liquidity pool whose token0 is another V3 pool contract, not an ERC20
+      blacklistedOwners: ['0xa9d452042d4740dfce99ec54dda138d32cde742f'],
+    },
+  },
+  'buglefamily': {
+    arc: {
+      factory: '0xB09f790A1907a1db006e88F14C4f0168fBee9598',
+      fromBlock: 21118790,
+    },
+  },
+  'unitflow-finance-v3': {
+    methodology: 'Token balances held in every Unitflow v3 pool, discovered from the factory PoolCreated events.',
+    arc: { factory: '0x5bfBCeb73d39F722B1cB83fD2F11736b28c1Be6d', fromBlock: 21068735 },
+  },
+  'goo-exchange': {
+    start: '2026-09-26',
+    methodology: 'Counts the tokens held by every pool created by the goo exchange factory on Robinhood Chain, found from its PoolCreated events.',
+    // Uniswap V3 fork; pools are CREATE2'd by a separate pool deployer but PoolCreated is emitted by the factory
+    robinhood: { factory: '0x221A6239E40709792b0d4bdc140fA36158CD41C7', fromBlock: 73266708 },
+  },
+  'abyss-dex': {
+    methodology: 'TVL is the sum of both underlying ERC20 balances held by Abyss pools on Robinhood. Pools are discovered from factory PoolCreated events. Separate treasury and fee-vault holdings are excluded.',
+    robinhood: { factory: '0xe7feF2BC860B25bbdEB6F6AB96d88bAAa77ddad7', fromBlock: 50161538 },
+  },
+  'architect-swap-v3': {
+    methodology: 'Value of the tokens held in the Architect Swap V3 pools on Robinhood Chain, discovered from factory PoolCreated events.',
+    robinhood: { factory: '0x3FdaBf7AB5d871B89F1d9DA04Dc2E0733dB70CaF', fromBlock: 22361711 },
+  },
+  'ouro-dex-v3': {
+    start: '2026-09-26', // factory deployed at block 72056673 (2026-09-25 07:42 UTC)
+    methodology: 'Value of the tokens held in the Ouro DEX V3 pools on Robinhood Chain, discovered from factory PoolCreated events. Position NFTs staked in the Ouro farms are not added again.',
+    robinhood: { factory: '0x9a8442cb89fE713ce7C2f22852e61fBFFeE97EcF', fromBlock: 72056673 },
+  },
+  'communityv3': {
+    start: '2026-09-03', // factory deployed at block 25895766
+    methodology: 'Value of the tokens held in every CommunityV3 pool on Ethereum, discovered from factory PoolCreated events.',
+    // unmodified Uniswap V3 deployment (same pool init code hash); factory owner burned, so protocol fee is permanently off
+    ethereum: { factory: '0x00a38533c68327aBE0Cc265436e036066E2D6B38', fromBlock: 25895766 },
+  },
+  'vetrade-v3': {
+    start: '2026-10-11',
+    vechain: { factory: '0xc2faf0f48fb7763b28e6f7e415c50b360cc1a096', fromBlock: 26117867 },
+  },
+  'camelot-v4': {
+    start: '2025-10-21', // factory deployed at block 391829824 (2025-10-21 10:16 UTC)
+    methodology: 'Value of the tokens held in the Camelot V4 (Algebra Integral) pools on Arbitrum, discovered from the factory Pool events.',
+    arbitrum: { factory: '0xBefC4b405041c5833f53412fF997ed2f697a2f37', fromBlock: 391829824, isAlgebra: true },
+  },
+  'theorem': {
+    // https://app.theorem.markets/markets, Algebra Integral fork; all pools come from the factory Pool event (no custom-deployer pools)
+    methodology: 'Value of the tokens held in the Theorem (Algebra Integral) pools on Ethereum, discovered from the factory Pool events.',
+    ethereum: { factory: '0xd265f57c36AC60d3F7931eC5c7396966F0C246A7', fromBlock: 24924425, isAlgebra: true },
+  },
+  'vectaswap': {
+    arbitrum: { factory: '0xe84FA17C2Ea423E0dea3C986EE3E1560D684bb2d', fromBlock: 518470299},
+    base: { factory: '0xe84FA17C2Ea423E0dea3C986EE3E1560D684bb2d', fromBlock: 53245146}
+  },
+  'arkhampad': {
+    methodology: 'TVL is the value of tokens held in ArkhamPad launch pools (Uniswap v3 style pools created by the ArkhamPad factory on Elysium). Launch liquidity is locked forever.',
+    elysium: { factory: '0x75656d8d2A59293DBdA4178F11Af6EE506ef60dD', fromBlock: 65264 },
+  },
+  'kalos-dex': {
+    // Kalos DEX (https://www.kalos.fun): the canonical Uniswap V3 contracts deployed unmodified by Kalos, https://www.kalos.fun/learn/contracts
+    start: '2026-11-05',
+    methodology: 'TVL is the tokens held in Kalos DEX pools, the Uniswap V3 pools created by the Kalos factory (found from its PoolCreated events).',
+    elysium: { factory: '0x8C60243181370bDA9A7d1a45b1249A8263da0158', fromBlock: 915221 },
+  },
+  'stockiumswap': {
+    start: '2026-10-29',
+    methodology: 'TVL is the tokens held in StockiumSwap pools, the Uniswap V3 pools created by the StockiumSwap factory on Elysium (found from its PoolCreated events).',
+    elysium: { factory: '0x4F66184A9FFabB7f7071D590C2c48DEDf41676f4', fromBlock: 42214 },
+  },
+  'owlswap': {
+    methodology: 'Counts the tokens held by every OwlSwap V3 pool on BSC, Optimism, Polygon, Avalanche and Robinhood, discovered from the factory PoolCreated events.',
+    bsc: { factory: '0x8d33DA172e5A27C9661286Ef1c9740de87Aa2F7B', fromBlock: 130483251 },
+    optimism: { factory: '0xe243794F0B40C9C98713be5a07F2eEbA61964fCc', fromBlock: 159700584 },
+    polygon: { factory: '0xe243794F0B40C9C98713be5a07F2eEbA61964fCc', fromBlock: 97534340 },
+    avax: { factory: '0xa03242Dd1e91f54A2104fC6F7D6e6745A9553503', fromBlock: 100681552 },
+    robinhood: { factory: '0x67CCfaCA25248cd5cC9efe4c40cDc4AB8a6a49CD', fromBlock: 118454762 },
   },
 }
 

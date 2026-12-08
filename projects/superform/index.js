@@ -20,7 +20,8 @@ const CONFIG = {
     '0x1fd865a55eaf5333e6374fb3ad66d22e9885d3aa',
     '0x866eb09d3d1397b8a28cfe5dceeaed9362840385',
     '0xd63ace62b925361fc588734022718e919a8081ac',
-    '0xa135d7f10545e3a45e24e79ecd4e4c3c78cf56bf'
+    '0xa135d7f10545e3a45e24e79ecd4e4c3c78cf56bf',
+    '0x806e8538fc05774ea83d9428f778e423f6492475',
   ] },
   polygon: {},
   bsc: {},
@@ -71,6 +72,9 @@ const tvl = async (api) => {
   })
 
 
+}
+
+const v2Tvl = async (api) => {
   // SuperVault v2 TVL
   const superVaults = await api.call({ abi: 'function getAllSuperVaults() view returns (address[])', target: SUPERVAULT_AGGREGATOR, permitFailure: true })
   if (superVaults && superVaults.length > 0) {
@@ -95,4 +99,13 @@ module.exports = {
 };
 
 
-Object.keys(CONFIG).forEach(chain => module.exports[chain] = { tvl })
+Object.keys(CONFIG).forEach(chain => module.exports[chain] = {
+  tvl: async (api) => {
+    await tvl(api)
+    await v2Tvl(api)
+  },
+})
+
+module.exports.katana = { tvl: v2Tvl }
+module.exports.flare = { tvl: v2Tvl }
+module.exports.robinhood = { tvl: v2Tvl }

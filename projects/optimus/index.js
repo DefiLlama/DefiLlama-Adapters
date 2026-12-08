@@ -88,6 +88,8 @@ const tvl = async (api) => {
 }
 
 module.exports = {
+  // the strategy contracts fail with SCOREError UnknownFailure since Balanced and Omm, which they deposit into, stopped working on ICON (shutdown 2026-12-31)
+  deadFrom: '2026-12-02',
   misrepresentedTokens: true,
   methodology: 'TVL consists of liquidty on the DEX and deposits made to the lending program. Data is pulled from the ICX API "https://ctz.solidwallet.io/api/v3"',
   icon: { tvl }
