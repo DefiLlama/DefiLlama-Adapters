@@ -10,6 +10,7 @@ const { Program, BN } = require("@project-serum/anchor")
 const { PublicKey } = require("@solana/web3.js")
 const { callSoroban } = require('../chain/stellar')
 const sui = require('../chain/sui')
+const { exponentStrategyVaultTvl } = require('./exponent')
 
 
 async function kaminoLendVaultTvl(api, { adminAddress, vaults, blacklistedVaults = [] }) {
@@ -625,6 +626,11 @@ async function getCuratorTvl(api, vaults) {
 
     if (kaminoLendVaults.length > 0)
       await kaminoLendVaultTvl(api, { vaults: kaminoLendVaults })
+
+    // Exponent strategy vaults, matched on their roles.curator key
+    const exponentVaultCurators = vaults.exponentVaultCurators ?? []
+    if (exponentVaultCurators.length > 0)
+      await exponentStrategyVaultTvl(api, exponentVaultCurators)
 
     return api.getBalances()
   }
