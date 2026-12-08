@@ -1490,6 +1490,12 @@ const configs = {
       resolveUniV3: true,
     },
   },
+  'treasury/chainlink': {
+    ethereum: {
+      owners: ['0x9A709B7B69EA42D5eeb1ceBC48674C69E1569eC6'], // Chainlink Reserve (RBACTimelock)
+      ownTokens: [ADDRESSES.ethereum.LINK],
+    },
+  },
   'treasury/chapool': {
     op_bnb: {
       tokens: [ADDRESSES.op_bnb.USDT],
