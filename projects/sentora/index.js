@@ -119,7 +119,12 @@ const curatorExport = getCuratorExport({
     },
     tempo: {
       morphoVaultOwners: ['0x13DE0cEE0B83562CBfD46682e10FfA4E3c5090e1'],
-    }
+    },
+    plasma: {
+      upshiftV2: [
+        '0xd397aFAcF39353D8B27E396f5fb5E223dD3Ab3E9', // Plasma Sentora Core
+      ],
+    },
   }
 })
 
