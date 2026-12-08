@@ -692,7 +692,7 @@ const configs = {
   },
   "galaxy": {
     config: {
-      methodology: "TVL is calculated by summing the assets deposited in all Morpho vaults curated by Galaxy on each supported chain.",
+      methodology: "TVL is calculated by summing the assets deposited in all Morpho and Kamino vaults curated by Galaxy on each supported chain.",
       blockchains: {
         ethereum: {
           morphoVaultOwners: ["0x42D510eDeb9257f8D920d5B9f5109D95cB22419d"],
@@ -717,6 +717,11 @@ const configs = {
         robinhood: {
           morpho: [
             '0xd0dACE70434fF7567b108B5a8c2a36C150C830FE', // Galaxy USDG RH Stock Tokens (Morpho V2); curator "Galaxy Curation" per api.morpho.org
+          ],
+        },
+        solana: {
+          kaminoLendVaultAdmins: [
+            'FBDoY5b8euhZXRrgrQLPsTtep5V2z6v7J9pF2GzB4yJT', // Galaxy USDT & Galaxy USDC Kamino Lend vaults
           ],
         },
       },
