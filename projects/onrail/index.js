@@ -13,6 +13,8 @@ const abi = {
 }
 
 async function tvl(api) {
+  await api.getBlock() // read the USDC balances and the loan principal at one block
+
   // USDC in the vault, plus funded-but-undrawn holdback, which the loan NFT contract
   // holds in USDC until the borrower draws it
   await api.sumTokens({ owners: [VAULT, LOAN_NFT], tokens: [USDC] })
