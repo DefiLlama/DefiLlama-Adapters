@@ -1,3 +1,4 @@
+const ADDRESSES = require("../helper/coreAssets.json");
 const { nullAddress, sumTokens2 } = require("../helper/unwrapLPs");
 const { sumTokensExport } = require("../helper/sumTokens");
 
@@ -8,6 +9,21 @@ const HBARX_STAKING = "0.0.1412503";
 // contract moves all of its HBAR into these for ~15 minutes and then pulls it back,
 // so reading only HBARX_STAKING at that time returns 0. They hold 1 HBAR otherwise.
 const HBARX_POOLS = ["0.0.1412476", "0.0.1412488"];
+
+// BNBx (BSC) and MaticX (Ethereum) liquid staking contracts
+const BNBX = "0x1bdd3Cf7F79cfB8EdbB955f20ad99211551BA275";
+const BNBX_STAKE_MANAGER = "0x3b961e83400D51e6E1AF5c450d3C7d7b80588d28";
+const MATICX = "0xf03A7Eb46d01d9EcAA104558C732Cf82f6B6B645";
+
+async function bscTvl(api) {
+  const totalSupply = await api.call({ abi: "erc20:totalSupply", target: BNBX });
+  const totalBnb = await api.call({
+    abi: "function convertBnbXToBnb(uint256) view returns (uint256)",
+    target: BNBX_STAKE_MANAGER,
+    params: [totalSupply],
+  });
+  api.addGasToken(totalBnb);
+}
 
 async function ethTvl(api) {
   return await api.call({ abi: "uint256:totalAssets", target: "0xcf5ea1b38380f6af39068375516daf40ed70d299" });
@@ -20,7 +36,7 @@ module.exports = {
   hedera: { tvl: sumTokensExport({ owners: [HBARX_STAKING, ...HBARX_POOLS] }) },
   fantom: { tvl: () => ({}) },
   terra2: { tvl: () => ({}) },
-  bsc: { tvl: () => ({}), },
+  bsc: { tvl: bscTvl },
   near: { tvl: () => ({}) },
   ethereum: {
     tvl: async (api) => {
@@ -46,9 +62,15 @@ module.exports = {
         params: [sdBalance],
       });
 
+      const totalPooledPol = await api.call({
+        abi: "uint256:getTotalPooledMatic",
+        target: MATICX,
+      });
+
       const balances = {
         [nullAddress]:
           +SDToEth + +(await ethTvl(api)) + +nodeOperatorCount * 4 * 1e18, // 4 ETH per node operator
+        [ADDRESSES.ethereum.POL]: totalPooledPol,
       };
       return sumTokens2({
         api,
