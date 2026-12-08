@@ -9,9 +9,25 @@ const bs58 = require('bs58').default || require('bs58')
 const crypto = require('crypto')
 const sha256 = b => crypto.createHash('sha256').update(b).digest()
 
+const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
+
+function isValidBech32Mainnet(addr) {
+  if (!/^bc1(?:q[02-9ac-hj-np-z]{38}|[qp][02-9ac-hj-np-z]{58})$/.test(addr)) return false
+  const data = [...addr.slice(3)].map(c => BECH32_CHARSET.indexOf(c))
+  const values = [3, 3, 0, 2, 3, ...data] // hrpExpand('bc')
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+  let chk = 1
+  for (const v of values) {
+    const top = chk >> 25
+    chk = ((chk & 0x1ffffff) << 5) ^ v
+    for (let i = 0; i < 5; i++) if ((top >> i) & 1) chk ^= GEN[i]
+  }
+  return (data[0] === 0 && chk === 1) || (data[0] === 1 && chk === 0x2bc830a3)
+}
+
 function isValidBitcoinAddress(addr) {
   if (typeof addr !== 'string') return false
-  if (/^bc1[02-9ac-hj-np-z]{6,87}$/.test(addr)) return true
+  if (addr.startsWith('bc1')) return isValidBech32Mainnet(addr)
   try {
     const decoded = Buffer.from(bs58.decode(addr))
     if (decoded.length !== 25) return false
@@ -490,5 +506,25 @@ module.exports = {
     })
     if (!Array.isArray(owners) || !owners.length) throw new Error('bitsafe cbtc: no reserve addresses available')
     return owners
+  },
+  circleBTC: async (seed = []) => {
+    // Circle's cirBTC page (Webflow CMS) caps its reserve table at 100 rows, so UTXO rotation can push
+    // still-funded reserve addresses off the live page. Union live published addresses with cached & seeded ones.
+    const live = await getConfig('circle-btc/live-addresses', undefined, {
+      fetcher: async () => {
+        const html = await get('https://www.circle.com/cirbtc')
+        const matches = (typeof html === 'string' ? html : '').match(/\b(?:bc1(?:q[02-9ac-hj-np-z]{38}|[qp][02-9ac-hj-np-z]{58})|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b/g) || []
+        const valid = [...new Set(matches.filter(isValidBitcoinAddress))]
+        if (!valid.length) throw new Error('circle-btc: no reserve addresses found on circle.com/cirbtc')
+        return valid
+      }
+    })
+    const cached = await getCache('circle-btc', 'addresses')
+    const cachedList = Array.isArray(cached) ? cached : []
+    const cachedSet = new Set(cachedList)
+    const merged = [...new Set([...(Array.isArray(seed) ? seed : []), ...cachedList, ...(Array.isArray(live) ? live : [])])]
+    if (merged.some(a => !cachedSet.has(a)))
+      await setCache('circle-btc', 'addresses', merged)
+    return merged
   },
 }
