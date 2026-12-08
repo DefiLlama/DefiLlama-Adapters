@@ -6,21 +6,25 @@ const { sumTokens2 } = require('../helper/solana')
 // assets sit inside it, so a new pool is a new address here and nothing else.
 const VAULTS = {
   base: [
-    '0x80669f196620597AC5740416CB85754761Ccb786', // MSFT
-    '0xb555F9D5eF631868cF070Fe3466765E26502693A', // NVDA
+    '0xF0cE54781BC29B1FF60915d006628ffeDB5b093C', // MSFT
+    '0xaE2746ec22EF9D5821B29AD201fCabcDd5ACF0ea', // NVDA
   ],
   arbitrum: [
-    '0x8a8CB825f4CCd2e93604e828f62C3ce3f5C8F464', // WETH
+    '0xE078943a7C021b5d9ADCD94F2bC3A52C8fa26FE6', // WETH
   ],
   hyperliquid: [
-    '0x53F7e94a0edd3CFb958332842ec1fEce566f941d', // HLP
+    '0xa71B73207fB0B76d37413E7F3420AeFAaf22b264', // HLP
   ],
   monad: [
-    '0x804E56c448A14611ECAC4cf07a222878820e3876', // aprMON
+    '0x80669f196620597AC5740416CB85754761Ccb786', // aprMON
   ],
-  robinhood: [
-    '0x5285F357Eb16E6fd40ba73fCA4F37776A3A5d129', // SPY
-  ],
+  // Robinhood Chain (4663): @defillama/sdk has no RPC provider for it yet, so
+  // multicall on this chain returns null and fails the whole adapter. The vault
+  // is live at the address below; re-enable the VAULTS entry and the export in
+  // module.exports as soon as the SDK lists chain 4663 in providers.json.
+  // robinhood: [
+  //   '0xa639fB9C115E0C7f71119137e69080B6472526F9', // SPY
+  // ],
 }
 
 // Solana: each pool's `asset_vault` holds the base asset. Reading the token
@@ -53,7 +57,6 @@ module.exports = {
   arbitrum: { tvl: navTvl(VAULTS.arbitrum) },
   hyperliquid: { tvl: navTvl(VAULTS.hyperliquid) },
   monad: { tvl: navTvl(VAULTS.monad) },
-  robinhood: { tvl: navTvl(VAULTS.robinhood) },
   solana: { tvl: solanaTvl },
   ton: {
     tvl: sumTokensExport({
