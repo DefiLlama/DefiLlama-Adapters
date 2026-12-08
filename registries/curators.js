@@ -1889,6 +1889,19 @@ const configs = {
       timetravel: false, // sui vaults are read at their latest state
     },
   },
+  "allez-labs": {
+    config: {
+      methodology: 'Counts the assets (AUM) of all Kamino Lend vaults whose vault admin is the Allez Labs Squads multisig. The vaults supply into Kamino Lend reserves, so these assets are also counted under Kamino Lend.',
+      start: '2025-04-17',
+      blockchains: {
+        solana: {
+          kaminoLendVaultAdmins: [
+            'A11EznxnJM3JrjUvAq16wqoVyPRNz522mdQm6mSmzMeR', // Allez Labs Squads multisig vault
+          ],
+        },
+      },
+    },
+  },
 }
 
 const allProtocols = {}
