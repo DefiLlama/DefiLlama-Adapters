@@ -61,6 +61,18 @@ const MORPHOCARRY_VENUES = {
   },
 };
 
+// ─────────────────────────── Fluid multiply ───────────────────────────────────
+// A Fluid vault position is an NFT the position manager owns. A T2 vault takes
+// smart collateral (supply shares of a Fluid DEX, a two-token pool) and lends
+// one token as normal debt.
+const FLUID_VAULT_RESOLVER = '0xA5C3E16523eeeDDcC34706b0E6bE88b4c6EA95cC';
+const FLUID_DEX_RESOLVER = '0x11D80CfF056Cef4F9E6d23da8672fE9873e5cC07';
+// Fluid's vault type code for a T2 vault (smart collateral, normal debt).
+const FLUID_VAULT_TYPE_T2 = 20000n;
+// DEX supply shares have 18 decimals; the DEX resolver quotes each token's raw
+// amount per 1e18 shares.
+const FLUID_SHARE_SCALE = 10n ** 18n;
+
 // ─────────────────────────── Arbitrum (GMX V2 sleeve) ─────────────────────────
 const ARBITRUM_GM_POSITION_MANAGER = '0xAf307925E44bbAc289C1EF6221a8Ae36B839f4d0';
 const ARBITRUM_BRIDGE_OWNERS = [
@@ -114,6 +126,12 @@ const abi = {
   morphoMarket: 'function market(bytes32 id) view returns (uint128 totalSupplyAssets, uint128 totalSupplyShares, uint128 totalBorrowAssets, uint128 totalBorrowShares, uint128 lastUpdate, uint128 fee)',
   morphoPosition: 'function position(bytes32 id, address user) view returns (uint256 supplyShares, uint128 borrowShares, uint128 collateral)',
   morphoMarketParams: 'function idToMarketParams(bytes32 id) view returns (address loanToken, address collateralToken, address oracle, address irm, uint256 lltv)',
+  fluidNftIdsOf: 'function positionsNftIdOfUser(address user) view returns (uint256[])',
+  fluidVaultOf: 'function vaultByNftId(uint256 nftId) view returns (address)',
+  // only the first returned struct (the position) is decoded
+  fluidPosition: 'function positionByNftId(uint256 nftId) view returns ((uint256 nftId, address owner, bool isLiquidated, bool isSupplyPosition, int256 tick, uint256 tickId, uint256 beforeSupply, uint256 beforeBorrow, uint256 beforeDustBorrow, uint256 supply, uint256 borrow, uint256 dustBorrow))',
+  fluidSmartVaultConstants: 'function constantsView() view returns ((address liquidity, address factory, address operateImplementation, address adminImplementation, address secondaryImplementation, address deployer, address supply, address borrow, (address token0, address token1) supplyToken, (address token0, address token1) borrowToken, uint256 vaultId, uint256 vaultType, bytes32 supplyExchangePriceSlot, bytes32 borrowExchangePriceSlot, bytes32 userSupplySlot, bytes32 userBorrowSlot))',
+  fluidDexState: 'function getDexState(address dex) view returns ((uint256 lastToLastStoredPrice, uint256 lastStoredPrice, uint256 centerPrice, uint256 lastUpdateTimestamp, uint256 lastPricesTimeDiff, uint256 oracleCheckPoint, uint256 oracleMapping, uint256 totalSupplyShares, uint256 totalBorrowShares, bool isSwapAndArbitragePaused, (bool isRangeChangeActive, bool isThresholdChangeActive, bool isCenterPriceShiftActive, (uint256 oldUpper, uint256 oldLower, uint256 duration, uint256 startTimestamp, uint256 oldTime) rangeShift, (uint256 oldUpper, uint256 oldLower, uint256 duration, uint256 startTimestamp, uint256 oldTime) thresholdShift, (uint256 shiftPercentage, uint256 duration, uint256 startTimestamp) centerPriceShift) shifts, uint256 token0PerSupplyShare, uint256 token1PerSupplyShare, uint256 token0PerBorrowShare, uint256 token1PerBorrowShare))',
 };
 
 /**
@@ -157,6 +175,9 @@ const VALUERS = {
   STAKEDAO: ({ vaultAsset, vaultAmount }) => [[vaultAsset, vaultAmount]],
   // Curve LP held directly and staked in the PM's gauge (1:1 LP).
   CURVE: ({ pool, held, staked }) => [[pool, held], [pool, staked]],
+  // Fluid T2 vault positions: the DEX collateral shares in the DEX's two
+  // tokens, minus the borrowed token.
+  FLUIDMULTIPLY: ({ fluid }) => fluid,
   // YieldBasis LT shares redeemed at the LT's preview_withdraw.
   YIELDBASIS: ({ asset, shares, redeemed }) => BigInt(shares) === 0n ? [] : [[asset, redeemed]],
   // sUSDS and syrupUSDC are counted by the balanceOf sweep.
@@ -207,6 +228,8 @@ async function addStrategyPositions(api, strategies) {
   await read(of('CURVE'), 'gauge', abi.gauge, self);
   await read(of('YIELDBASIS'), 'lt', abi.LT, self);
   await read(of('YIELDBASIS'), 'asset', abi.ASSET, self);
+  await read(of('FLUIDMULTIPLY'), 'nftIds', abi.fluidNftIdsOf, (s) => ({ target: FLUID_VAULT_RESOLVER, params: [s.target] }));
+  await readFluidPositions(api, of('FLUIDMULTIPLY'), skip);
 
   // Morpho Blue positions
   const MORPHO = ['MORPHOBLUE', 'AAVECARRY', 'MORPHOCARRY'];
@@ -238,6 +261,46 @@ async function addStrategyPositions(api, strategies) {
   strategies.forEach((s) => {
     if (skipped.has(s)) return sdk.log(`btcd: skipped ${s.typ} at ${s.target}: ${skipped.get(s)}`);
     VALUERS[s.protocol](s).forEach(([token, amount]) => api.add(token, amount));
+  });
+}
+
+/**
+ * Stores each strategy's Fluid T2 vault positions on it as `fluid`, a list of
+ * [token, amount] holdings: every NFT's collateral shares converted to the
+ * DEX's two tokens at the DEX's per-share amounts, and its debt as a negative
+ * amount of the borrowed token. A reverting read or a non-T2 vault skips the
+ * strategy.
+ */
+async function readFluidPositions(api, strategies, skip) {
+  strategies.forEach((s) => (s.fluid = []));
+  const nfts = strategies.flatMap((s) => s.nftIds.map((nftId) => ({ s, nftId })));
+  if (!nfts.length) return;
+  const byNft = nfts.map(({ nftId }) => ({ target: FLUID_VAULT_RESOLVER, params: [nftId] }));
+  const vaults = await api.multiCall({ abi: abi.fluidVaultOf, calls: byNft, permitFailure: true });
+  const positions = await api.multiCall({ abi: abi.fluidPosition, calls: byNft, permitFailure: true });
+
+  const uniqueVaults = [...new Set(vaults.filter(Boolean))];
+  const constants = await api.multiCall({ abi: abi.fluidSmartVaultConstants, calls: uniqueVaults, permitFailure: true });
+  const constantsOf = Object.fromEntries(uniqueVaults.map((vault, i) => [vault, constants[i]]));
+
+  const isT2 = (c) => c && BigInt(c.vaultType) === FLUID_VAULT_TYPE_T2;
+  const dexes = [...new Set(constants.filter(isT2).map((c) => c.supply))];
+  const dexStates = await api.multiCall({ target: FLUID_DEX_RESOLVER, abi: abi.fluidDexState, calls: dexes, permitFailure: true });
+  const dexStateOf = Object.fromEntries(dexes.map((dex, i) => [dex, dexStates[i]]));
+
+  nfts.forEach(({ s, nftId }, i) => {
+    const position = positions[i];
+    const c = vaults[i] && constantsOf[vaults[i]];
+    if (!position || !c) return skip(s);
+    if (!isT2(c)) return skip(s, `Fluid NFT ${nftId} is not in a T2 vault`);
+    const dexState = dexStateOf[c.supply];
+    if (!dexState) return skip(s);
+    const shares = BigInt(position.supply);
+    s.fluid.push(
+      [c.supplyToken.token0, (shares * BigInt(dexState.token0PerSupplyShare)) / FLUID_SHARE_SCALE],
+      [c.supplyToken.token1, (shares * BigInt(dexState.token1PerSupplyShare)) / FLUID_SHARE_SCALE],
+      [c.borrowToken.token0, -BigInt(position.borrow)],
+    );
   });
 }
 
@@ -322,7 +385,8 @@ module.exports = {
     'authorized targets and valued by protocol: Morpho Blue supply, ERC-4626 ' +
     'vault shares (Morpho V2, Fluid Lite, Stake DAO reward vaults over Curve ' +
     'LP), Curve LP and gauges, YieldBasis LT shares, and Aave and Morpho ' +
-    'carry trades net of their debt. Idle reserves are read by balanceOf. ' +
+    'carry trades and Fluid smart-collateral vault positions net of their ' +
+    'debt. Idle reserves are read by balanceOf. ' +
     'The YieldBasis hybrid vault and the Arbitrum GMX V2 sleeve are read ' +
     'explicitly. Off-chain custody and EOAs are not included. Collateral is ' +
     'deployed into Morpho, Stake DAO, Curve, Fluid, Aave and YieldBasis, so ' +
