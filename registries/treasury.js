@@ -3675,7 +3675,11 @@ const configs = {
         '0x232FB065D9d24c34708eeDbF03724f2e95ABE768',//SHEESHA
         '0x0d02755a5700414B26FF040e1dE35D337DF56218' //BEND
       ],
-      owners: ['0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c', '0xd65Fa54F8DF43064dfd8dDF223A446fc638800A9'],
+      owners: [
+        '0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c',
+        '0xd65Fa54F8DF43064dfd8dDF223A446fc638800A9',
+        '0x8B3f33234ABD88493c0Cd28De33D583B70beDe35', // Lido DAO Insurance Fund
+      ],
       ownTokens: [ADDRESSES.ethereum.LIDO],
     },
     solana: {
