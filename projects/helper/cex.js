@@ -359,6 +359,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.optimism.OP, //OP
     ADDRESSES.optimism.USDT,  //USDT
+    '0x01bFF41798a0BcF287b996046Ca68b395DbC1071', // USDT0
     ADDRESSES.optimism.USDC,  //USDC
     ADDRESSES.optimism.DAI, // DAI
     '0x217d47011b23bb961eb6d93ca9945b7501a5bb11' //thales
@@ -481,6 +482,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.plasma.USDT0,
     ADDRESSES.plasma.WXPL,
+    '0x1b64b9025eeBB9A6239575dF9Ea4b9Ac46D4d193', // XAUt0
   ],
   wc: [
     nullAddress,
