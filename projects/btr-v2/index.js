@@ -6,8 +6,8 @@ async function tvl(api) {
   await api.sumTokens({ ownerTokens: pools.map((pool, i) => [tokens[i], pool]) })
   // liquidity a leg's yield hook placed in external venues belongs to the pool's LPs: count the hook NAV
   const legs = pools.flatMap((pool, i) => tokens[i].map(token => ({ pool, token })))
-  const hooks = await api.multiCall({ abi: 'function getAssetHook(address) view returns (address)', calls: legs.map(l => ({ target: l.pool, params: [l.token] })) })
-  const live = legs.map((l, i) => ({ ...l, hook: hooks[i] })).filter(l => +l.hook)
+  const hooks = await api.multiCall({ abi: 'function getAssetHook(address) view returns (address target, uint32 flags, uint32 lastCreditAt, uint32 creditBookCode)', calls: legs.map(l => ({ target: l.pool, params: [l.token] })) })
+  const live = legs.map((l, i) => ({ ...l, hook: hooks[i].target })).filter(l => +l.hook)
   const nav = await api.multiCall({ abi: 'uint256:navAssets', calls: live.map(l => l.hook) })
   live.forEach((l, i) => api.add(l.token, nav[i]))
 }
