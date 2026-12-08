@@ -11,6 +11,9 @@ const KAMINO_VAULTS = [
   'DWSXb18xZApz29vnQpgR2m6MynCT7PznaXt7Ut7M7KaP', // RWA USDC
   '2TNCzzYJt3uHmpFpqeeJkza4pQUK9xoLa79DJH9AdgGA', // Marinade USD
   'HoffqVZUNGGpEAhE42E1DqNYSwJjCkorfgiBN6NpT2or', // RockawayX SOL
+  'BYcYyxpxWmcfQn3QjZi1yyZKzLfDt5N8cCn1r25r8XyV', // RockawayX EUROP
+  '651B9f7qgi3nchBo2vGRDcWo3a7GjUwigeD2kVzuMP91', // Exponent Ecosystem Layer USDC
+  '553nSSKs55gC4LMjSEZWGSbtx5rriqu5mVhNwaNKWiSt', // Swissborg EUROP Vault
 ];
 
 // Reserves of the Kamino markets curated by RockawayX
