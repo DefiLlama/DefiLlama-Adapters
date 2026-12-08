@@ -214,7 +214,8 @@ const tvl = async (api) => {
   const { owners, wrappedTokens } = await getOwners(api)
   const binanceTokensOnChain = await getCEXTokensOnBinanceOnChain(chain)
   const options = buildConfig(chain, owners, binanceTokensOnChain, wrappedTokens)
-  if (chain === 'hyperliquid')
+  const isCurrentRun = !api.timestamp || api.timestamp > Date.now() / 1e3 - 3600
+  if (chain === 'hyperliquid' && isCurrentRun)
     await addHypercoreBalances({ api, owners, blacklistedTokens: options.blacklistedTokens })
 
   return await sumTokensExport(options)(api)
