@@ -18,7 +18,7 @@
 // protocols.
 
 const ADDRESSES = require('../helper/coreAssets.json')
-const { getConfig } = require('../helper/cache')
+const { get } = require('../helper/http')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 const { sumTokens2: sumSolanaTokens, getConnection } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
@@ -27,7 +27,7 @@ const bs58 = require('bs58').default ?? require('bs58')
 
 const REGISTRY = 'https://api.idosgames.com/api/StaticData'
 const FIRST_VERSION = 4
-const MAX_VERSIONS = 100
+const MAX_VERSIONS = 100 // loop guard for the registry walk
 
 // registry chain id -> DefiLlama chain
 const EVM_CHAINS = {
@@ -43,14 +43,27 @@ const BSC_LEGACY_POOLS = [
   '0x85Ee4B62B3d6564aBcC7eFC65fA2aD9dB3a875d3',
 ]
 
-async function registryVersions(kind) {
-  const versions = []
-  for (let v = FIRST_VERSION; v < FIRST_VERSION + MAX_VERSIONS; v++) {
-    const config = await getConfig(`idos-games/${kind}/${v}`, `${REGISTRY}/${kind}/${v}`)
-    if (!config || typeof config !== 'object' || !Object.keys(config).length) break
-    versions.push(config)
+// The registry answers null for the first version that does not exist yet: that ends the walk. A failed request throws
+// (helper/http get), so a network or server error fails the run instead of silently dropping versions.
+const registryCache = {}
+function registryVersions(kind) {
+  if (!registryCache[kind]) {
+    registryCache[kind] = (async () => {
+      const versions = []
+      for (let v = FIRST_VERSION; v < FIRST_VERSION + MAX_VERSIONS; v++) {
+        const config = await get(`${REGISTRY}/${kind}/${v}`)
+        if (config === null || config === '' || config === 'null') break
+        if (typeof config !== 'object') throw new Error(`idos-games: unexpected registry answer for ${kind}/${v}`)
+        versions.push(config)
+      }
+      if (!versions.length) throw new Error(`idos-games: registry ${kind} has no version ${FIRST_VERSION}`)
+      return versions
+    })().catch((e) => {
+      delete registryCache[kind]
+      throw e
+    })
   }
-  return versions
+  return registryCache[kind]
 }
 
 const isAddress = (a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a) && !/^0x0{40}$/.test(a)
@@ -75,11 +88,9 @@ async function evmTvl(api) {
 const discriminator = (name) => createHash('sha256').update(`account:${name}`).digest().subarray(0, 8)
 
 async function programAccounts(programId, name) {
-  const accounts = await getConnection().getProgramAccounts(new PublicKey(programId), {
-    dataSlice: { offset: 0, length: 0 },
+  return getConnection().getProgramAccounts(new PublicKey(programId), {
     filters: [{ memcmp: { offset: 0, bytes: bs58.encode(discriminator(name)) } }],
   })
-  return accounts.map(({ pubkey }) => pubkey.toBase58())
 }
 
 async function solanaTvl(api) {
@@ -93,8 +104,16 @@ async function solanaTvl(api) {
     }
     if (c.creatorHubProgramAddress) {
       // every launch (Meteora DBC and pump.fun) keeps its creator and staker income in token accounts of its PDA
-      for (const name of ['Launch', 'PumpLaunch'])
-        (await programAccounts(c.creatorHubProgramAddress, name)).forEach((a) => owners.add(a))
+      for (const { pubkey } of await programAccounts(c.creatorHubProgramAddress, 'Launch')) owners.add(pubkey.toBase58())
+      // a pump.fun launch also gets its bonding-curve creator fee as native lamports on the PumpLaunch PDA itself:
+      // count the lamports above the rent-exempt minimum (WSOL from the AMM sits on its token account, read below)
+      const rent = {}
+      for (const { pubkey, account } of await programAccounts(c.creatorHubProgramAddress, 'PumpLaunch')) {
+        owners.add(pubkey.toBase58())
+        const size = account.data.length
+        rent[size] ??= await getConnection().getMinimumBalanceForRentExemption(size)
+        if (account.lamports > rent[size]) api.add(ADDRESSES.solana.SOL, account.lamports - rent[size])
+      }
     }
   }
   return sumSolanaTokens({
