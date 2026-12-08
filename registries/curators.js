@@ -264,6 +264,9 @@ const configs = {
           ],
         },
         base: {
+          morpho: [
+            '0x7d2dcd67245eC2b2f214c962e14DeB32a6Ca27Fe', // Wintermute USDC Select (Morpho V2)
+          ],
           erc4626: [
             '0x4855B2756910b7525d5b466292c394669eE74E7e', // Amazon SuperVault
             '0xC63374bf46d7a9654A96B14A3Dc363C92B26d5a3', // Meta SuperVault
@@ -1457,6 +1460,7 @@ const configs = {
             '0xbeef0016cb2Fd5C352ea7CA08a9f54739DFa7298', // Steakhouse Prime USDC
             '0xbeef0007d5A04246F5382957035Df34f7e82102e', // Steakhouse Prime USDC
             '0xbeef00be37BdE921BAE06fad223125BAB16c41D1', // Steakhouse Prime EURC
+            '0xbeeff419ECc98763045E0A26490b62aDfb9103C1', // Steakhouse High Yield USDC (Morpho V2)
           ],
         },
         xlayer: {
