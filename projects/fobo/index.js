@@ -48,20 +48,22 @@ function quoteInRange(liq, lower, upper, sp) {
 // keeps as PoolManager claims until the floor uses it (pot, and the snipe tax still vesting into it). Fees owed to
 // creators, the team and partners are not counted. Launched tokens are not counted.
 const cache = {}
-function getPoolQuotes(api) {
-  const key = `${api.chain}-${api.block}`
-  if (!cache[key]) cache[key] = _getPoolQuotes(api)
+async function getPoolQuotes(api) {
+  const block = await api.getBlock()
+  const key = `${api.chain}-${block}`
+  if (!cache[key]) cache[key] = _getPoolQuotes(api, block)
   return cache[key]
 }
 
-async function _getPoolQuotes(api) {
+async function _getPoolQuotes(api, block) {
   const { stateView } = chainConfig[api.chain]
   const pools = []
   for (const { factory, hook, fromBlock } of STACKS) {
+    if (block < fromBlock) continue
     const launches = await getLogs2({ api, target: factory, eventAbi: tokenLaunchedAbi, fromBlock })
     launches.forEach((l) => pools.push({ id: l.poolId, token0: l.quote, token1: l.token, hook }))
   }
-  if (!pools.length) throw new Error('no FOBO pools found')
+  if (!pools.length) return []
 
   const states = await api.multiCall({ abi: poolsAbi, calls: pools.map((p) => ({ target: p.hook, params: [p.id] })) })
   const slot0s = await api.multiCall({ abi: getSlot0Abi, target: stateView, calls: pools.map((p) => p.id) })
@@ -110,18 +112,19 @@ async function tvl(api) {
 }
 
 // the protocol's own token held as a paired asset: $FOBO paired with launched tokens
-async function pool2(api) {
+async function staking(api) {
   const pools = await getPoolQuotes(api)
   pools.forEach(({ quote, amount }) => {
-    if (quote.toLowerCase() === FOBO.toLowerCase()) api.addCGToken(FOBO_GECKO_ID, amount / 1e18)
+    if (quote.toLowerCase() === FOBO.toLowerCase()) api.add(quote, amount)
   })
 }
 
 module.exports = {
-  methodology: 'TVL is the paired asset (ETH and other allowed quote assets) held in every FOBO Uniswap v4 pool, read on chain from the FOBO hooks and the PoolManager: the paired asset in the launch curve and in the floor band (the price the pool can always buy tokens back at), plus floor money the hooks hold for the floor until it is used. Launched tokens are not counted, nor are fees owed to creators, the team, partners or referrers. Pool2 is the $FOBO paired with launched tokens, since $FOBO is the protocol token.',
+  doublecounted: true,
+  methodology: 'TVL is the paired asset (ETH and other allowed quote assets) held in every FOBO Uniswap v4 pool, read on chain from the FOBO hooks and the PoolManager: the paired asset in the launch curve and in the floor band (the price the pool can always buy tokens back at), plus floor money the hooks hold for the floor until it is used. Launched tokens are not counted, nor are fees owed to creators, the team, partners or referrers. Staking is the $FOBO paired with launched tokens, since $FOBO is the protocol token. Pools live in the Uniswap v4 PoolManager, so the listing is marked doublecounted.',
   start: '2026-10-26',
   robinhood: {
     tvl,
-    pool2,
+    staking,
   },
 }
