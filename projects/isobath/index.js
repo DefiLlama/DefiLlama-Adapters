@@ -21,8 +21,9 @@ async function tvl(api) {
 }
 
 async function borrowed(api) {
-  const debts = await api.multiCall({ abi: 'uint256:totalDebt', calls: markets.map(m => m.market) })
-  api.add(USDC, debts)
+  // permitFailure: a market not yet deployed at a historical block counts as zero debt; the others still count
+  const debts = await api.multiCall({ abi: 'uint256:totalDebt', calls: markets.map(m => m.market), permitFailure: true })
+  api.add(USDC, debts.map(d => d ?? 0))
 }
 
 module.exports = {
