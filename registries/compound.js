@@ -671,7 +671,8 @@ const configs = {
     klaytn: { comptroller: '0x2591d179a0B1dB1c804210E111035a3a13c95a48', cether: '0x2029f3E3C667EBd68b1D29dbd61dc383BdbB56e5' },
   },
   'aurumlend': {
-    arc: { comptroller: '0x966168Ecd30bf368acB7d18f1c64afEE34941233', }
+    arc: { comptroller: '0x966168Ecd30bf368acB7d18f1c64afEE34941233', },
+    robinhood: { comptroller:'0xdbDB6Ae4ACEe87D30772d1c62954443Fc70dfF80',cether:'0xFcB8D1A18717a3Bb2d9d6ebC27194ed4FF9A812c' }
   }
 }
 
