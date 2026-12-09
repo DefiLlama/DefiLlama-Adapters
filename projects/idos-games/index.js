@@ -9,8 +9,7 @@
 //
 // TVL is the network coin and stablecoins held by the platform's contracts:
 //   - RewardPool: game reward pools and player deposits; HolderStaking: staking rewards not yet claimed by holders;
-//     FeeSplitter: trading fees taken by the Uniswap v4 hooks and not yet paid out; CurvePool (when deployed):
-//     bonding-curve reserves;
+//     CurvePool (when deployed): bonding-curve reserves;
 //   - Solana: the platform_pool program (game pools and deposits) and the creator_hub program (creator and staker
 //     income of every launch, waiting to be claimed);
 //   - BNB Chain: the reserves of the first launchpad's bonding-curve pools.
@@ -19,6 +18,7 @@
 
 const ADDRESSES = require('../helper/coreAssets.json')
 const { get } = require('../helper/http')
+const { getConfig } = require('../helper/cache')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 const { sumTokens2: sumSolanaTokens, getConnection } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
@@ -43,27 +43,25 @@ const BSC_LEGACY_POOLS = [
   '0x85Ee4B62B3d6564aBcC7eFC65fA2aD9dB3a875d3',
 ]
 
-// The registry answers null for the first version that does not exist yet: that ends the walk. A failed request throws
-// (helper/http get), so a network or server error fails the run instead of silently dropping versions.
-const registryCache = {}
-function registryVersions(kind) {
-  if (!registryCache[kind]) {
-    registryCache[kind] = (async () => {
-      const versions = []
+// The registry answers null for the first version that does not exist yet: that ends the walk.
+// Wrapped in getConfig so a transient registry outage falls back to the last cached version list.
+async function registryVersions(kind) {
+  const versions = await getConfig(`idos-games/${kind}`, undefined, {
+    fetcher: async () => {
+      const res = []
       for (let v = FIRST_VERSION; v < FIRST_VERSION + MAX_VERSIONS; v++) {
         const config = await get(`${REGISTRY}/${kind}/${v}`)
         if (config === null || config === '' || config === 'null') break
         if (typeof config !== 'object') throw new Error(`idos-games: unexpected registry answer for ${kind}/${v}`)
-        versions.push(config)
+        res.push(config)
       }
-      if (!versions.length) throw new Error(`idos-games: registry ${kind} has no version ${FIRST_VERSION}`)
-      return versions
-    })().catch((e) => {
-      delete registryCache[kind]
-      throw e
-    })
-  }
-  return registryCache[kind]
+      if (!res.length) throw new Error(`idos-games: registry ${kind} has no version ${FIRST_VERSION}`)
+      return res
+    },
+  })
+  if (!Array.isArray(versions) || !versions.length)
+    throw new Error(`idos-games: registry ${kind} has no version ${FIRST_VERSION}`)
+  return versions
 }
 
 const isAddress = (a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a) && !/^0x0{40}$/.test(a)
@@ -75,7 +73,7 @@ async function evmTvl(api) {
   for (const version of await registryVersions('EvmChainConfigs')) {
     const c = version[chainId]
     if (!c) continue
-    for (const a of [c.platformPoolContractAddress, c.holderStakingContractAddress, c.feeSplitterContractAddress, c.curvePoolContractAddress])
+    for (const a of [c.platformPoolContractAddress, c.holderStakingContractAddress, c.curvePoolContractAddress])
       if (isAddress(a)) owners.add(a.toLowerCase())
     for (const t of [c.wrappedNativeTokenAddress, c.stableTokenAddress, ...(c.quoteTokens || []).map((q) => (typeof q === 'string' ? q : q?.address))])
       if (isAddress(t)) tokens.add(t.toLowerCase())
@@ -136,7 +134,7 @@ async function solanaTvl(api) {
 module.exports = {
   start: '2025-02-17', // first BNB Chain pool
   methodology:
-    'Network coins and stablecoins held by the platform contracts listed in its public registry (version 4 and later): game reward pools and player deposits (RewardPool on EVM, platform_pool on Solana), trading fees not yet paid out (FeeSplitter), staking rewards not yet claimed (HolderStaking), creator and staker income of Solana launches (creator_hub), and the reserves of the first bonding-curve pools on BNB Chain. Launched game tokens are not counted; DEX pool liquidity is counted by Uniswap v4 and Meteora.',
+    'Network coins and stablecoins held by the platform contracts listed in its public registry (version 4 and later): game reward pools and player deposits (RewardPool on EVM, platform_pool on Solana), staking rewards not yet claimed (HolderStaking), creator and staker income of Solana launches (creator_hub), and the reserves of the first bonding-curve pools on BNB Chain. Launched game tokens are not counted; DEX pool liquidity is counted by Uniswap v4 and Meteora.',
   solana: { tvl: solanaTvl },
 }
 
