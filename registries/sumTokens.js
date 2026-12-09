@@ -12156,6 +12156,19 @@ const configs = {
       ]
     },
   },
+  "cosmine": {
+    "start": "2026-12-08",
+    "methodology": "TVL counts the native HYPE held by the CosmineGame contract (HYPE deployed in open Orbits, unclaimed miner rewards and the Nebula Pot) and by the CosmRefinery (HYPE rewards not yet claimed by COSM lockers). Staking counts the COSM locked in the CosmRefinery.",
+    "elysium": {
+      "tvl": {
+        "owners": ["0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623", "0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5"],
+        "tokens": [ADDRESSES.null]
+      },
+      "staking": {
+        "__staking": ["0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5", "0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821"]
+      }
+    },
+  },
   "covo-v2": {
     "polygon": {
       "tvl": {
