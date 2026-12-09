@@ -2742,6 +2742,14 @@ const configs = {
       ]
     },
   },
+  "bower": {
+    "doublecounted": true,
+    "timetravel": false,
+    "methodology": "Counts Kamino SOL collateral tokens (kSOL) held in the Bower SOL vault. Underlying SOL is also counted in Kamino Lend TVL.",
+    "solana": {
+      "tokenAccounts": ["8BJNtr29pwD7MbuTEULj6983C7swFkbCKDU8SMzew78W"]
+    }
+  },
   "bowstop": {
     "robinhood": {
       "tvl": {
