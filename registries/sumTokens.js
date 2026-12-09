@@ -25050,7 +25050,7 @@ const configs = {
     },
   },
   "rubin": {
-    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges.",
+    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges, and USDT deposited through the tron bridge.",
     "arbitrum": {
       "owner": "0x26206BFdEE32128739f08Aa12f57505A3a4CcaaF",
       "tokens": [
@@ -25067,6 +25067,12 @@ const configs = {
       "owner": "0x902c48Ee25529Ac2C67F45B1Dfdf5E322798fCA2",
       "tokens": [
         ADDRESSES.polygon.USDC_CIRCLE
+      ]
+    },
+    "tron": {
+      "owner": "TG1Fj4g4a3L7yKgZ4EjaRQKQRGsJWfrCBt",
+      "tokens": [
+        ADDRESSES.tron.USDT
       ]
     }
   },
