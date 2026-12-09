@@ -8,7 +8,7 @@
 
 2. Once your adapter has been merged, it takes time to show on the UI. If more than 24 hours have passed, please let us know in Discord.
 3. Sorry, We no longer accept fetch adapter for new projects, we prefer the tvl to computed from blockchain data, if you have trouble with creating a the adapter, please hop onto our discord, we are happy to assist you.
-4. **For updating listing info** Please send a mail to metadata@defillama.com
+4. **For updating listing info** Please use Metadata corrections on your team page (https://defillama.com/protocol-correction), or send a mail to metadata@defillama.com
 5. Please do not add new npm dependencies, do not edit/push `pnpm-lock.yaml` file as part of your changes
 
 ---
@@ -40,11 +40,15 @@
 
 ##### Category (full list at https://defillama.com/categories) \*Please choose only one:
 
-##### Oracle Provider(s): Specify the oracle(s) used (e.g., Chainlink, Band, API3, TWAP, etc.):
-
-##### Implementation Details: Briefly describe how the oracle is integrated into your project:
-
-##### Documentation/Proof: Provide links to documentation or any other resources that verify the oracle's usage:
+##### Oracles (one entry per oracle, leave empty if none; roles explained at https://docs.llama.fi/list-your-project/submit-a-project#how-do-i-list-my-projects-oracles):
+<!--
+For each oracle:
+- Name: e.g. Chainlink, Pyth, RedStone, UMA
+- Role: Primary (secures >50% of TVL), Secondary (actively used, <50% of TVL), Fallback, Aggregator, RNG, PoR or Reference
+- Proof: links to docs, contract code or the oracle feed page showing it in use
+- Start/end date (optional, YYYY-MM-DD): when the project started or stopped using it
+- Chains (optional): only if it is used on some of the project's chains and not others
+-->
 
 ##### forkedFrom (Does your project originate from another project):
 

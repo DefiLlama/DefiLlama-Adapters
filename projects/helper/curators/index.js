@@ -4,7 +4,7 @@ const { leaveOutMorphoBadDebt } = require('./morpho-bad-debt')
 const { nullAddress } = require('../tokenMapping')
 const { multiCall } = require('../chain/starknet')
 const { bs58 } = require('@project-serum/anchor/dist/cjs/utils/bytes')
-const { getProvider, getConnection, } = require('../solana')
+const { getProvider, getConnection, getMultipleAccounts } = require('../solana')
 const kvaultIdl = require('../../gauntlet/kvault-idl.json')
 const { Program, BN } = require("@project-serum/anchor")
 const { PublicKey } = require("@solana/web3.js")
@@ -616,6 +616,31 @@ async function netCrossHoldings(api, issuers, holders) {
   })
 }
 
+// Upshift Solana Anchor VaultState layout (same as projects/upshift/index.js):
+// 8-byte discriminator, 5 pubkeys (deposit mint is pubkey #3), u32 withdrawal_fee,
+// then u64 local_aum and u64 deployed_aum.
+const UPSHIFT_SOLANA_PROGRAM = 'up12bytoZBmwofqsySf2uqKQ7zpfeKiAWwfvqzJjtRt'
+const UPSHIFT_VAULT_STATE_DISCRIMINATOR = Buffer.from([228, 196, 82, 165, 98, 210, 235, 152])
+const UPSHIFT_DEPOSIT_MINT_OFFSET = 8 + 32 * 3
+const UPSHIFT_LOCAL_AUM_OFFSET = 8 + 32 * 5 + 4
+const UPSHIFT_DEPLOYED_AUM_OFFSET = UPSHIFT_LOCAL_AUM_OFFSET + 8
+const UPSHIFT_MIN_VAULT_STATE_LEN = UPSHIFT_DEPLOYED_AUM_OFFSET + 8
+
+async function upshiftSolanaVaultTvl(api, vaults) {
+  const accounts = await getMultipleAccounts(vaults)
+  for (const account of accounts) {
+    if (!account?.data) continue
+    const data = account.data
+    if (!UPSHIFT_VAULT_STATE_DISCRIMINATOR.equals(data.subarray(0, 8))) continue
+    if (account.owner?.toString() !== UPSHIFT_SOLANA_PROGRAM) continue
+    if (data.length < UPSHIFT_MIN_VAULT_STATE_LEN) continue
+
+    const mint = new PublicKey(data.subarray(UPSHIFT_DEPOSIT_MINT_OFFSET, UPSHIFT_DEPOSIT_MINT_OFFSET + 32)).toString()
+    const total = data.readBigUInt64LE(UPSHIFT_LOCAL_AUM_OFFSET) + data.readBigUInt64LE(UPSHIFT_DEPLOYED_AUM_OFFSET)
+    if (total > 0n) api.add(mint, total.toString())
+  }
+}
+
 async function getCuratorTvl(api, vaults) {
 
   if (api.chain === 'solana') {
@@ -626,6 +651,10 @@ async function getCuratorTvl(api, vaults) {
 
     if (kaminoLendVaults.length > 0)
       await kaminoLendVaultTvl(api, { vaults: kaminoLendVaults })
+
+    const upshiftSolana = vaults.upshiftSolana ?? []
+    if (upshiftSolana.length > 0)
+      await upshiftSolanaVaultTvl(api, upshiftSolana)
 
     // Exponent strategy vaults, matched on their roles.curator key
     const exponentVaultCurators = vaults.exponentVaultCurators ?? []

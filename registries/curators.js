@@ -6,7 +6,7 @@ const { getCuratorExport } = require('../projects/helper/curators')
 const configs = {
   "kamui": {
     config: {
-      methodology: 'Counts the assets (totalAssets) held by the Kamui Stable, Balanced, Boosted and kGear vaults, ERC-4626 (ERC-7540) vaults on Lagoon infrastructure curated by Kamui. kGear is counted net of its Gearbox debt. Also counted under Lagoon.',
+      methodology: 'Counts the assets (totalAssets) held by the Kamui Stable, Balanced, Boosted, kGear and Pro (kPRO) vaults, ERC-4626 (ERC-7540) vaults on Lagoon infrastructure curated by Kamui. kGear is counted net of its Gearbox debt. Also counted under Lagoon.',
       start: '2026-08-27', // vaults redeployed through the Lagoon OptinProxyFactory
       blockchains: {
         ethereum: {
@@ -15,6 +15,7 @@ const configs = {
             '0xA5AE405242f42C47996a0C6857ff10a77F9bdeE6', // Lagoon: Kamui Balanced Vault (USDbl)
             '0x9E0DB8F43bb91e2148B0Db920E21370525CF3Aab', // Lagoon: Kamui Boosted Vault (USDbt)
             '0xe9Fc51dF9168361c9cF00383C644Ae9dcF2aD6b0', // Lagoon: Kamui kGear (leveraged, Gearbox)
+            '0x02BDd2C4fa030b97062C663f1b7EADdd7e6f3d36', // Lagoon: Kamui Pro Vault (kPRO)
           ],
         },
       }
@@ -264,6 +265,9 @@ const configs = {
           ],
         },
         base: {
+          morpho: [
+            '0x7d2dcd67245eC2b2f214c962e14DeB32a6Ca27Fe', // Wintermute USDC Select (Morpho V2)
+          ],
           erc4626: [
             '0x4855B2756910b7525d5b466292c394669eE74E7e', // Amazon SuperVault
             '0xC63374bf46d7a9654A96B14A3Dc363C92B26d5a3', // Meta SuperVault
@@ -692,7 +696,7 @@ const configs = {
   },
   "galaxy": {
     config: {
-      methodology: "TVL is calculated by summing the assets deposited in all Morpho vaults curated by Galaxy on each supported chain.",
+      methodology: "TVL is calculated by summing the assets deposited in all Morpho and Kamino vaults curated by Galaxy on each supported chain.",
       blockchains: {
         ethereum: {
           morphoVaultOwners: ["0x42D510eDeb9257f8D920d5B9f5109D95cB22419d"],
@@ -717,6 +721,11 @@ const configs = {
         robinhood: {
           morpho: [
             '0xd0dACE70434fF7567b108B5a8c2a36C150C830FE', // Galaxy USDG RH Stock Tokens (Morpho V2); curator "Galaxy Curation" per api.morpho.org
+          ],
+        },
+        solana: {
+          kaminoLendVaultAdmins: [
+            'FBDoY5b8euhZXRrgrQLPsTtep5V2z6v7J9pF2GzB4yJT', // Galaxy USDT & Galaxy USDC Kamino Lend vaults
           ],
         },
       },
@@ -785,12 +794,25 @@ const configs = {
   },
   "gamma-research": {
     config: {
-      methodology: 'TVL is the AUSD managed by the earnAUSD vault curated by Gamma Research, measured on Monad through the vault\'s getTotalAssets() value.',
+      methodology: 'Count all assets deposited in Upshift vaults curated by Gamma Research across Ethereum, Monad, and Solana.',
       start: '2025-11-24',
       blockchains: {
+        ethereum: {
+          upshiftV2: [
+            '0x3E4EF6Ccc7E4A045C9d3F48B08813D59Df14e256', // Upshift Gamma BTC Vault
+          ],
+          erc4626: [
+            '0x998D7b14c123c1982404562b68edDB057b0477cB', // Upshift Gamma USDC Vault
+          ],
+        },
         monad: {
           upshiftV2: [
             '0x36eDbF0C834591BFdfCaC0Ef9605528c75c406aA', // Upshift earnAUSD
+          ],
+        },
+        solana: {
+          upshiftSolana: [
+            'xxE8UeBpsKQN6njaUkCJfYH1W2QyQus7NAfVMXpcmbF', // Gamma Research USDC Vault (upGammaUSDC)
           ],
         },
       },
@@ -1060,6 +1082,10 @@ const configs = {
           symbiotic: [
             '0x35E44d92E8F738A272Bddbae53d1Dc9490e75Fe7',
           ],
+          midasTokens: [
+            '0x87c9053c819bb28e0d73d33059e1b3da80afb0cf', // Midas mRe7YIELD
+            '0x9fb442d6b612a6dcd2acc67bb53771ef1d9f661a', // Midas mRe7BTC
+          ],
         },
         base: {
           morphoVaultOwners: [
@@ -1071,6 +1097,9 @@ const configs = {
         optimism: {
           morphoVaultOwners: [
             '0xf86199f0D9F126CB548f4bc1756b6833121E132C', // Re7 WETH V2 initial owner
+          ],
+          midasTokens: [
+            '0xe7ba07519dfa06e60059563f484d6090dedf21b3', // Midas mRe7ETH
           ],
         },
         sonic: {
@@ -1148,6 +1177,9 @@ const configs = {
           eulerVaultOwners: [
             '0xE5EAE3770750dC9E9eA5FB1B1d81A0f9C6c3369c',
           ],
+          midasTokens: [
+            '0x0a72ed3c34352ab2dd912b30f2252638c873d6f0', // Midas mRe7YIELD
+          ],
         },
         linea: {
           eulerVaultOwners: [
@@ -1162,6 +1194,16 @@ const configs = {
         arc: {
           morpho: [
             '0xabb75DcDAC72ff9a4a3603119B1e6d060f212ECA', // Aerie x Plume USDC Core (Morpho V2)
+          ],
+        },
+        etlk: {
+          midasTokens: [
+            '0x733d504435a49fc8c4e9759e756c2846c92f0160', // Midas mRe7YIELD
+          ],
+        },
+        solana: {
+          kaminoLendVaults: [
+            'HJFEPRRRLBfJBfSJaC69r3nMYskViL9Yy1QLLAqjvnW', // Plume x Re7 USDC
           ],
         },
       }
@@ -1457,6 +1499,7 @@ const configs = {
             '0xbeef0016cb2Fd5C352ea7CA08a9f54739DFa7298', // Steakhouse Prime USDC
             '0xbeef0007d5A04246F5382957035Df34f7e82102e', // Steakhouse Prime USDC
             '0xbeef00be37BdE921BAE06fad223125BAB16c41D1', // Steakhouse Prime EURC
+            '0xbeeff419ECc98763045E0A26490b62aDfb9103C1', // Steakhouse High Yield USDC (Morpho V2)
           ],
         },
         xlayer: {

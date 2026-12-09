@@ -6,6 +6,7 @@ const ADDRESSES = require('../helper/coreAssets.json')
 const { getConfig } = require('../helper/cache')
 const bitcoinAddressBook = require('../helper/bitcoin-book/index.js')
 const { getCEXTokensOnBinanceOnChain } = require('../helper/utils/cex.js')
+const { addHypercoreBalances } = require('../helper/chain/hyperliquid')
 
 const ENDPOINT = "https://www.binance.com/bapi/apex/v1/public/apex/market/por/address"
 const LOCK_INFO_ENDPOINT = "https://www.binance.com/bapi/tokencanal/v2/tokencanal/lockinfo"
@@ -61,6 +62,10 @@ const binanceToDefillama = {
   SEIEVM: 'sei',
   XTZ: 'tezos',
   WLD: 'wc',
+  HYPE: 'hyperliquid',
+  PLUME: 'plume_mainnet',
+  BERA: 'berachain',
+  STABLE: 'stable',
 }
 
 const withdrawalAddresses = [
@@ -171,7 +176,7 @@ async function getOwners(api) {
     getConfig('binance-cex/lock-info', LOCK_INFO_ENDPOINT),
   ])
 
-  const evmChains = ['ethereum', 'bsc', 'celo', 'chz', 'polygon', 'arbitrum', 'arc', 'optimism', 'avax', 'fantom', 'base', 'era', 'manta', 'ronin', 'robinhood', 'op_bnb', 'scroll', 'sonic', 'plasma', 'klaytn','sei', 'kava', 'wc']
+  const evmChains = ['ethereum', 'bsc', 'celo', 'chz', 'polygon', 'arbitrum', 'arc', 'optimism', 'avax', 'fantom', 'base', 'era', 'manta', 'ronin', 'robinhood', 'op_bnb', 'scroll', 'sonic', 'plasma', 'klaytn','sei', 'kava', 'wc', 'hyperliquid', 'plume_mainnet', 'berachain', 'stable']
   const isEvm = evmChains.includes(chain)
 
   const contracts = data.data
@@ -209,6 +214,9 @@ const tvl = async (api) => {
   const { owners, wrappedTokens } = await getOwners(api)
   const binanceTokensOnChain = await getCEXTokensOnBinanceOnChain(chain)
   const options = buildConfig(chain, owners, binanceTokensOnChain, wrappedTokens)
+  const isCurrentRun = !api.timestamp || api.timestamp > Date.now() / 1e3 - 3600
+  if (chain === 'hyperliquid' && isCurrentRun)
+    await addHypercoreBalances({ api, owners, blacklistedTokens: options.blacklistedTokens })
 
   return await sumTokensExport(options)(api)
 }

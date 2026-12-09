@@ -1176,7 +1176,7 @@ module.exports = {
     "3AHghpZ5GAU7rjTXHv4Xmfe6BLavJxnzbo",
     "3Pr9uMzcEtmmCLShywSrsHq6Xqy9taEdXh",
   ],
-  circleBTC: [
+  circleBTCSeed: [
     // Reserve addresses published by Circle: https://www.circle.com/cirbtc
     '1F57JXMdM5xMogaiaVGCGqvKQfwMuwBZeb',
     '1HEp43tjgTrE21M7PEKrKE4gfkcGrtQ79T',
@@ -1299,3 +1299,5 @@ module.exports = {
 imports.forEach(([key, file]) => {
   module.exports[key] = require(file);
 });
+
+module.exports.circleBTC = () => fetchers.circleBTC(module.exports.circleBTCSeed);

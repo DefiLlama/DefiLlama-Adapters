@@ -29,6 +29,26 @@ const config = {
       // '0x876EabF441B2EE5B5b0554Fd502a8E0600950cFa', // Avalanche (old) hot wallet
     ]
   },
+  arbitrum: {
+    owners: [
+      '0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec', // Arbitrum hot wallet
+    ]
+  },
+  optimism: {
+    owners: [
+      '0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec', // Optimism hot wallet
+    ]
+  },
+  plasma: {
+    owners: [
+      '0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec', // Plasma hot wallet
+    ]
+  },
+  hyperliquid: {
+    owners: [
+      '0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec', // HyperEVM hot wallet
+    ]
+  },
   cardano: {
     owners: [
       'DdzFFzCqrhstFM5XQYA28G2ekCkvpb6bPdhUT5vcsZtqYT3i7wAtjNPCTEGNbUmgL4ym9udeV5k6Utc3vCmAbky6Bvda72r1SQknZH9L', //Cardano ADA hot wallet

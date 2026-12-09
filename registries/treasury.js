@@ -1490,6 +1490,12 @@ const configs = {
       resolveUniV3: true,
     },
   },
+  'treasury/chainlink': {
+    ethereum: {
+      owners: ['0x9A709B7B69EA42D5eeb1ceBC48674C69E1569eC6'], // Chainlink Reserve (RBACTimelock)
+      ownTokens: [ADDRESSES.ethereum.LINK],
+    },
+  },
   'treasury/chapool': {
     op_bnb: {
       tokens: [ADDRESSES.op_bnb.USDT],
@@ -3675,7 +3681,11 @@ const configs = {
         '0x232FB065D9d24c34708eeDbF03724f2e95ABE768',//SHEESHA
         '0x0d02755a5700414B26FF040e1dE35D337DF56218' //BEND
       ],
-      owners: ['0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c', '0xd65Fa54F8DF43064dfd8dDF223A446fc638800A9'],
+      owners: [
+        '0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c',
+        '0xd65Fa54F8DF43064dfd8dDF223A446fc638800A9',
+        '0x8B3f33234ABD88493c0Cd28De33D583B70beDe35', // Lido DAO Insurance Fund
+      ],
       ownTokens: [ADDRESSES.ethereum.LIDO],
     },
     solana: {
@@ -5712,7 +5722,12 @@ const configs = {
   },
   'treasury/spark': {
     ethereum: {
-      owners: ['0x3300f198988e4c9c63f75df86de36421f06af8c4'],
+      owners: [
+        '0x3300f198988e4c9c63f75df86de36421f06af8c4', // SPARK_PROXY
+        '0x92e4629a4510AF5819d7D1601464C233599fF5ec', // SPARK_FOUNDATION_MULTISIG
+        '0xEabCb8C0346Ac072437362f1692706BA5768A911', // SPARK_ASSET_FOUNDATION_MULTISIG
+        '0x089693eD9d9a5AC907Bd1a1565867646FFaabCd6', // SPARK_MID_TERM_TREASURY_MULTISIG
+      ],
       ownTokens: ['0xc20059e0317DE91738d13af027DfC4a50781b066'],
     },
   },
