@@ -33,6 +33,11 @@ const uniV2Configs = {
     methodology: 'Sum of token0 and token1 reserves in every Gerbami V2 factory pool on HyperEVM. LP receipts, wallet balances, bridge custody and external DEX pools are excluded. Tokens without DefiLlama prices remain unvalued; no quote-side doubling is used.',
     hyperliquid: '0xdf26F34f6908d534fBFD5933167adf538Db5087B',
   },
+  'mayaswap': {
+    start: '2026-11-14',
+    methodology: 'Value of the reserves in MayaSwap pools on MAYA CHAIN, discovered from the factory. Uses the standard core-asset reserve valuation.',
+    maya_l2: '0xcCf53469b5e4D83C057565661ACA919618F29EF6',
+  },
   'peddleswap-v2': {
     start: '2026-09-12',
     methodology: 'Value of reserves in PeddleSwap V2 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from each factory. Uses the standard core-asset reserve valuation.',
