@@ -36,10 +36,8 @@ async function tvl(api) {
     target: PAD, abi: ABIS.tokenAt, calls: Array.from({ length: count }, (_, i) => ({ params: [i] })),
   })
   const calls = tokens.map((token) => ({ params: [hex(token)] }))
-  const [launches, curves] = await Promise.all([
-    multiCall({ target: PAD, abi: ABIS.getLaunch, calls }),
-    multiCall({ target: PAD, abi: ABIS.getCurve, calls }),
-  ])
+  const launches = await  multiCall({ target: PAD, abi: ABIS.getLaunch, calls })
+  const curves = await multiCall({ target: PAD, abi: ABIS.getCurve, calls })
   curves.forEach((curve, i) => {
     if (BigInt(curve.migrated) === 1n) return
     if (BigInt(launches[i].quote) === BigInt(STARKPAD)) return

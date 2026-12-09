@@ -62,10 +62,8 @@ async function feeLockerPositions(api) {
   const count = Number(await call({ target: FEE_LOCKER, abi: ABIS.launchCount }))
   if (!count) return
   const calls = Array.from({ length: count }, (_, i) => ({ params: [i + 1] })) // launch ids start at 1
-  const [positions, states] = await Promise.all([
-    multiCall({ target: FEE_LOCKER, abi: ABIS.position, calls }),
-    multiCall({ target: FEE_LOCKER, abi: ABIS.positionState, calls }),
-  ])
+  const positions = await multiCall({ target: FEE_LOCKER, abi: ABIS.position, calls })
+  const states = await multiCall({ target: FEE_LOCKER, abi: ABIS.positionState, calls })
   const prices = await multiCall({
     target: CORE, abi: ABIS.poolPrice,
     calls: positions.map((p) => ({ params: [p.token0, p.token1, p.fee, p.tickSpacing, p.extension].map(hex) })),
