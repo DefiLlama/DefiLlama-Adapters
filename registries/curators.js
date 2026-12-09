@@ -1932,6 +1932,26 @@ const configs = {
       timetravel: false, // sui vaults are read at their latest state
     },
   },
+  "allez-labs": {
+    config: {
+      methodology: 'Counts the assets (AUM) of all Kamino Lend vaults whose vault admin is the Allez Labs Squads multisig, plus the AUM of active Exponent strategy vaults whose curator role is an Allez Labs multisig. The vaults deploy into Kamino Lend and Exponent, so these assets are also counted under those protocols.',
+      start: '2025-04-15', // Allez SOL and USDC Kamino vaults created
+      blockchains: {
+        solana: {
+          kaminoLendVaultAdmins: [
+            'A11EznxnJM3JrjUvAq16wqoVyPRNz522mdQm6mSmzMeR', // Allez Labs Squads multisig vault
+          ],
+          exponentVaultCurators: [
+            'A11EznxnJM3JrjUvAq16wqoVyPRNz522mdQm6mSmzMeR', // Allez Labs Squads multisig vault
+            '9dHdYtRv6tHDoBChKQFijyZiFKWhJrGeLFBf1HjDTefa', // Allez Labs multisig, OnRe Yield Plus vault
+          ],
+        },
+      },
+    },
+    _meta: {
+      timetravel: false, // both Kamino and Exponent vaults are read at their latest on-chain state
+    },
+  },
 }
 
 const allProtocols = {}
