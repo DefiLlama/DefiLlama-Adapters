@@ -1,3 +1,7 @@
+// Retain Base extUSD v1 for historical snapshots before the Arc listing.
+const extUsdCutover = Date.parse("2026-12-09") / 1000
+const extUsdV1 = "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1"
+
 const config = {
   ethereum: {
     v2: [
@@ -8,9 +12,13 @@ const config = {
   base: {
     v1: [
       "0xaf69Bf9ea9E0166498c0502aF5B5945980Ed1E0E", // Shift Paradex Liquid Token
-      "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1", // Shift Extended Basis USD
     ]
   }, 
+  arc: {
+    v2: [
+      "0x8e05816FfA5a3Db090464cE5d95De608E48c3F7C", // extUSD
+    ],
+  },
   arbitrum: {
     v1: [
       "0x956bdd9C18B786b082fd50C52722d254f0CB6964", // Shift Lighter LLP Wrapper
@@ -28,7 +36,11 @@ Object.keys(config).forEach(chain => {
   const { v1 = [], v2 = [] } = config[chain]
   module.exports[chain] = {
     tvl: async (api) => {
-      if (v1.length) api.add(v1, await api.multiCall({ abi: 'erc20:totalSupply', calls: v1 }))
+      const beforeExtUsdCutover = api.timestamp < extUsdCutover
+      if (chain === 'arc' && beforeExtUsdCutover) return
+
+      const v1Vaults = chain === 'base' && beforeExtUsdCutover ? [...v1, extUsdV1] : v1
+      if (v1Vaults.length) api.add(v1Vaults, await api.multiCall({ abi: 'erc20:totalSupply', calls: v1Vaults }))
       if (v2.length) await api.erc4626Sum2({ calls: v2 })
     },
   }
