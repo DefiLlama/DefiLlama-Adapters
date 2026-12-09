@@ -93,7 +93,11 @@ async function programAccounts(programId, name) {
   })
 }
 
+// the Solana helper reads balances at a past date (instead of live) when the run's timestamp is before today, UTC
+const isHistoricalRun = (api) => Boolean(api.timestamp) && api.timestamp < Math.floor(Date.now() / 86400000) * 86400
+
 async function solanaTvl(api) {
+  const historical = isHistoricalRun(api)
   const owners = new Set()
   const solOwners = new Set()
   for (const c of await registryVersions('SolanaConfig')) {
@@ -105,11 +109,14 @@ async function solanaTvl(api) {
     if (c.creatorHubProgramAddress) {
       // every launch (Meteora DBC and pump.fun) keeps its creator and staker income in token accounts of its PDA
       for (const { pubkey } of await programAccounts(c.creatorHubProgramAddress, 'Launch')) owners.add(pubkey.toBase58())
-      // a pump.fun launch also gets its bonding-curve creator fee as native lamports on the PumpLaunch PDA itself:
-      // count the lamports above the rent-exempt minimum (WSOL from the AMM sits on its token account, read below)
+      // a pump.fun launch also gets its bonding-curve creator fee as native lamports on the PumpLaunch PDA itself
+      // (WSOL from the AMM sits on its token account, read below). A live run counts the lamports above the
+      // rent-exempt minimum here; a historical run takes no live balance: the helper's historical path already reads
+      // the native SOL of every owner at that date.
       const rent = {}
       for (const { pubkey, account } of await programAccounts(c.creatorHubProgramAddress, 'PumpLaunch')) {
         owners.add(pubkey.toBase58())
+        if (historical) continue
         const size = account.data.length
         rent[size] ??= await getConnection().getMinimumBalanceForRentExemption(size)
         if (account.lamports > rent[size]) api.add(ADDRESSES.solana.SOL, account.lamports - rent[size])
