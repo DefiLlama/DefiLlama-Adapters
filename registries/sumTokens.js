@@ -12156,6 +12156,19 @@ const configs = {
       ]
     },
   },
+  "cosmine": {
+    "start": "2026-12-08",
+    "methodology": "TVL counts the native HYPE held by the CosmineGame contract (HYPE deployed in open Orbits, unclaimed miner rewards and the Nebula Pot) and by the CosmRefinery (HYPE rewards not yet claimed by COSM lockers). Staking counts the COSM locked in the CosmRefinery.",
+    "elysium": {
+      "tvl": {
+        "owners": ["0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623", "0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5"],
+        "tokens": [ADDRESSES.null]
+      },
+      "staking": {
+        "__staking": ["0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5", "0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821"]
+      }
+    },
+  },
   "covo-v2": {
     "polygon": {
       "tvl": {
@@ -16512,19 +16525,6 @@ const configs = {
       "tokens": [
         ADDRESSES.rari.USDC_e,
         ADDRESSES.idex.USDC
-      ]
-    },
-  },
-  "idos-games": {
-    "start": 1739826962,
-    "methodology": "We sum the native BNB balance held by protocol-owned contracts on BNB Chain. The adapter returns raw balances; DefiLlama handles pricing in USD.",
-    "bsc": {
-      "owners": [
-        "0xbb0Bb14102001763c5bB5C54c5CB2ED922303936",
-        "0x85Ee4B62B3d6564aBcC7eFC65fA2aD9dB3a875d3"
-      ],
-      "tokens": [
-        ADDRESSES.null
       ]
     },
   },
@@ -25076,7 +25076,7 @@ const configs = {
     },
   },
   "rubin": {
-    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges.",
+    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges, and USDT deposited through the tron bridge.",
     "arbitrum": {
       "owner": "0x26206BFdEE32128739f08Aa12f57505A3a4CcaaF",
       "tokens": [
@@ -25093,6 +25093,12 @@ const configs = {
       "owner": "0x902c48Ee25529Ac2C67F45B1Dfdf5E322798fCA2",
       "tokens": [
         ADDRESSES.polygon.USDC_CIRCLE
+      ]
+    },
+    "tron": {
+      "owner": "TG1Fj4g4a3L7yKgZ4EjaRQKQRGsJWfrCBt",
+      "tokens": [
+        ADDRESSES.tron.USDT
       ]
     }
   },
