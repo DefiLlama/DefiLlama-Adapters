@@ -1,4 +1,7 @@
+const ADDRESSES = require("../helper/coreAssets.json");
 const { sumTokens, queryContractWithAbi } = require("../helper/chain/elrond");
+const { addUniV3LikePosition } = require("../helper/unwrapLPs");
+const { i32BitsToNumber } = require("../helper/utils/tick");
 const JEWEL_ONEDEX_FARM_SC_ABI = require("./jewel-onedex-farm.abi.json");
 const sui = require("../helper/chain/sui");
 const { isOwnToken, mvxApi, getAshFarms, addAshFarmPosition } = require("./mvx");
@@ -69,14 +72,14 @@ const ABI_TYPES = {
 // ─── Sui constants ───
 
 // Cetus farm pools: [farmPoolId, cetusPoolId, coinTypeA, coinTypeB]
-const WUSDC = '0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN'
-const USDC = '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC'
-const SUI_TOKEN = '0x2::sui::SUI'
-const DEEP = '0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP'
+const WUSDC = ADDRESSES.sui.USDC
+const USDC = ADDRESSES.sui.USDC_CIRCLE
+const SUI_TOKEN = ADDRESSES.sui.SUI
+const DEEP = ADDRESSES.sui.DEEP
 const HIPPO = '0x8993129d72e733985f7f1a00396cbd055bad6f817fee36576ce483c8bbb8b87b::sudeng::SUDENG'
 const CETUS = '0x06864a6f921804860930db6ddbe2e16acdf8504495ea7481637a1c8b9a8fe54b::cetus::CETUS'
 const SCA = '0x7016aae72cfc67f2fadf55769c0a7dd54291a583b63051a5ed71081cce836ac6::sca::SCA'
-const WETH = '0xd0e89b2af5e4910726fbcd8b8dd37bb79b29e5f83f7491bca830e94f7f226d29::eth::ETH'
+const WETH = ADDRESSES.sui.ETH
 const NS = '0x5145494a5f5100e645e4b0aa950fa6b68f614e8c59e17bc5ded3495123a79178::ns::NS'
 
 const CETUS_FARMS = [
@@ -125,38 +128,9 @@ const EMBER_LOOP_VAULT = '0x93d1b8bb8e4c1debd62db8845c69d12dff7cf519f834166b378c
 const CURATED_USDC_VAULT = '0x95e2b7cab08907357b192722811f4dc8a9cc82f3d57df50a5168d9e1c0480ce1' // Curated USDC Vault: lends across NAVI/Scallop/Suilend
 
 
-// ─── CLMM math ───
-
-function parseI32Bits(field) {
-  if (field === undefined || field === null) return 0
-  const bits = typeof field === 'object' ? (field.fields?.bits ?? field.bits) : field
-  const val = BigInt(bits)
-  return Number(val >= 2n ** 31n ? val - 2n ** 32n : val)
-}
-
-function tickToSqrtPrice(tick) {
-  return Math.sqrt(Math.pow(1.0001, tick))
-}
-
-function getCoinAmountsFromPosition(liquidity, currentSqrtPriceX64, tickLowerBits, tickUpperBits) {
-  const currentSqrt = Number(currentSqrtPriceX64) / 2 ** 64
-  const sqrtLower = tickToSqrtPrice(parseI32Bits(tickLowerBits))
-  const sqrtUpper = tickToSqrtPrice(parseI32Bits(tickUpperBits))
-  const liq = Number(liquidity)
-  let amount0 = 0, amount1 = 0
-  if (currentSqrt <= sqrtLower) {
-    amount0 = liq * (1 / sqrtLower - 1 / sqrtUpper)
-  } else if (currentSqrt >= sqrtUpper) {
-    amount1 = liq * (sqrtUpper - sqrtLower)
-  } else {
-    amount0 = liq * (1 / currentSqrt - 1 / sqrtUpper)
-    amount1 = liq * (currentSqrt - sqrtLower)
-  }
-  return { amount0: Math.floor(Math.abs(amount0)), amount1: Math.floor(Math.abs(amount1)) }
-}
-
-
 // ─── Sui helpers ───
+
+const toI32 = (field) => i32BitsToNumber(typeof field === 'object' ? (field?.fields?.bits ?? field?.bits ?? 0) : (field ?? 0))
 
 // The farms hold their CLMM position in a Move `Option<T>`. The layout-based decoding of @defillama/sdk's Sui
 // helper drops the value of a populated Option (it returns `fields: {}`), so these objects are read with
@@ -169,19 +143,7 @@ function unwrapOption(option) {
   return Object.keys(inner).length ? inner : undefined
 }
 
-const typeArgs = (type) => typeArgsRaw(type).map(normalizeCoinType)
-const typeArgsRaw = (type) => {
-  const args = []
-  let depth = 0, cur = ''
-  for (const c of type.slice(type.indexOf('<') + 1, type.lastIndexOf('>'))) {
-    if (c === '<') depth++
-    if (c === '>') depth--
-    if (c === ',' && depth === 0) { args.push(cur.trim()); cur = ''; continue }
-    cur += c
-  }
-  if (cur.trim()) args.push(cur.trim())
-  return args
-}
+const typeArgs = (type) => sui.parseStructTag(type).typeParams.map(normalizeCoinType)
 
 // Coin types in the form DefiLlama prices them: `0x2::sui::SUI` for the framework, a full 64-hex address otherwise
 // (object types come back with leading zeros stripped, NAVI/Turbos store them without the 0x prefix)
@@ -225,10 +187,8 @@ const idle = (fields) => BigInt(fields.pending || 0) + BigInt(fields.buffer || 0
 
 async function suiFarmsTvl(api) {
   // Cetus CLMM farms
-  const [cetusFarms, cetusPools] = await Promise.all([
-    sui.getObjects(CETUS_FARMS.map(f => f[0]), { skipLayout: true }),
-    sui.getObjects(CETUS_FARMS.map(f => f[1])),
-  ])
+  const cetusFarms = await sui.getObjects(CETUS_FARMS.map(f => f[0]), { skipLayout: true })
+  const cetusPools = await sui.getObjects(CETUS_FARMS.map(f => f[1]))
   CETUS_FARMS.forEach(([, , coinA, coinB], i) => {
     const farm = cetusFarms[i]
     const pool = cetusPools[i]
@@ -238,18 +198,22 @@ async function suiFarmsTvl(api) {
     api.add(coinB, farm.fields.surplus_balance_b || 0)
     const pos = unwrapOption(farm.fields.cetus_position)
     if (pos?.liquidity && Number(pos.liquidity) > 0) {
-      const { amount0, amount1 } = getCoinAmountsFromPosition(pos.liquidity, pool.fields.current_sqrt_price, pos.tick_lower_index, pos.tick_upper_index)
-      api.add(coinA, amount0)
-      api.add(coinB, amount1)
+      addUniV3LikePosition({
+        api,
+        token0: coinA,
+        token1: coinB,
+        liquidity: Number(pos.liquidity),
+        tickLower: toI32(pos.tick_lower_index),
+        tickUpper: toI32(pos.tick_upper_index),
+        tick: toI32(pool.fields.current_tick_index),
+      })
     }
   })
 
   // Turbos CLMM farms. The farm holds a Turbos position NFT, which only references the Position object
   // (liquidity and ticks live there) and carries the pair's coin types.
-  const [turbosFarms, turbosPools] = await Promise.all([
-    sui.getObjects(TURBOS_FARMS.map(f => f[0]), { skipLayout: true }),
-    sui.getObjects(TURBOS_FARMS.map(f => f[1])),
-  ])
+  const turbosFarms = await sui.getObjects(TURBOS_FARMS.map(f => f[0]), { skipLayout: true })
+  const turbosPools = await sui.getObjects(TURBOS_FARMS.map(f => f[1]))
   const nfts = turbosFarms.map(farm => unwrapOption(farm?.fields?.turbos_position_nft))
   const positionIds = nfts.map(nft => nft?.position_id).filter(Boolean)
   const positions = positionIds.length ? await sui.getObjects(positionIds) : []
@@ -263,9 +227,15 @@ async function suiFarmsTvl(api) {
     if (position && Number(position.liquidity) > 0) {
       const coinA = normalizeCoinType(nft.coin_type_a?.fields?.name ?? nft.coin_type_a?.name ?? nft.coin_type_a)
       const coinB = normalizeCoinType(nft.coin_type_b?.fields?.name ?? nft.coin_type_b?.name ?? nft.coin_type_b)
-      const { amount0, amount1 } = getCoinAmountsFromPosition(position.liquidity, pool.fields.sqrt_price, position.tick_lower_index, position.tick_upper_index)
-      api.add(coinA, amount0)
-      api.add(coinB, amount1)
+      addUniV3LikePosition({
+        api,
+        token0: coinA,
+        token1: coinB,
+        liquidity: Number(position.liquidity),
+        tickLower: toI32(position.tick_lower_index),
+        tickUpper: toI32(position.tick_upper_index),
+        tick: toI32(pool.fields.tick_current_index),
+      })
     }
     // rewards collected for the farm's users and not compounded yet (protocol_assets are fees, not user funds)
     await addBagBalances(api, farm.fields.compounding_assets)
@@ -370,9 +340,12 @@ async function elrondTvl(api) {
   await flashMintFarms(api)
   // idle liquidity of the farms' lending pool and of the money markets; JewelSwap's own tokens are left out
   const owners = [LENDING_POOL_FARMS, JEWEL_GLOBAL_POOL_SC_ADDRESS, JEWEL_BORROW_SC_ADDRESS]
-  const held = await Promise.all(owners.map(owner => mvxApi(`/accounts/${owner}/tokens?size=1000&fields=identifier`)))
-  const ownTokens = [...new Set(held.flat().map(t => t.identifier).filter(isOwnToken))]
-  return sumTokens({ owners, balances: api.getBalances(), blacklistedTokens: ownTokens })
+  const ownTokensSet = new Set()
+  for (const owner of owners) {
+    const held = await mvxApi(`/accounts/${owner}/tokens?size=1000&fields=identifier`)
+    for (const t of held) if (isOwnToken(t.identifier)) ownTokensSet.add(t.identifier)
+  }
+  return sumTokens({ owners, balances: api.getBalances(), blacklistedTokens: [...ownTokensSet] })
 }
 
 // Leveraged AshSwap farms: each farm keeps one farm-token position, converted to LP and then to the pool's tokens
@@ -400,8 +373,10 @@ async function oneDexFarm(api) {
 // Hatom farms: user deposits supplied to Hatom's money markets, net of any Hatom debt
 async function hatomFarms(api) {
   const farms = await queryContractWithAbi({ target: JEWEL_HATOM_FARM_SC_ADDRESS, funcName: 'viewFarms', outputType: 'List<HatomFarmContext>', abiTypes: ABI_TYPES })
-  for (const farm of farms)
+  for (const farm of farms) {
+    if (isOwnToken(farm.hatom_base_token_id)) continue
     api.add(farm.hatom_base_token_id, (BigInt(farm.hatom_base_supply_amount) - BigInt(farm.hatom_base_debt_amount)).toString())
+  }
 }
 
 // Flash-mint farms: the base asset supplied to Hatom, minus the part that was bought with flash-minted JWLEGLD/JWLUSD

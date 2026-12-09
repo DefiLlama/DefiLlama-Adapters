@@ -1,5 +1,5 @@
 const ADDRESSES = require('../helper/coreAssets.json')
-const { getTokenData, queryContractWithAbi } = require('../helper/chain/elrond')
+const { getTokenData, getNFTs, queryContractWithAbi } = require('../helper/chain/elrond')
 const { nullAddress } = require('../helper/tokenMapping')
 const { isOwnToken, mvxApi, getAshFarms, addAshFarmPosition } = require('../jewelswap-lev-farming/mvx')
 const sui = require('../helper/chain/sui')
@@ -121,10 +121,8 @@ async function elrondTvl(api) {
   }
 
   // JWLUSD: the USDC/USDT it holds in Hatom (the JWLUSD supply is not used, it is largely flash-minted)
-  const [stableCommon, stableStats] = await Promise.all([
-    query(JEWEL_STABLECOIN_SC_ADDRESS, 'viewCommonContext', 'StableCommonContext'),
-    query(JEWEL_STABLECOIN_SC_ADDRESS, 'viewStatsContext', 'StableStatsContext'),
-  ])
+  const stableCommon = await query(JEWEL_STABLECOIN_SC_ADDRESS, 'viewCommonContext', 'StableCommonContext')
+  const stableStats = await query(JEWEL_STABLECOIN_SC_ADDRESS, 'viewStatsContext', 'StableStatsContext')
   stableCommon.hatom_base_token_ids.forEach((token, i) => api.add(token, stableStats.hatom_base_current_reserves[i]))
   await addDerivativeReserves(api, JEWEL_STABLECOIN_SC_ADDRESS)
 
@@ -137,11 +135,9 @@ async function elrondTvl(api) {
 
 // Liquid tokens and AshSwap farm/LP positions held by a JewelSwap contract, JewelSwap's own tokens excluded
 async function addDerivativeReserves(api, owner) {
-  const [tokens, nfts, farms] = await Promise.all([
-    mvxApi(`/accounts/${owner}/tokens?size=1000`),
-    mvxApi(`/accounts/${owner}/nfts?size=1000&type=MetaESDT`),
-    getAshFarms(api),
-  ])
+  const tokens = await mvxApi(`/accounts/${owner}/tokens?size=1000`)
+  const nfts = await getNFTs(owner)
+  const farms = await getAshFarms(api)
   const lpTokens = new Set(farms.map(f => f.lp_token_id))
   const farmTokens = new Set(farms.map(f => f.farm_token_id))
   for (const { identifier, balance } of tokens) {
@@ -158,6 +154,7 @@ async function radixTvl(api) {
 }
 
 module.exports = {
+  timetravel: false,
   doublecounted: true,
   elrond: { tvl: elrondTvl },
   sui: { tvl: suiTvl },

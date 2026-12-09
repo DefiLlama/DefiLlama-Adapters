@@ -66,10 +66,8 @@ async function addAshLpUnderlying(api, { lpToken, lpAmount, pool, tokens, filter
   if (lpAmount === 0n) return
   const lpCache = cacheFor(api).lp
   if (!lpCache[lpToken]) lpCache[lpToken] = (async () => {
-    const [lp, reserves] = await Promise.all([
-      mvxApi(`/tokens/${lpToken}`),
-      mvxApi(`/accounts/${pool}/tokens?identifiers=${tokens.join(',')}&size=${tokens.length}`),
-    ])
+    const lp = await mvxApi(`/tokens/${lpToken}`)
+    const reserves = await mvxApi(`/accounts/${pool}/tokens?identifiers=${tokens.join(',')}&size=${tokens.length}`)
     const supply = BigInt(lp.initialMinted || 0) + BigInt(lp.minted || 0) - BigInt(lp.burnt || 0)
     return { supply, reserves }
   })()
