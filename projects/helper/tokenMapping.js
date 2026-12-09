@@ -42,6 +42,12 @@ const ibcMappings = {
 }
 
 const fixBalancesTokens = {
+  // MAYA CHAIN (Arbitrum Orbit L2, chain 6292, gas token M3G): USDT and WETH are the canonical
+  // Arbitrum token-bridge copies (l1Address() = Ethereum USDT / WETH); the coins service has no price for them yet.
+  maya_l2: {
+    '0x2ee3d84dd7ed330f23661fde8525776aef4b32b4': { coingeckoId: 'tether', decimals: 6 },
+    '0x7fb64874c6be76283565f4c0ae8de6cd6f8682df': { coingeckoId: 'ethereum', decimals: 18 },
+  },
   // OmniCoin L1 (chain 88008): USDC arrives as an ICTT ERC20TokenRemote minted
   // 1:1 against collateral on Avalanche; the coins service has no price for the
   // bridged address on this chain.
