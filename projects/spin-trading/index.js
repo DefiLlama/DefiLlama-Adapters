@@ -12,6 +12,7 @@ const SPIN = '0x4497957BacC03d67012DEc81b27FAECe952b1111'
 const SPIN_COINGECKO_ID = 'spin-2'
 const GUARDS = [
   '0xC82694a63cCf7b65d911d2Ad132159f8506d439b', // SpinBotGuard
+  '0x70c16Ad7CEB4c16826e6679793Dec747100ae5f8', // SpinBotGuardV2
 ]
 
 async function tvl(api) {
