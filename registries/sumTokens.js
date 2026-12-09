@@ -16704,6 +16704,32 @@ const configs = {
       ]
     },
   },
+  "inolotto": {
+    "methodology": "TVL is the value of the prize pools held by the five InoLotto draw contracts on Cronos (INO, XTC, CANDY, CRO and BTC lotteries): each contract holds the reward token it pays to winners, plus ticket payments not yet distributed. Protocol revenue and treasury holdings are not counted.",
+    "start": "2026-11-15",
+    "cronos": {
+      "tvl": {
+        "owners": [
+          "0x4d1538d35F0bc27c57Ee4f3B45aa2e2D9127763B",
+          "0x2Cf9568DD9CbDb34AD4F5f254166BA756602AD57",
+          "0x62C308452Cf2F5Fc3989B16FbFC2D8Ddf2553156",
+          "0x5B2dD7cb6262AFFAA642B192E2cCB2394d78a351"
+        ],
+        "tokens": [
+          ADDRESSES.null,
+          "0xe45Fe733bC8617FA6Dac8437Fc44B5ffFA949991",
+          "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977",
+          "0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23",
+          "0x062E66477Faf219F25D27dCED647BF57C3107d52",
+          "0x3D7F2C478aAfdB65542BCB44bCeeC05849999d2D"
+        ]
+      },
+      "staking": {
+        "owner": "0x61185B947AE741b5980225e1Eee03CA3182EDCb6", // INO lottery
+        "tokens": ["0x025f1575908d85815198390B2e5366FE754F8207"] // INO
+      }
+    },
+  },
   "inovaults": {
     "methodology": "TVL is the value of every VVS V3 concentrated-liquidity position held by the InoVaults vault and custody contracts on Cronos, unwrapped to underlying token amounts at the current pool tick. Those positions are the prize pools: the pool of each open vault, and the pool of a vault already won whose position has not yet been released to its winner. Protocol fees and treasury holdings are not counted.",
     "doublecounted": true,
