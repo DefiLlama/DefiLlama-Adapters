@@ -16528,19 +16528,6 @@ const configs = {
       ]
     },
   },
-  "idos-games": {
-    "start": 1739826962,
-    "methodology": "We sum the native BNB balance held by protocol-owned contracts on BNB Chain. The adapter returns raw balances; DefiLlama handles pricing in USD.",
-    "bsc": {
-      "owners": [
-        "0xbb0Bb14102001763c5bB5C54c5CB2ED922303936",
-        "0x85Ee4B62B3d6564aBcC7eFC65fA2aD9dB3a875d3"
-      ],
-      "tokens": [
-        ADDRESSES.null
-      ]
-    },
-  },
   "igra-attestation": {
     "methodology": "Counts IGRA tokens locked by attesters in the Attestation Diamond contract on the Igra chain. Attesters lock IGRA for a 6-month period as a security deposit for state validation; deposits can be slashed.",
     "igra": {
