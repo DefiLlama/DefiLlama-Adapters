@@ -457,7 +457,8 @@ const config = {
   "aleo": {
     "owners": [
       "aleo1svz4av4u2fazqse02mkq9x26602hncucnp27ujuucha5c9a7j5qq2nklgu",
-      "aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07"
+      "aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07",
+      "aleo10rh5ssy6d30nmujwjl6643kzyp2ckvhj6jhl9e4tefttw58hmgyq2kntqg"
     ]
   },
   "casper": {
@@ -2150,7 +2151,10 @@ const earnStakers = {
  */
 const earnOnlyOwners = {
   starknet: ['0x003cb9938085c5b9f15a02c46ec8eadfe9c418ba49290c02d77187fb0d5f142a'],
-  aleo: ['aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07'],
+  aleo: [
+    'aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07',
+    'aleo10rh5ssy6d30nmujwjl6643kzyp2ckvhj6jhl9e4tefttw58hmgyq2kntqg',
+  ],
   neo3: ['NKvKqGs9yPGct37ybza71DsgLSPAKn34ko'],
   cardano: [
     'addr1q9lqxlvk2dk8sffhr56gc4c4lckpv56l4r7wwh474caywurve9ssnt966vmezsfsppfm5sxgu5sqxacp8t7kpjzp9yxqn24ckj',
