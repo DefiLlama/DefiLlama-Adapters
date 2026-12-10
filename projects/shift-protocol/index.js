@@ -1,5 +1,5 @@
-// Retain Base extUSD v1 for historical snapshots before the Arc listing.
-const extUsdCutover = Date.parse("2026-12-09") / 1000
+const extUsdArcStart = Date.parse("2026-12-04") / 1000
+const extUsdBaseCutoff = Date.parse("2026-12-09") / 1000
 const extUsdV1 = "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1"
 const extUsdV2 = "0x8e05816FfA5a3Db090464cE5d95De608E48c3F7C"
 
@@ -28,7 +28,7 @@ module.exports = {
   methodology: 'TVL for v1 vaults is calculated by summing total supply of shares distributed to depositors and multiplied by their share price (comprehensive of profit and loss). v2 vaults use totalAssets(). Arc extUSD also includes USDC deposits awaiting settlement.',
   arc: {
     tvl: async (api) => {
-      if (api.timestamp < extUsdCutover) return
+      if (api.timestamp < extUsdArcStart) return
 
       // Settlement removes pending assets and mints shares included in totalAssets().
       // Read both at the same block so the settlement is reflected in both or neither.
@@ -47,7 +47,7 @@ Object.keys(config).forEach(chain => {
   const { v1 = [], v2 = [] } = config[chain]
   module.exports[chain] = {
     tvl: async (api) => {
-      const v1Vaults = chain === 'base' && api.timestamp < extUsdCutover ? [...v1, extUsdV1] : v1
+      const v1Vaults = chain === 'base' && api.timestamp < extUsdBaseCutoff ? [...v1, extUsdV1] : v1
       if (v1Vaults.length) api.add(v1Vaults, await api.multiCall({ abi: 'erc20:totalSupply', calls: v1Vaults }))
       if (v2.length) await api.erc4626Sum2({ calls: v2 })
     },
