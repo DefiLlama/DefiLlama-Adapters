@@ -6,8 +6,8 @@ const { sumTokens2 } = require('../helper/solana')
 // assets sit inside it, so a new pool is a new address here and nothing else.
 const VAULTS = {
   base: [
-    '0xF0cE54781BC29B1FF60915d006628ffeDB5b093C', // MSFT
-    '0xaE2746ec22EF9D5821B29AD201fCabcDd5ACF0ea', // NVDA
+    '0xbdE9A67503AbF98cE4ac27383fD73487A2e00158', // MSFT
+    '0x2D5cf1c6337443AAAa349119A2FAA9e719f566E3', // NVDA
   ],
   arbitrum: [
     '0xE078943a7C021b5d9ADCD94F2bC3A52C8fa26FE6', // WETH
@@ -18,13 +18,9 @@ const VAULTS = {
   monad: [
     '0x80669f196620597AC5740416CB85754761Ccb786', // aprMON
   ],
-  // Robinhood Chain (4663): @defillama/sdk has no RPC provider for it yet, so
-  // multicall on this chain returns null and fails the whole adapter. The vault
-  // is live at the address below; re-enable the VAULTS entry and the export in
-  // module.exports as soon as the SDK lists chain 4663 in providers.json.
-  // robinhood: [
-  //   '0xa639fB9C115E0C7f71119137e69080B6472526F9', // SPY
-  // ],
+  robinhood: [
+    '0xa639fB9C115E0C7f71119137e69080B6472526F9', // SPY
+  ],
 }
 
 // Solana: each pool's `asset_vault` holds the base asset. Reading the token
@@ -35,16 +31,16 @@ const SOLANA_ASSET_VAULTS = [
 ]
 
 const navTvl = (vaults) => async (api) => {
-  const navs = await api.multiCall({ abi: 'uint256:nav', calls: vaults })
+  const navs = await api.multiCall({ abi: 'uint256:nav', calls: vaults, permitFailure: true, excludeFailed: true })
   navs.forEach((nav) => api.addUSDValue(Number(nav) / 1e18))
 }
 
 // Solana token accounts are passed as owners; the helper reads the mint of each
 // and sums the balances, so USDC counts as USDC without us naming the mint.
-const solanaTvl = async (api) => {
-  const res = await sumTokens2({ tokenAccounts: SOLANA_ASSET_VAULTS })
-  return res
-}
+// `api` must be forwarded: without it the helper skips the historical branch
+// and a request for a past timestamp would receive today's balance.
+const solanaTvl = (api) =>
+  sumTokens2({ api, tokenAccounts: SOLANA_ASSET_VAULTS })
 
 module.exports = {
   methodology:
@@ -57,6 +53,7 @@ module.exports = {
   arbitrum: { tvl: navTvl(VAULTS.arbitrum) },
   hyperliquid: { tvl: navTvl(VAULTS.hyperliquid) },
   monad: { tvl: navTvl(VAULTS.monad) },
+  robinhood: { tvl: navTvl(VAULTS.robinhood) },
   solana: { tvl: solanaTvl },
   ton: {
     tvl: sumTokensExport({
