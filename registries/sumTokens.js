@@ -18916,6 +18916,16 @@ const configs = {
       ]
     },
   },
+  "mnx": {
+    "methodology": "Counts the USDm collateral deposited by traders in the MNX MarginBank contract",
+    "start": "2026-06-13",
+    "megaeth": {
+      "owner": "0xfDd082882CF346751f56e8441FBBaDfFA476d6Fa",
+      "tokens": [
+        ADDRESSES.megaeth.USDm
+      ]
+    },
+  },
   "mobius": {
     "celo": {
       "tokensAndOwners": [
