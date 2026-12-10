@@ -41682,6 +41682,10 @@ const configs = {
       ]
     },
   },
+  "xclear": {
+    methodology: 'Counts the USDT held on BNB Chain by the XClear CustodyVault contract (user deposits). The treasury is tracked separately and not counted. The DepositRouter is a pass-through and is not counted.',
+    bsc: { owner: "0xaEc03A13FFC9DA60b2fD986A62E989d24cD3beDC", token: ADDRESSES.bsc.USDT}
+  },
   "xsigma": {
     "methodology": "Counts tvl of Stablecoins(USDC, DAI and USDT) deposited through SigThreePoolContract Contract",
     "ethereum": {

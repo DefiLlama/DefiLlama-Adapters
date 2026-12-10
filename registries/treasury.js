@@ -5408,6 +5408,9 @@ const configs = {
       owners: ['0xe126b3E5d052f1F575828f61fEBA4f4f2603652a'],
     },
   },
+  'treasury/xclear': {
+    bsc: { owners: ['0x7042141b22f5d44c974729847f22b3ff8616b6c2'], tokens: [ADDRESSES.bsc.USDT], fetchCoValentTokens: false}
+  },
   'treasury/rezerve': {
     sonic: {
       tokens: [
