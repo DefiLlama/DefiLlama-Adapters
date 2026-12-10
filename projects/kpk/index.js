@@ -5,7 +5,8 @@ const { dydxLiveTvl, dydxHistoricalTvl } = require("./dydx")
 
 // ---- Minimal ABIs / constants from Gearbox v3.1 adapter ----
 const DEFILLAMA_COMPRESSOR_V310 = "0x81cb9eA2d59414Ab13ec0567EFB09767Ddbe897a"
-const ETH_ALPHA_SAFE = "0x99b9F5F24205Cb88E33b1CC72008f644Fc23768b" // ETH Alpha Fund Portfolio Safe
+const ETH_ALPHA_SAFE = "0x99b9F5F24205Cb88E33b1CC72008f644Fc23768b" // ETH Alpha Fund (v1) Portfolio Safe
+const ETH_ALPHA_V2_SAFE = "0xE21A7cb34d32a5d3493ddf61eF4Ba4Ee7643bB5c" // ETH Alpha Fund v2 (kETH) Portfolio Safe
 const USD_ALPHA_SAFE = "0x38F6a1B46144fAEe6a6D9F79D8dE264C18e23848" // USD Alpha Fund Portfolio Safe
 const XAUT_CARRY_SAFE = "0x67269455871526A052cA89329218a41e810Ecc15" // XAUt Carry Fund Portfolio Safe
 const WBTC_CARRY_SAFE = "0x0295E5d0530C23E560CdbFc097C488a0A0D7752D" // WBTC Carry Fund Portfolio Safe
@@ -174,7 +175,7 @@ async function getAlephVaultTvl(api, vaults) {
 }
 
 // ---- kpk Fund (OIV) TVL via DeBank ----
-const OIV_SAFES = [ETH_ALPHA_SAFE, USD_ALPHA_SAFE, XAUT_CARRY_SAFE, WBTC_CARRY_SAFE, CBBTC_CARRY_SAFE, RH_USD_SAFE, RH_SPY_SAFE, RH_ETH_USD_SAFE]
+const OIV_SAFES = [ETH_ALPHA_SAFE, ETH_ALPHA_V2_SAFE, USD_ALPHA_SAFE, XAUT_CARRY_SAFE, WBTC_CARRY_SAFE, CBBTC_CARRY_SAFE, RH_USD_SAFE, RH_SPY_SAFE, RH_ETH_USD_SAFE]
 const OIV_CHAINS = ['ethereum', 'arbitrum', 'base', 'xdai', 'robinhood']
 
 // ---- Zodiac-managed Safes (Institutional vertical) TVL via DeBank ----
