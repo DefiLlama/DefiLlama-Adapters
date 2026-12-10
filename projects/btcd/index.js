@@ -99,6 +99,7 @@ const idleTokens = [
   '0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29', // frxUSD
   '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', // PYUSD
   '0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b', // syrupUSDC
+  '0x8236a87084f8B84306f72007F36F2618A5634494', // LBTC
 ];
 
 // Morpho Blue uses virtual offsets on share<->asset conversion to prevent
@@ -276,8 +277,10 @@ async function readFluidPositions(api, strategies, skip) {
   const nfts = strategies.flatMap((s) => s.nftIds.map((nftId) => ({ s, nftId })));
   if (!nfts.length) return;
   const byNft = nfts.map(({ nftId }) => ({ target: FLUID_VAULT_RESOLVER, params: [nftId] }));
-  const vaults = await api.multiCall({ abi: abi.fluidVaultOf, calls: byNft, permitFailure: true });
-  const positions = await api.multiCall({ abi: abi.fluidPosition, calls: byNft, permitFailure: true });
+  const [vaults, positions] = await Promise.all([
+    api.multiCall({ abi: abi.fluidVaultOf, calls: byNft, permitFailure: true }),
+    api.multiCall({ abi: abi.fluidPosition, calls: byNft, permitFailure: true }),
+  ]);
 
   const uniqueVaults = [...new Set(vaults.filter(Boolean))];
   const constants = await api.multiCall({ abi: abi.fluidSmartVaultConstants, calls: uniqueVaults, permitFailure: true });
@@ -295,6 +298,10 @@ async function readFluidPositions(api, strategies, skip) {
     if (!isT2(c)) return skip(s, `Fluid NFT ${nftId} is not in a T2 vault`);
     const dexState = dexStateOf[c.supply];
     if (!dexState) return skip(s);
+    // The DEX resolver returns zero reserves instead of reverting when its
+    // reserve read fails; valuing on them would count the debt alone.
+    if (BigInt(dexState.totalSupplyShares) > 0n && BigInt(dexState.token0PerSupplyShare) === 0n && BigInt(dexState.token1PerSupplyShare) === 0n)
+      return skip(s, `Fluid DEX ${c.supply} returned no reserves`);
     const shares = BigInt(position.supply);
     s.fluid.push(
       [c.supplyToken.token0, (shares * BigInt(dexState.token0PerSupplyShare)) / FLUID_SHARE_SCALE],
