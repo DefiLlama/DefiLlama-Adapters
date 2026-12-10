@@ -129,6 +129,7 @@ const abi = {
   morphoMarketParams: 'function idToMarketParams(bytes32 id) view returns (address loanToken, address collateralToken, address oracle, address irm, uint256 lltv)',
   fluidNftIdsOf: 'function positionsNftIdOfUser(address user) view returns (uint256[])',
   fluidVaultOf: 'function vaultByNftId(uint256 nftId) view returns (address)',
+  fluidVaultType: 'function getVaultType(address vault) view returns (uint256)',
   // only the first returned struct (the position) is decoded
   fluidPosition: 'function positionByNftId(uint256 nftId) view returns ((uint256 nftId, address owner, bool isLiquidated, bool isSupplyPosition, int256 tick, uint256 tickId, uint256 beforeSupply, uint256 beforeBorrow, uint256 beforeDustBorrow, uint256 supply, uint256 borrow, uint256 dustBorrow))',
   fluidSmartVaultConstants: 'function constantsView() view returns ((address liquidity, address factory, address operateImplementation, address adminImplementation, address secondaryImplementation, address deployer, address supply, address borrow, (address token0, address token1) supplyToken, (address token0, address token1) borrowToken, uint256 vaultId, uint256 vaultType, bytes32 supplyExchangePriceSlot, bytes32 borrowExchangePriceSlot, bytes32 userSupplySlot, bytes32 userBorrowSlot))',
@@ -269,7 +270,8 @@ async function addStrategyPositions(api, strategies) {
  * Stores each strategy's Fluid T2 vault positions on it as `fluid`, a list of
  * [token, amount] holdings: every NFT's collateral shares converted to the
  * DEX's two tokens at the DEX's per-share amounts, and its debt as a negative
- * amount of the borrowed token. A reverting read or a non-T2 vault skips the
+ * amount of the borrowed token. An NFT in a vault that is not T2 is left out,
+ * since anyone can transfer one to the manager. A reverting read skips the
  * strategy.
  */
 async function readFluidPositions(api, strategies, skip) {
@@ -282,20 +284,28 @@ async function readFluidPositions(api, strategies, skip) {
     api.multiCall({ abi: abi.fluidPosition, calls: byNft, permitFailure: true }),
   ]);
 
+  // The resolver's getVaultType knows every Fluid vault's type, including
+  // vaults that have no constantsView of the T2 shape.
   const uniqueVaults = [...new Set(vaults.filter(Boolean))];
-  const constants = await api.multiCall({ abi: abi.fluidSmartVaultConstants, calls: uniqueVaults, permitFailure: true });
-  const constantsOf = Object.fromEntries(uniqueVaults.map((vault, i) => [vault, constants[i]]));
+  const types = await api.multiCall({ target: FLUID_VAULT_RESOLVER, abi: abi.fluidVaultType, calls: uniqueVaults, permitFailure: true });
+  const typeOf = Object.fromEntries(uniqueVaults.map((vault, i) => [vault, types[i]]));
+  const isT2 = (vault) => BigInt(typeOf[vault]) === FLUID_VAULT_TYPE_T2;
 
-  const isT2 = (c) => c && BigInt(c.vaultType) === FLUID_VAULT_TYPE_T2;
-  const dexes = [...new Set(constants.filter(isT2).map((c) => c.supply))];
+  const t2Vaults = uniqueVaults.filter((vault) => typeOf[vault] != null && isT2(vault));
+  const constants = await api.multiCall({ abi: abi.fluidSmartVaultConstants, calls: t2Vaults, permitFailure: true });
+  const constantsOf = Object.fromEntries(t2Vaults.map((vault, i) => [vault, constants[i]]));
+
+  const dexes = [...new Set(constants.filter(Boolean).map((c) => c.supply))];
   const dexStates = await api.multiCall({ target: FLUID_DEX_RESOLVER, abi: abi.fluidDexState, calls: dexes, permitFailure: true });
   const dexStateOf = Object.fromEntries(dexes.map((dex, i) => [dex, dexStates[i]]));
 
   nfts.forEach(({ s, nftId }, i) => {
+    const vault = vaults[i];
+    if (!vault || typeOf[vault] == null) return skip(s);
+    if (!isT2(vault)) return sdk.log(`btcd: ignored Fluid NFT ${nftId} at ${s.target}: vault ${vault} is not T2`);
     const position = positions[i];
-    const c = vaults[i] && constantsOf[vaults[i]];
+    const c = constantsOf[vault];
     if (!position || !c) return skip(s);
-    if (!isT2(c)) return skip(s, `Fluid NFT ${nftId} is not in a T2 vault`);
     const dexState = dexStateOf[c.supply];
     if (!dexState) return skip(s);
     // The DEX resolver returns zero reserves instead of reverting when its
