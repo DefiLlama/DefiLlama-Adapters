@@ -48,6 +48,10 @@ const fixBalancesTokens = {
   xom: {
     '0x81f4072fcca24d373ffcb34c248995dfc6c1219c': { coingeckoId: 'usd-coin', decimals: 6 },
   },
+  // U (United Stables): same contract as on bsc; the coins service has no price for it on Robinhood Chain (#22542)
+  robinhood: {
+    '0xce24439f2d9c6a2289f741120fe202248b666666': { coingeckoId: 'united-stables', decimals: 18 },
+  },
   provenance: {
     'ueurc.figure.se': { coingeckoId: 'euro-coin', decimals: 6 },
     'pm.pool.asset.3hjz8rcr3pejdc3msntlvy': { coingeckoId: 'usd-coin', decimals: 0 },
