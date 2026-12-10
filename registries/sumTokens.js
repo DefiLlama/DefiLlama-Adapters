@@ -28554,6 +28554,18 @@ const configs = {
       ]
     },
   },
+  "totalis": {
+    "methodology": "TVL is USDC held in the Totalis RFQ vaults on HyperEVM. That balance is maker capital, open user stakes and accrued protocol fees.",
+    "hyperliquid": {
+      "owners": [
+        "0xf1461f93a1c20dea830153cb66222e98c87e8402",
+        "0x0cbffe7b40b64d5fd04f1288f4c9fe0fc50e2f83"
+      ],
+      "tokens": [
+        ADDRESSES.hyperliquid.USDC
+      ]
+    },
+  },
   "traddify": {
     deadFrom: '2026-09-30',
     "methodology": "We count the WKAVA on 0xA7f3d2dEa7a53E7A9FEbBdE5Cf7C69d39D065030",
