@@ -1,3 +1,6 @@
+const extUsdBaseCutoff = Date.parse("2026-12-09") / 1000
+const extUsdV1 = "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1"
+
 const config = {
   ethereum: {
     v2: [
@@ -8,7 +11,6 @@ const config = {
   base: {
     v1: [
       "0xaf69Bf9ea9E0166498c0502aF5B5945980Ed1E0E", // Shift Paradex Liquid Token
-      "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1", // Shift Extended Basis USD
     ]
   }, 
   arbitrum: {
@@ -18,17 +20,23 @@ const config = {
       "0x7174f0bD02664BebDB6Aa79a99fAF949570A10bd", // Shift Hibachi Basis USD
     ]
   }, 
+  arc: {
+    v2: [
+      "0x8e05816FfA5a3Db090464cE5d95De608E48c3F7C", // extUSD
+    ],
+  },
 }
 
 module.exports = {
-  methodology: 'TVL for v1 vaults is calculated by summing total supply of shares distributed to depositors and multiplied by their share price (comprehensive of profit and loss). v2 vaults are ERC-4626 compliant so they use totalAssets().',
+  methodology: 'TVL for v1 vaults is calculated by summing total supply of shares distributed to depositors and multiplied by their share price (comprehensive of profit and loss). v2 vaults use totalAssets().',
 };
 
 Object.keys(config).forEach(chain => {
   const { v1 = [], v2 = [] } = config[chain]
   module.exports[chain] = {
     tvl: async (api) => {
-      if (v1.length) api.add(v1, await api.multiCall({ abi: 'erc20:totalSupply', calls: v1 }))
+      const v1Vaults = chain === 'base' && api.timestamp < extUsdBaseCutoff ? [...v1, extUsdV1] : v1
+      if (v1Vaults.length) api.add(v1Vaults, await api.multiCall({ abi: 'erc20:totalSupply', calls: v1Vaults }))
       if (v2.length) await api.erc4626Sum2({ calls: v2 })
     },
   }
