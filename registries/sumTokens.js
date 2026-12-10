@@ -22878,6 +22878,21 @@ const configs = {
       }
     },
   },
+  "plether": {
+    "start": "2026-12-08",
+    "methodology": "Counts USDG held by the Plether Perps HousePool (settled Senior/Junior LP backing), SeniorVault and JuniorVault (pending LP deposits and claimable withdrawals), and MarginClearinghouse (deposited trader collateral, locked margin, and settlement claims) on Arbitrum One.",
+    "arbitrum": {
+      "owners": [
+        "0x128f195B92b50db1eEBCbBd249d5C5e946DCd786", // HousePool
+        "0xD9EE316806F230DC687c97908844A1E765C58236", // SeniorVault
+        "0x28cb1A0a534302f4B63775467aC0b7188Cb506f3", // JuniorVault
+        "0x009Be4f9b826d0eF4D19975FB6c40b8b5A39AEF8"  // MarginClearinghouse
+      ],
+      "tokens": [
+        "0x004B506865409877C9fA29bfb1ebA929984B9bbC"  // USDG (Global Dollar)
+      ]
+    },
+  },
   "pmi-protocol": {
     "methodology": "TVL is the sum of all assets held by the PMI vault — USDC buffer plus the underlying index tokens (UMA, WMATIC, GNO) purchased via Uniswap V3.",
     "start": 85617867,
