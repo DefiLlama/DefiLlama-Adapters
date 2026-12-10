@@ -7,9 +7,7 @@ const ADDRESSES = require('../helper/coreAssets.json')
 const SPINNERS = '0xcdbCe79E9a7C6815E7E2926F410A92ab666FDFB5'
 const REGISTRY = '0x000000006551c19487814612e58FE06813775758' // ERC-6551 registry
 const ACCOUNT_IMPLEMENTATION = '0x41C8f39463A868d3A88af00cd0fe7102F30E44eC' // Tokenbound AccountV3
-// $SPIN is priced by its CoinGecko id, not by its Robinhood Chain address.
 const SPIN = '0x4497957BacC03d67012DEc81b27FAECe952b1111'
-const SPIN_COINGECKO_ID = 'spin-2'
 const GUARDS = [
   '0xC82694a63cCf7b65d911d2Ad132159f8506d439b', // SpinBotGuard
   '0x70c16Ad7CEB4c16826e6679793Dec747100ae5f8', // SpinBotGuardV2
@@ -49,8 +47,7 @@ async function tvl(api) {
 // $SPIN is the protocol's own token: it is reported under staking, not TVL.
 async function staking(api) {
   const owners = await liveAccounts(api)
-  const spin = await api.multiCall({ target: SPIN, abi: 'erc20:balanceOf', calls: owners })
-  spin.forEach((balance) => api.addCGToken(SPIN_COINGECKO_ID, Number(balance) / 1e18))
+  return api.sumTokens({ owners, tokens: [SPIN] })
 }
 
 module.exports = {
