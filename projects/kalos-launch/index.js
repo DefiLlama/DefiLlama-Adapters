@@ -39,13 +39,13 @@ async function getPools(api) {
     const pair = log.pair.toLowerCase()
     // v4 orders a pool's currencies by address; native (0x0) is always currency0
     const [token0, token1] = BigInt(pair) < BigInt(coin) ? [pair, coin] : [coin, pair]
-    return { id: log.id, coin, token0, token1, spacing: spacingOf[log.factory.toLowerCase()] }
+    return { id: log.id, coin, pair, token0, token1, spacing: spacingOf[log.factory.toLowerCase()] }
   })
 }
 
-const isKalosPool = (pool) => pool.coin === KALOS.toLowerCase()
+const isKalosPair = (pool) => pool.pair === KALOS.toLowerCase()
 
-// Only the pair side (native coin or USDC) is counted. The other side is the launched coin's own supply, seeded by the hook
+// Only the pair side is counted. The other side is the launched coin's own supply, seeded by the hook
 // as one locked single-sided position: it is not deposited value.
 async function addPairSide(api, pools) {
   await addUniV4PoolReserves({ api, pools, stateView: config[api.chain].stateView })
@@ -53,21 +53,21 @@ async function addPairSide(api, pools) {
 }
 
 async function tvl(api) {
-  await addPairSide(api, (await getPools(api)).filter((pool) => !isKalosPool(pool)))
+  await addPairSide(api, (await getPools(api)).filter((pool) => !isKalosPair(pool)))
   // buyers' deposits waiting in the factory for launch co-buys
   return sumTokens2({ api, owner: FACTORY, tokens: config[api.chain].pairs })
 }
 
-async function pool2(api) {
-  await addPairSide(api, (await getPools(api)).filter(isKalosPool))
+async function staking(api) {
+  await addPairSide(api, (await getPools(api)).filter(isKalosPair))
 }
 
 module.exports = {
   doublecounted: true, // the pools live in the Uniswap v4 PoolManager, which the uniswap-v4 adapter counts too
-  methodology: 'TVL is the native coin and USDC in Kalos Launch pools, the Uniswap v4 pools of coins launched on Kalos Launch (found from the KalosLaunchHook\'s PoolCreated events; reserves rebuilt on chain from tick liquidity and the current price via StateView), plus buyers\' deposits held by the Kalos Launch factory for launch co-buys. The launched coins\' own supply, seeded by the hook as a locked single-sided position, and fees not yet collected are not counted. The $KALOS pools (Kalos\'s own token) are counted as pool2. The pools sit in the Uniswap v4 PoolManager, so the TVL is double counted with Uniswap v4.',
+  methodology: 'TVL is the native coin and USDC in Kalos Launch pools, the Uniswap v4 pools of coins launched on Kalos Launch (found from the KalosLaunchHook\'s PoolCreated events; reserves rebuilt on chain from tick liquidity and the current price via StateView), plus buyers\' deposits held by the Kalos Launch factory for launch co-buys. The launched coins\' own supply, seeded by the hook as a locked single-sided position, and fees not yet collected are not counted. $KALOS (Kalos\'s own token) used as the pair asset in launch pools is counted as staking. The pools sit in the Uniswap v4 PoolManager, so the TVL is double counted with Uniswap v4.',
   start: '2026-12-06',
 }
 
 Object.keys(config).forEach((chain) => {
-  module.exports[chain] = { tvl, pool2 }
+  module.exports[chain] = { tvl, staking }
 })
