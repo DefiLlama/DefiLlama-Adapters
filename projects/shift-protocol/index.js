@@ -1,7 +1,5 @@
-const extUsdArcStart = Date.parse("2026-12-04") / 1000
 const extUsdBaseCutoff = Date.parse("2026-12-09") / 1000
 const extUsdV1 = "0x4cE3ec1b7B4FFb33A0B70c64a0560A3F341AA2E1"
-const extUsdV2 = "0x8e05816FfA5a3Db090464cE5d95De608E48c3F7C"
 
 const config = {
   ethereum: {
@@ -22,25 +20,15 @@ const config = {
       "0x7174f0bD02664BebDB6Aa79a99fAF949570A10bd", // Shift Hibachi Basis USD
     ]
   }, 
+  arc: {
+    v2: [
+      "0x8e05816FfA5a3Db090464cE5d95De608E48c3F7C", // extUSD
+    ],
+  },
 }
 
 module.exports = {
-  methodology: 'TVL for v1 vaults is calculated by summing total supply of shares distributed to depositors and multiplied by their share price (comprehensive of profit and loss). v2 vaults use totalAssets(). Arc extUSD also includes USDC deposits awaiting settlement.',
-  arc: {
-    tvl: async (api) => {
-      if (api.timestamp < extUsdArcStart) return
-
-      // Settlement removes pending assets and mints shares included in totalAssets().
-      // Read both at the same block so the settlement is reflected in both or neither.
-      await api.getBlock()
-      const [asset, totalAssets, pendingDeposits] = await api.batchCall([
-        { target: extUsdV2, abi: 'address:asset' },
-        { target: extUsdV2, abi: 'uint256:totalAssets' },
-        { target: extUsdV2, abi: 'uint256:pendingDepositAssets' },
-      ])
-      api.add(asset, BigInt(totalAssets) + BigInt(pendingDeposits))
-    },
-  },
+  methodology: 'TVL for v1 vaults is calculated by summing total supply of shares distributed to depositors and multiplied by their share price (comprehensive of profit and loss). v2 vaults use totalAssets().',
 };
 
 Object.keys(config).forEach(chain => {
