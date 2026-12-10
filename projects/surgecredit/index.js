@@ -1,9 +1,8 @@
 const { sumTokens } = require('../helper/chain/bitcoin')
 const { cachedGraphQuery } = require('../helper/cache')
-const ADDRESSES = require('../helper/coreAssets.json')
 
-const VAULT_MANAGER = '0x0D5D12de1cC71060A38F25DD9d24DA1DD6eB705a'
-const GET_TOTALS_ABI = 'function getTotals() view returns (uint256 totalCollateral, uint256 totalDebt)'
+const LIQUIDITY_POOL = '0xEE755F1BbcbF6e3260469D0f473522d71d3bdDda'
+const MARKETS_ABI = 'function markets(uint256) view returns (address provider, address token, bool active, uint256 totalSupplyShares, uint256 totalSupplyAssets, uint256 totalPhysicalSupply, uint256 totalBorrowShares, uint256 totalBorrowAssets, uint256 totalPhysicalBorrow, uint256 supplyExchangeRate, uint256 borrowExchangeRate, uint256 protocolEarnings, uint256 protocolEarningsAvailable, uint256 originationFeeBps, uint256 reserveRateBps, uint256 maxLtvBps, uint256 liquidationThresholdBps, uint256 lastAccrueTime, uint256 protocolSupplyShares)'
 
 // Each loan's collateral sits in its own Taproot vault (Loan.btcVaultAddress from the Surge indexer).
 // fetchById paginates by an `id` cursor (id_gt $lastId), so the query must expose and order by `id`.
@@ -22,14 +21,14 @@ async function bitcoinTvl(api) {
   return sumTokens({ owners, timestamp: api.timestamp })
 }
 
-// Borrowed: outstanding USDC debt across all positions (the active credit).
+// Borrowed: outstanding USDC debt including accrued interest, summed over every LiquidityPool market.
 async function baseBorrowed(api) {
-  const totals = await api.call({ target: VAULT_MANAGER, abi: GET_TOTALS_ABI })
-  api.add(ADDRESSES.base.USDC, totals.totalDebt)
+  const markets = await api.fetchList({ lengthAbi: 'uint256:marketCount', itemAbi: MARKETS_ABI, target: LIQUIDITY_POOL })
+  markets.forEach(m => api.add(m.token, m.totalBorrowAssets))
 }
 
 module.exports = {
-  methodology: 'TVL is the native BTC collateral locked in per-loan non-custodial Taproot vaults, summed directly from the vault addresses on Bitcoin L1. Each vault address is derived deterministically from the borrower on-chain pubkey and served by the Surge indexer (Loan.btcVaultAddress). Borrowed is the outstanding USDC debt across all positions (the active credit), read from VaultManager.getTotals() on Base. Idle USDC lending liquidity is not counted in TVL.',
+  methodology: 'TVL is the native BTC collateral locked in per-loan non-custodial Taproot vaults, summed directly from the vault addresses on Bitcoin L1. Each vault address is derived deterministically from the borrower on-chain pubkey and served by the Surge indexer (Loan.btcVaultAddress). Borrowed is the outstanding USDC debt including accrued interest, the sum of totalBorrowAssets across all LiquidityPool markets on Base. Idle USDC lending liquidity is not counted in TVL.',
   timetravel: false,
   bitcoin: { tvl: bitcoinTvl },
   base: { borrowed: baseBorrowed },
