@@ -129,37 +129,32 @@ async function spotPool(api, cache, pkg, id, obj) {
 
 async function core1(api, cache, dep, pkg, ids) {
   const objs = await loadObjects(ids, cache)
-  await sdk.util.runInPromisePool({
-    items: ids.map((id, i) => [id, objs[i]]),
-    concurrency: 5,
-    processor: async ([id, obj]) => {
-      if (!obj?.type) return
-      if (obj.type.includes('::composite_pool::CompositePool<')) return compositePool(api, cache, pkg, id, obj)
-      if (obj.type.includes('::pool::Pool<')) return spotPool(api, cache, pkg, id, obj)
-    },
-  })
+  // one pool at a time: five in parallel ran into the public GraphQL endpoint's rate limit (429)
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i], obj = objs[i]
+    if (!obj?.type) continue
+    if (obj.type.includes('::composite_pool::CompositePool<')) await compositePool(api, cache, pkg, id, obj)
+    else if (obj.type.includes('::pool::Pool<')) await spotPool(api, cache, pkg, id, obj)
+  }
 }
 
 /** Leveraged token (token::LevToken<T, Q>): nav from token::status (free cash plus position equity at the oracle price). */
 async function lev(api, cache, dep, pkg, ids) {
   const objs = await loadObjects(ids, cache)
-  await sdk.util.runInPromisePool({
-    items: ids.map((id, i) => [id, objs[i]]),
-    concurrency: 5,
-    processor: async ([id, obj]) => {
-      if (!obj?.type) return
-      const t = obj.json
-      if (Number(t.state) === 0) return // being set up
-      const typeArgs = sui.parseStructTag(obj.type).typeParams
-      const [vault] = await loadObjects([t.vault], cache)
-      const out = await view(cache, pkg, 'token', 'status', typeArgs, [
-        { id: dep.config }, { id }, { id: t.vault }, { id: vault.json.account_id }, { id: t.market, mut: true },
-        { id: t.registry }, { id: t.base_oracle }, { id: t.collateral_oracle }, { id: CLOCK },
-      ])
-      if (!out?.[0]) return // venue cannot be valued right now (logged in view)
-      api.add(typeArgs[1], sui.fromU64(out[0], STATUS_NAV).toString())
-    },
-  })
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i], obj = objs[i]
+    if (!obj?.type) continue
+    const t = obj.json
+    if (Number(t.state) === 0) continue // being set up
+    const typeArgs = sui.parseStructTag(obj.type).typeParams
+    const [vault] = await loadObjects([t.vault], cache)
+    const out = await view(cache, pkg, 'token', 'status', typeArgs, [
+      { id: dep.config }, { id }, { id: t.vault }, { id: vault.json.account_id }, { id: t.market, mut: true },
+      { id: t.registry }, { id: t.base_oracle }, { id: t.collateral_oracle }, { id: CLOCK },
+    ])
+    if (!out?.[0]) continue // venue cannot be valued right now (logged in view)
+    api.add(typeArgs[1], sui.fromU64(out[0], STATUS_NAV).toString())
+  }
 }
 
 const READERS = { core1, lev }

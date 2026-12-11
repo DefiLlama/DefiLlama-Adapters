@@ -1,5 +1,4 @@
 const axios = require('axios')
-const { get } = require('../http')
 const { transformBalances } = require('../portedTokens')
 const API_HOST = "https://nodes.wavesnodes.com/"; // https://docs.waves.tech/en/waves-node/node-api/#api-of-pool-of-public-nodes
 
@@ -11,6 +10,33 @@ const axiosObj = axios.create({
   },
   timeout: 10000,
 });
+
+// The public node pool answers 429 to bursts. Every request of a run goes through one queue (spaced out, one at a
+// time), and a 429 is retried after a pause instead of failing the adapter.
+const MIN_INTERVAL_MS = 100
+const MAX_RETRIES = 6
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+let queue = Promise.resolve()
+
+function request(config) {
+  const run = queue.then(async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await axiosObj.request(config)
+        await sleep(MIN_INTERVAL_MS)
+        return response
+      } catch (e) {
+        if (e.response?.status !== 429 || attempt >= MAX_RETRIES) throw e
+        const retryAfter = Number(e.response.headers?.['retry-after'])
+        await sleep(retryAfter > 0 ? Math.min(retryAfter, 30) * 1000 : 1500 * (attempt + 1))
+      }
+    }
+  })
+  queue = run.catch(() => { })
+  return run
+}
+axiosObj.get = (url, config = {}) => request({ ...config, method: 'get', url })
+axiosObj.post = (url, data, config = {}) => request({ ...config, method: 'post', url, data })
 
 /**
  * Get detailed information about a given asset. [See fields descriptions](https://docs.waves.tech/en/blockchain/token/#custom-token-parameters)
@@ -116,27 +142,21 @@ async function dataSearch(address, matches) {
 
 async function sumTokens({ owners, api, includeWaves = true, blacklistedTokens = [] }) {
   blacklistedTokens = new Set(blacklistedTokens)
-  await Promise.all(
-    owners.map(async (owner) => {
-      const { balances } = await get(API_HOST + `assets/balance/${owner}`);
-      balances.forEach(({ assetId, balance }) => {
-        if (blacklistedTokens.has(assetId)) return;
-          api.add(assetId, balance)
-      })
+  for (const owner of owners) {
+    const { balances } = (await axiosObj.get(`/assets/balance/${owner}`)).data
+    balances.forEach(({ assetId, balance }) => {
+      if (blacklistedTokens.has(assetId)) return;
+      api.add(assetId, balance)
     })
-  )
-  if (includeWaves)
-  await Promise.all(
-    owners.map(async (owner) => {
-      const { balance } = await get(API_HOST + `addresses/balance/${owner}`);
-      api.addCGToken('waves', balance / 1e8)
-    })
-  )
+    if (!includeWaves) continue
+    const { balance } = (await axiosObj.get(`/addresses/balance/${owner}`)).data
+    api.addCGToken('waves', balance / 1e8)
+  }
   return transformBalances('waves', api.getBalances())
 }
 
 async function call({ target, key}) {
-  const { value } = await await get(API_HOST + `addresses/data/${target}/${key}`)
+  const { value } = (await axiosObj.get(`/addresses/data/${target}/${key}`)).data
   return value;
 }
 

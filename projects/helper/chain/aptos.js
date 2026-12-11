@@ -2,7 +2,7 @@ const sdk = require('@defillama/sdk')
 
 const coreTokensAll = require('../coreAssets.json')
 const { transformBalances } = require('../portedTokens')
-const { log, getUniqueAddresses, sliceIntoChunks } = require('../utils')
+const { log, getUniqueAddresses, sliceIntoChunks, sleep } = require('../utils')
 const { GraphQLClient } = require("graphql-request");
 
 const aptos = sdk.chains.aptos
@@ -15,18 +15,35 @@ const endpointMap = {
   move: movementEndpoint,
 }
 
+// The public Movement endpoint rate limits (429) for longer than the sdk's own retries last
+// (3 attempts, ~1.5s): Meridian AMM and Canopy fail on it in production every day.
+// On `move`, a rate limit that outlasts the sdk retries is waited out before giving up.
+const MOVE_RATE_LIMIT_WAITS = [3, 6, 9, 12, 15] // seconds
+
+async function withRateLimitRetry(chain, fn) {
+  if (chain !== 'move') return fn()
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= MOVE_RATE_LIMIT_WAITS.length || !sdk.chains.rpc.isRateLimitError(e)) throw e
+      await sleep(MOVE_RATE_LIMIT_WAITS[attempt] * 1000)
+    }
+  }
+}
+
 // raw GET against the node, `api` is the path (e.g. `/v1/accounts/0x1/resources`)
 async function aQuery(api, chain = 'aptos') {
-  return aptos.get({ chain, path: api })
+  return withRateLimitRetry(chain, () => aptos.get({ chain, path: api }))
 }
 
 async function getResources(account, chain = 'aptos') {
-  return aptos.getResources({ chain, account })
+  return withRateLimitRetry(chain, () => aptos.getResources({ chain, account }))
 }
 
 async function getResource(account, key, chain = 'aptos') {
   if (typeof chain !== 'string') chain = 'aptos'
-  const data = await aptos.getResource({ chain, account, type: key })
+  const data = await withRateLimitRetry(chain, () => aptos.getResource({ chain, account, type: key }))
   if (data === null || data === undefined) throw new Error(`Failed to get resource ${key} of ${account} on ${chain}`)
   return data
 }
@@ -124,11 +141,11 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
 
 // POST `/v1/tables/{table}/item` with the raw `{ key_type, value_type, key }` body
 async function getTableData({ table, data, chain = 'aptos' }) {
-  return aptos.post({ chain, path: `/v1/tables/${table}/item`, body: data })
+  return withRateLimitRetry(chain, () => aptos.post({ chain, path: `/v1/tables/${table}/item`, body: data }))
 }
 
 async function function_view({ functionStr, type_arguments = [], args = [], ledgerVersion = undefined, chain = 'aptos' }) {
-  const response = await aptos.view({ chain, function: functionStr, typeArguments: type_arguments, args, ledgerVersion })
+  const response = await withRateLimitRetry(chain, () => aptos.view({ chain, function: functionStr, typeArguments: type_arguments, args, ledgerVersion }))
   return response.length === 1 ? response[0] : response
 }
 

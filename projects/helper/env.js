@@ -102,6 +102,8 @@ const DEFAULTS = {
   THORCHAIN_LCD: 'https://gateway.liquify.com/chain/thorchain_api',
   INITIA_LCD: 'https://rest.initia.xyz',
   LUXA_LCD: 'https://api.luxaecosystem.xyz,https://luxaecosystem.alwaysdata.net',
+  // rest.cosmos.directory/persistence (the SDK default) proxies rest.core.persistence.one, which answers 403 with an HTML page to the production runner
+  PERSISTENCE_LCD: 'https://persistence-api.polkachu.com,https://rest.cosmos.directory/persistence',
   // mainnet.telos.net/evm now serves a 404 or an HTML page with HTTP 200, which the sdk treats as a successful call with a null result; rpc1.eu.telos.net hangs
   TELOS_RPC: 'https://rpc.telos.net,https://rpc1.us.telos.net/evm,https://telos.drpc.org,https://public.1rpc.io/telos/evm',
   TELOS_RPC_MULTICALL_V3: '0x4E06d6ec4a3A90790edee253C8BF098bbb4F51E5',

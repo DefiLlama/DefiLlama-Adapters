@@ -16,7 +16,9 @@ const DLMM_EXTRA_BIN_SIZE = 112
 const CACHE_PROJECT = 'hawksight'
 const CACHE_KEY = 'solana-dlmm-empty-owners'
 const EMPTY_OWNER_RECHECK_SECONDS = 7 * 24 * 3600
-const CHECKPOINT_EVERY = 500
+// Progress is saved by time, not by owner count: under RPC rate limits a run did not reach 500 owner checks before the
+// runner's 20 minute timeout, so nothing was ever saved, every cached entry expired and each run started from zero.
+const CHECKPOINT_INTERVAL_MS = 60 * 1000
 
 const readU128 = (data, offset) => data.readBigUInt64LE(offset) + (data.readBigUInt64LE(offset + 8) << 64n)
 
@@ -44,9 +46,10 @@ async function getPositionAccounts(connection) {
 
   // One owner at a time: parallel scans get rate-limited (429) by the RPC.
   // With a cold cache this is ~25k calls and will not finish in one run, so the empties found so far are saved
-  // every CHECKPOINT_EVERY owners: a run that is killed still leaves the next one less to check, until one completes.
+  // every CHECKPOINT_INTERVAL_MS: a run that is killed still leaves the next one less to check, until one completes.
   const positionAccounts = []
   let checked = 0
+  let lastCheckpoint = Date.now()
   for (const owner of toCheck) {
     // no dataSize filter: resized positions are larger than the base PositionV2 account
     const rows = await connection.getProgramAccounts(DLMM_PROGRAM, {
@@ -61,9 +64,11 @@ async function getPositionAccounts(connection) {
       const firstSeen = emptyOwners[owner] === undefined
       stillEmpty[owner] = firstSeen ? now - Math.floor(Math.random() * EMPTY_OWNER_RECHECK_SECONDS) : now
     }
-    if (++checked % CHECKPOINT_EVERY === 0) {
+    checked++
+    if (Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
       sdk.log(`hawksight: checked ${checked}/${toCheck.length} owners, ${positionAccounts.length} positions so far`)
       await setCache(CACHE_PROJECT, CACHE_KEY, { emptyOwners: stillEmpty })
+      lastCheckpoint = Date.now()
     }
   }
 

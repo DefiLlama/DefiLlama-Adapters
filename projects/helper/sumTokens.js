@@ -120,6 +120,18 @@ async function sumTokens(options) {
 
   if (!ibcChains.includes(chain) && !helpers[chain] && !specialChains.includes(chain) && !isAltEvm) {
     if (nonEvmOwnerFound) throw new Error('chain handler missing: ' + chain)
+    if (chain === 'xdc') {
+      // exchanges and XDC explorers print addresses as "xdc" + 40 hex chars; the RPC only accepts the 0x form
+      const toEvm = (address) => typeof address === 'string' && /^xdc[0-9a-fA-F]{40}$/.test(address) ? '0x' + address.slice(3) : address
+      options = {
+        ...options,
+        owners: owners.map(toEvm),
+        tokens: tokens.map(toEvm),
+        tokensAndOwners: tokensAndOwners.map(pair => pair.map(toEvm)),
+      }
+      delete options.owner
+      delete options.token
+    }
     return sumTokensEVM(options)
   }
 

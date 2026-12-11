@@ -1,6 +1,7 @@
 const { GraphQLClient } = require("graphql-request");
 const { function_view } = require("../helper/chain/aptos");
 const { sliceIntoChunks } = require("../helper/utils");
+const { getStaticLookupCache } = require("../helper/cache");
 const cellanaAddress = "0x4bf51972879e3b95c4781a5cdcb9e1ee24ef483e7d22f2d903626f126df62bd1"
 
 const graphQLClient = new GraphQLClient("https://api.mainnet.aptoslabs.com/v1/graphql");
@@ -34,13 +35,21 @@ async function tvl(api) {
     }
   }
   // legacy coins are held as cellana coin_wrapper FAs; get_original maps them back to the priceable coin type.
-  // only FAs created by the wrapper account need the lookup
-  const wrapperAddress = await function_view({ functionStr: `${cellanaAddress}::coin_wrapper::wrapper_address` })
-  const { fungible_asset_metadata: metadata } = await graphQLClient.request(FA_CREATORS_QUERY, { assets: Object.keys(balances) })
-  const wrapped = new Set(metadata.filter(m => m.creator_address === wrapperAddress).map(m => m.asset_type))
-  for (const [asset, amount] of Object.entries(balances)) {
-    const token = wrapped.has(asset) ? await function_view({ functionStr: `${cellanaAddress}::coin_wrapper::get_original`, args: [asset] }) : asset
-    api.add(token, amount.toString())
+  // only FAs created by the wrapper account need the lookup.
+  // the wrapper address and each wrapped FA -> original coin mapping are fixed, so they are fetched once and cached
+  const lookups = await getStaticLookupCache('cellana', api.chain)
+  try {
+    const wrapperAddress = await lookups.get('wrapper_address', () => function_view({ functionStr: `${cellanaAddress}::coin_wrapper::wrapper_address` }))
+    const { fungible_asset_metadata: metadata } = await graphQLClient.request(FA_CREATORS_QUERY, { assets: Object.keys(balances) })
+    const wrapped = new Set(metadata.filter(m => m.creator_address === wrapperAddress).map(m => m.asset_type))
+    for (const [asset, amount] of Object.entries(balances)) {
+      const token = wrapped.has(asset)
+        ? await lookups.get(asset, () => function_view({ functionStr: `${cellanaAddress}::coin_wrapper::get_original`, args: [asset] }))
+        : asset
+      api.add(token, amount.toString())
+    }
+  } finally {
+    await lookups.save()
   }
 }
 

@@ -1,6 +1,7 @@
 const ADDRESSES = require("../helper/coreAssets.json");
 const { aQuery, function_view } = require("../helper/chain/aptos");
 const { sliceIntoChunks } = require("../helper/utils");
+const { getStaticLookupCache } = require("../helper/cache");
 const { PromisePool } = require("@supercharge/promise-pool");
 const sdk = require('@defillama/sdk');
 const pLimit = require("p-limit");
@@ -428,7 +429,7 @@ async function fetchRegisteredSafes(reader) {
  * Echelon collateral is stored as market shares. Shares are summed per market across safes and
  * converted with one shares_to_coins view per market, instead of one account_coins view per position.
  */
-async function sumEchelonSafePositions(api, safeAddresses, addDlpAsUsdc, reader) {
+async function sumEchelonSafePositions(api, safeAddresses, addDlpAsUsdc, reader, marketAssets) {
   const sharesByMarket = new Map();
   let adds = 0;
 
@@ -459,12 +460,12 @@ async function sumEchelonSafePositions(api, safeAddresses, addDlpAsUsdc, reader)
     const amount = toIntegerString(coins);
     if (!amount || amount === "0") continue;
 
-    const metadata = await reader.view({
+    // a market's asset is fixed at creation, so it is fetched once per market and cached
+    const asset = await marketAssets.get(market, async () => padAptosAddress(normalizeObjectAddress(await reader.view({
       functionStr: `${ECHELON}::lending::market_asset_metadata`,
       args: [market],
       chain: "aptos",
-    });
-    const asset = padAptosAddress(normalizeObjectAddress(metadata));
+    }))));
     if (!asset) continue;
 
     totalsByAsset.set(asset, (totalsByAsset.get(asset) || 0n) + BigInt(amount));
@@ -480,8 +481,14 @@ async function tvl(api) {
   const { safeAddresses } = await fetchRegisteredSafes(reader);
   if (!safeAddresses.length) return;
   const addDlpAsUsdc = createDlpAdder(api, reader);
-  const { adds: echelonAdds, totalsByAsset: echelonTotalsByAsset } =
-    await sumEchelonSafePositions(api, safeAddresses, addDlpAsUsdc, reader);
+  const marketAssets = await getStaticLookupCache("yield-ai", api.chain);
+  let echelon;
+  try {
+    echelon = await sumEchelonSafePositions(api, safeAddresses, addDlpAsUsdc, reader, marketAssets);
+  } finally {
+    await marketAssets.save();
+  }
+  const { adds: echelonAdds, totalsByAsset: echelonTotalsByAsset } = echelon;
 
   const faTotalsByAsset = new Map();
   const storeIds = new Set();
