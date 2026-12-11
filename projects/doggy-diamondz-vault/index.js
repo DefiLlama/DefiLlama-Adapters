@@ -1,6 +1,6 @@
 // Doggy Diamondz Vault: on-chain index baskets and savings bonds.
 // Baskets (ShadowBasket) hold their component tokens directly; tokens() lists them.
-// Bonds (ShadowBond) put USDC principal into one ERC-4626 vault (VAULT) and hold its shares.
+// Bonds (ShadowBond) put USDC principal into one ERC-4626 vault (VAULT) and hold its shares; the shares are reported as held.
 // Basket list: https://launchpad-api.diamondz.one/v1/baskets
 const config = {
   arbitrum: {
@@ -37,17 +37,13 @@ async function tvl(api) {
   }
   if (bonds.length) {
     const vaults = await api.multiCall({ abi: 'address:VAULT', calls: bonds })
-    const assets = await api.multiCall({ abi: 'address:ASSET', calls: bonds })
-    const shares = await api.multiCall({ abi: 'erc20:balanceOf', calls: bonds.map((b, i) => ({ target: vaults[i], params: [b] })) })
-    const held = bonds.map((_, i) => i).filter(i => shares[i] > 0) // empty bonds: nothing to value
-    const amounts = await api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: held.map(i => ({ target: vaults[i], params: [shares[i]] })) })
-    api.add(held.map(i => assets[i]), amounts)
+    await api.sumTokens({ tokensAndOwners: bonds.map((b, i) => [vaults[i], b]) }) // vault shares, priced by the coins service
   }
   return api.getBalances()
 }
 
 module.exports = {
-  methodology: 'TVL is the tokens held by each Doggy Diamondz Vault basket, plus the assets behind the ERC-4626 vault shares held by each savings bond.',
+  methodology: 'TVL is the tokens held by each Doggy Diamondz Vault basket, plus the ERC-4626 vault shares held by each savings bond.',
   start: '2026-12-02',
 }
 
