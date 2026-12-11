@@ -41699,11 +41699,25 @@ const configs = {
     }
   },
   "xora": {
-    "methodology": "Sums the XRP balance held in the XORA treasury account rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o on the XRP Ledger. The treasury is a single shared custody wallet; user deposits route to it via destination tags. Per-user accounting is internal to XORA; the on-chain balance is the canonical TVL.",
+    "methodology": "Counts native balances held in XORA custodial treasuries: the pooled XRPL treasury (XRP), the pooled TRON treasury (TRX), and the pooled Bitcoin treasury (BTC). User deposits route into internal ledger balances and are swept into these treasuries, so on-chain treasury balances represent the canonical TVL. The internal XRPL BTC IOU is excluded.",
     "start": 1772841600,
+    "timetravel": false,
     "ripple": {
       "owners": [
         "rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o"
+      ]
+    },
+    "tron": {
+      "owners": [
+        "T9zAm4AoDzKx8cuzMor7jUBQE8u56YpfQh"
+      ],
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "bitcoin": {
+      "owners": [
+        "bc1qafp0jw2au2v3sxgrsehc5r7uutjm8j8exfq3g9"
       ]
     },
   },
