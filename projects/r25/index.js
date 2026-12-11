@@ -20,6 +20,8 @@ const escrowVaults = [
 const hybVault = '0x6Ce4bc043398Ac40392d1E063328048072b2075d'
 
 async function pharosTvl(api) {
+  // one block for every read: the subtraction below needs supplies and balances from the same state
+  await api.getBlock()
   await api.erc4626Sum({ calls: [...escrowVaults, hybVault], isOG4626: true })
 
   // vRPC shares held by the escrows are already inside the totalAssets added above
