@@ -54,6 +54,9 @@ const uniV2Configs = {
     xdc: '0xFe536C6a76487563D4393a3Bd03ef2621546A198',
     bsc: '0xE9Eb4365b8BBb5D7A68c9aE98BcDbe18db3FCEb7',
   },
+  'anychainswap': {
+    anc: '0xEA2ecdfB6cC34402db7E88934e799066d9Afc491',
+  },
   'zero-swap': {
     robinhood: '0xc802A440559cEE8A66E2023403d34Be9084A720e',
   },
