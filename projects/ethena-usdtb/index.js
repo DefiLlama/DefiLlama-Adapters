@@ -15,7 +15,9 @@ module.exports = {
     },
     solana: {
         tvl: async (api) => {
-            await getTokenSupplies([USDtb_SOLANA], { api })
+            const supplies = await getTokenSupplies([USDtb_SOLANA], { api })
+            // the helper skips a mint it cannot read; fail the run instead of reporting no Solana supply
+            if (supplies[USDtb_SOLANA] === undefined) throw new Error(`No supply returned for USDtb mint ${USDtb_SOLANA}`)
         },
     },
 }
