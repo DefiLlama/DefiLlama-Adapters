@@ -42,10 +42,6 @@ const ibcMappings = {
 }
 
 const fixBalancesTokens = {
-  // Alkanes: frBTC (alkane 32:0) is SUBFROST's BTC token, minted 1:1 against BTC held by its signer set
-  alkanes: {
-    '32:0': { coingeckoId: 'bitcoin', decimals: 8 },
-  },
   // OmniCoin L1 (chain 88008): USDC arrives as an ICTT ERC20TokenRemote minted
   // 1:1 against collateral on Avalanche; the coins service has no price for the
   // bridged address on this chain.
