@@ -116,6 +116,8 @@ const DEFAULTS = {
   // BSV: the SDK only knows whatsonchain, which answers 429 with an HTML page to the production runner; bitails serves the same `/address/<a>/balance` shape
   BSV_EXPLORER_API: 'https://api.whatsonchain.com/v1/bsv/main,https://api.bitails.io',
   KUSAMA_ASSETHUB_SUBSTRATE_RPC: 'https://kusama-asset-hub-rpc.polkadot.io,https://statemine.api.onfinality.io/public',
+  QOM_CHAIN_RPC: 'https://rpc.qomx.io',
+  QOM_CHAIN_RPC_CHAIN_ID: '33303',
 }
 
 const ENV_KEYS = [
