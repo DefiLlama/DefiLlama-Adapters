@@ -24,6 +24,9 @@ const vaultConfigs = {
         '0x9b5528528656DBC094765E2abB79F293c21191B9', // mHYPER
         '0x5a42864b14C0C8241EF5ab62Dae975b163a2E0C1', // mHyperETH
         '0xC8495EAFf71D3A563b906295fCF2f685b1783085', // mHyperBTC
+        '0xee53eE4c6532cF81B63EA49bE4bbDB0c2aB398be', // mArb
+        '0xF44bCadd42f1Dace4e2E52Fe3bdA082148bcBFD3', // mArbBTC
+        '0x6D8a6E97446D858a1D1564BBDB4638429015DBe8', // mArbETH
       ],
     },
     arbitrum: {
