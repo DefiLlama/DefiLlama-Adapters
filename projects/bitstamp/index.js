@@ -27,9 +27,28 @@ const config = {
 
 const chains = [
   'bitcoin', 'litecoin', 'ripple',
-  'ethereum', 'avax', 'solana', 'sui',  'xdc', 'near', 'cardano',
+  'ethereum', 'avax', 'solana', 'sui', 'xdc', 'near', 'cardano',
+  'optimism', 'stellar', 'hedera', 'hyperliquid', 'polygon', 'arbitrum',
+  'bsc', 'injective', 'sonic', 'sei', 'flare', 'plasma', 'tezos', 'cosmos', 'monad',
   // 'algorand',
 ]
+
+const NETWORK_ALIASES = {
+  avax: 'avalanche-c-chain',
+  xdc: 'xdc-network',
+  optimism: 'op-mainnet',
+  arbitrum: 'arbitrum-one',
+  hyperliquid: 'hype',
+  sei: 'seievm',
+  plasma: 'xpl',
+  tezos: 'xtz',
+  cosmos: 'atom',
+  monad: 'mon',
+}
+
+function cleanOwners(entry) {
+  return [...new Set((entry?.owners ?? []).map(address => address.split('?')[0]))]
+}
 
 chains.forEach(chain => {
   cexExportsObject[chain] = {
@@ -45,9 +64,26 @@ let _allData
 
 function getAllData() {
   if (!_allData)
-    _allData = _getAllData()
+    _allData = _getAllData().then(normalizeData)
 
   return _allData
+
+  function normalizeData(raw) {
+    const mapped = {}
+    Object.entries(raw).forEach(([network, entry]) => {
+      mapped[network] = { owners: cleanOwners(entry) }
+    })
+    Object.entries(NETWORK_ALIASES).forEach(([chain, network]) => {
+      if (mapped[network]) mapped[chain] = mapped[network]
+    })
+    mapped.ripple = {
+      owners: [...new Set([
+        ...config.ripple.owners,
+        ...(mapped.xrpl?.owners ?? []),
+      ])],
+    }
+    return mapped
+  }
 
   function _getAllData() {
     return getConfig('bitstamp', undefined, {
@@ -75,7 +111,7 @@ function getAllData() {
           allWallets.forEach(({ address, network }) => {
             if (!walletChainMapping[network])
               walletChainMapping[network] = {}
-            walletChainMapping[network][address] = true
+            walletChainMapping[network][address.split('?')[0]] = true
           })
 
           page++
@@ -85,12 +121,13 @@ function getAllData() {
           walletChainMapping[chain] = { owners: Object.keys(wallets) }
         })
 
-        walletChainMapping.avax = walletChainMapping['avalanche-c-chain']
-        walletChainMapping.xdc = walletChainMapping['xdc-network']
+        Object.entries(NETWORK_ALIASES).forEach(([chain, network]) => {
+          if (walletChainMapping[network]) walletChainMapping[chain] = walletChainMapping[network]
+        })
         walletChainMapping.ripple = {
           owners: [...new Set([
             ...config.ripple.owners,
-            ...(walletChainMapping.xrpl?.owners ?? []).map(address => address.split('?')[0]),
+            ...(walletChainMapping.xrpl?.owners ?? []),
           ])],
         }
         return walletChainMapping
