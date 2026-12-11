@@ -1,6 +1,7 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { getLogs2 } = require('../helper/cache/getLogs')
 const { sumTokens2 } = require('../helper/unwrapLPs')
+const { staking } = require('../helper/staking')
 
 // Gloam's vaults (ShieldPoolPayments). On 8-9 December 2026 every chain moved to a post-quantum vault: the same
 // vault code, checking hash-based proofs. Notes made before the move stay in the original vault until their owner
@@ -29,26 +30,26 @@ const owners = (chain) => vaults[chain].map(([vault]) => vault)
 
 // the assets each vault accepts, from its DepositLimitSet events
 async function vaultAssets(api) {
-  const logs = await Promise.all(vaults[api.chain].map(([target, fromBlock]) =>
-    getLogs2({ api, target, eventAbi: 'event DepositLimitSet(address indexed asset, uint128 perDeposit, uint128 total)', fromBlock, extraKey: 'deposit-limit-set' })))
-  return [...new Set(logs.flat().map(l => l.asset.toLowerCase()))].filter(t => t !== GLOAM)
+  const block = await api.getBlock()
+  const assets = new Set()
+  for (const [target, fromBlock] of vaults[api.chain]) {
+    if (block < fromBlock) continue
+    const logs = await getLogs2({ api, target, eventAbi: 'event DepositLimitSet(address indexed asset, uint128 perDeposit, uint128 total)', fromBlock, extraKey: 'deposit-limit-set' })
+    logs.forEach(l => assets.add(l.asset.toLowerCase()))
+  }
+  assets.delete(GLOAM)
+  return [...assets]
 }
 
 const fromLogs = async (api) => sumTokens2({ api, owners: owners(api.chain), tokens: await vaultAssets(api) })
 const fixed = (tokens) => async (api) => sumTokens2({ api, owners: owners(api.chain), tokens })
-
-// $GLOAM held in the Robinhood Chain vaults, priced through its CoinGecko id (https://www.coingecko.com/en/coins/gloam)
-async function gloamStaking(api) {
-  const balances = await api.multiCall({ abi: 'erc20:balanceOf', target: GLOAM, calls: owners(api.chain) })
-  balances.forEach(b => api.addCGToken('gloam', b / 1e18))
-}
 
 module.exports = {
   methodology: 'TVL is the tokens held by Gloam\'s vaults on Robinhood Chain, Tempo, Base, Ethereum, Elysium and BNB Chain. Each chain has two: the post-quantum vault every chain moved to on 8-9 December 2026, and the original vault, which keeps the notes made before the move until their owners move them across or cash out. On Robinhood Chain, Base and Ethereum the accepted assets are discovered from the vaults\' DepositLimitSet events. $GLOAM held in the vaults is the protocol\'s own token and is counted under staking. Gloam also runs on Solana, on Helius Privacy Rings, and on Starknet, on Starknet\'s own privacy pool (STRK20): both pools are shared with other apps, so Gloam\'s Solana and Starknet balances cannot be told apart and are not counted.',
   start: '2026-10-21',
   robinhood: {
     tvl: fromLogs,
-    staking: gloamStaking,
+    staking: staking(owners('robinhood'), GLOAM),
   },
   tempo: {
     // static: the SDK's Tempo RPC rejects getLogs ranges; these are all of the vaults' DepositLimitSet assets
