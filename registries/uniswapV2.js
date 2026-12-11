@@ -3581,6 +3581,9 @@ const uniV2Configs = {
       staking: ['0x2fbff41a9efaeae77538bd63f1ea489494acdc08', '0x5cc61a78f164885776aa610fb0fe1257df78e59b'],
     },
   },
+  'qomswap-qomx': {
+    qom_chain: { factory: '0x35e759b084d97919138ac8cbc8182fe68dcf69c3'}
+  }
 }
 
 module.exports = buildProtocolExports(uniV2Configs, uniV2ExportFn)
