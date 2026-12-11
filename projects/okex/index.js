@@ -343,6 +343,11 @@ const config = {
       "0xc706f61c9b7eba61fd7170f191fce16e79c7f314",
       "0xd8a3ed83a59d3e10d82a4b845d64b24ba0572baf",
       "0xe7c5e276b2434743f6c79365d967cbe4291477bc",
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
     ], //ARB DONE
   },
   avax: {
@@ -357,6 +362,11 @@ const config = {
       "0x5bc27f67cdfb4cf989455be1d2b3e33cd80efe53",
       "0xde3c8d726e906b379a020cdb04bbe4b8f39a726f",
       "0xef4b0d5e09fbba089671b08763e8aaec3512c365",
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
     ], //AVAX DONE
   },
   polygon: {
@@ -371,6 +381,11 @@ const config = {
       "0x3b50287cf8f073ff443b84de57e2375d446b962b",
       "0x4aadf8d70a9a72947079610ed0490df06464094f",
       "0xba2987a1a6b8662b8fa04c8512f7fbec346af336",
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
     ], //POLYGON DONE
   },
   optimism: {
@@ -389,7 +404,62 @@ const config = {
       // OKX proof of reserves, 2026-11-01 snapshot
       "0x76705493d53beefadffc253acb8aef72b7e7f6c6",
       "0xb57198a6e5af11544936a520a54268bc6ababb0c",
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
     ], //OP DONE
+  },
+  bsc: {
+    owners: [
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
+    ],
+  },
+  unichain: {
+    owners: [
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
+    ],
+    tokens: [
+      nullAddress,
+      ADDRESSES.unichain.USDC,
+      ADDRESSES.unichain.WETH,
+      ADDRESSES.unichain.UNI,
+      "0x9151434b16b9763660705744891fA906F660EcC5", // USDT0
+    ],
+  },
+  berachain: {
+    owners: [
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
+    ],
+    tokens: [
+      nullAddress,
+      ADDRESSES.berachain.USDC,
+      ADDRESSES.berachain.WETH,
+      ADDRESSES.berachain.WBERA,
+      "0x779Ded0c9e1022225f8E0630b35a9b54bE713736", // USDT0
+    ],
+  },
+  sonic: {
+    owners: [
+      "0x611f7bf868a6212f871e89f7e44684045ddfb09d",
+      "0x846a268268e4b561763e042b0e8e237bccf734f3",
+      "0xb0a27099582833c0cb8c7a0565759ff145113d64",
+      "0xd170b23974c0ac399fe8cd6df5f491856f807245",
+      "0xbb3c6d28def21b6297016622a57a0b05015e3ad2",
+    ],
   },
   era: {
     owners: [
