@@ -1421,9 +1421,15 @@ const configs = {
     },
   },
   "arizal": {
-    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contract on Arbitrum One.',
+    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contracts on Arbitrum One.',
     start: '2026-11-27',
-    arbitrum: { owner: '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', tokens: [ADDRESSES.arbitrum.USDC_CIRCLE] },
+    arbitrum: {
+      owners: [
+        '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', // v2.4
+        '0x2f8858F82e72E11E340d469adeaEB197f3bF6638', // v2.5
+      ],
+      tokens: [ADDRESSES.arbitrum.USDC_CIRCLE],
+    },
   },
   "arkadiko": {
     "stacks": {
