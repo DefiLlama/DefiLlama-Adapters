@@ -4,7 +4,11 @@ const { svm } = require('@defillama/sdk').chains
 const { getMultipleAccounts, sumTokens2 } = require('../helper/solana')
 const kaminoIdl = require('../kamino-lending/kamino-lending-idl.json')
 
-const OWNER = '5eP1ZevYtTNxQs5yzRqvpDgeZmZdcsJEscVLQAFYVMsV'
+// Strategy wallets on Solana, one per vault
+const OWNERS = [
+  '5eP1ZevYtTNxQs5yzRqvpDgeZmZdcsJEscVLQAFYVMsV', // Hastra Optimizer
+  'H8gY5jVZpuKTDVsWrqBbcwfah1VRus7Vs6C7BAGgXGaw', // OnRe Optimizer
+]
 const KLEND = 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD'
 const OBLIGATION_SIZE = 3344
 const SF = 2n ** 60n
@@ -20,20 +24,23 @@ const uint = (data, offset, words = 2) => {
 }
 
 async function positions(api) {
-  const obligations = await svm.getProgramAccounts({
-    chain: api.chain, programId: KLEND,
-    filters: [{ dataSize: OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: OWNER } }],
-  })
+  const obligations = (await Promise.all(OWNERS.map(async owner => {
+    const accounts = await svm.getProgramAccounts({
+      chain: api.chain, programId: KLEND,
+      filters: [{ dataSize: OBLIGATION_SIZE }, { memcmp: { offset: 64, bytes: owner } }],
+    })
+    return accounts.map(account => ({ ...account, expectedOwner: owner }))
+  }))).flat()
   const deposits = []
   const borrows = []
   // Obligation is not in the shared kamino IDL, so it is read by offset from klend's zero-copy layout:
   // deposits[8] at 96 (136 bytes each), borrows[5] at 1208 (200 bytes each). SF is U68F60; BSF is a LE U256.
   // https://github.com/Kamino-Finance/klend/blob/77e81854909ab7ffea3a2e898b2554d96e07daac/programs/klend/src/state/obligation.rs
-  for (const { account } of obligations) {
+  for (const { account, expectedOwner } of obligations) {
     const data = Buffer.from(account.data[0], 'base64')
     if (account.owner !== KLEND || data.length !== OBLIGATION_SIZE || !data.subarray(0, 8).equals(OBLIGATION_DISCRIMINATOR))
       throw new Error('mezzanine: invalid Kamino Obligation account')
-    if (keyAt(data, 64) !== OWNER) throw new Error('mezzanine: unexpected obligation owner')
+    if (keyAt(data, 64) !== expectedOwner) throw new Error('mezzanine: unexpected obligation owner')
     const market = keyAt(data, 32)
     for (let i = 0; i < 8; i++) {
       const offset = 96 + i * 136
@@ -82,8 +89,8 @@ async function positions(api) {
 
 async function tvl(api) {
   const { deposits, borrows } = await positions(api)
-  // All SPL and Token-2022 balances of the wallet. Native SOL is not queried: gas, not strategy capital.
-  await sumTokens2({ api, owners: [OWNER] })
+  // All SPL and Token-2022 balances of the wallets. Native SOL is not queried: gas, not strategy capital.
+  await sumTokens2({ api, owners: OWNERS })
   deposits.forEach(p => api.add(p.mint, p.amount.toString()))
   borrows.forEach(p => api.add(p.mint, (-p.amount).toString()))
 }
