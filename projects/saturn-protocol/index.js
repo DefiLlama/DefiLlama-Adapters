@@ -17,9 +17,11 @@ const VAULTS = {
   ],
   monad: ['0x75753e494e5e374C52E1d84fc04EB14B10F2C079'],
   bsc: ['0x87e01662febb5145ff648c1fa7b73d81519d9c66'], // Lista USDT vault; excluded from lista-lending
+  xlayer: ['0x11E6541c8dC39a35d3Be13d8a13BB72c654468f7'],
 };
 const BSC_VAULT_START = 1788497446; // vault deployed at block 119857679 (2026-09-04)
 const CONFIDENTIAL_VAULT_START = 1794471971; // vault deployed at block 26397653 (2026-11-12)
+const XLAYER_VAULT_START = 1796114225; // vault deployed at block 77345189 (2026-12-01)
 
 async function vaultTvl(api) {
   const vaults = VAULTS[api.chain].filter((v) => !(v === CONFIDENTIAL_VAULT && api.timestamp < CONFIDENTIAL_VAULT_START));
@@ -60,7 +62,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: "USDat backing (the PYUSDx reserve, legacy $M, and USDC held by the USDat contract) plus the STRC digital-credit backing of sUSDat, priced via DefiLlama's tradfi STRC feed (NASDAQ: STRC), plus USDC deposits in Saturn's co-curated Morpho vaults on Ethereum and Monad and its Lista USDT vault on BSC.",
+  methodology: "USDat backing (the PYUSDx reserve, legacy $M, and USDC held by the USDat contract) plus the STRC digital-credit backing of sUSDat, priced via DefiLlama's tradfi STRC feed (NASDAQ: STRC), plus USDC deposits in Saturn's co-curated Morpho vaults on Ethereum, Monad, and X Layer and its Lista USDT vault on BSC.",
   ethereum: {
     tvl,
   },
@@ -69,5 +71,8 @@ module.exports = {
   },
   bsc: {
     tvl: (api) => api.timestamp < BSC_VAULT_START ? {} : vaultTvl(api),
+  },
+  xlayer: {
+    tvl: (api) => api.timestamp < XLAYER_VAULT_START ? {} : vaultTvl(api),
   },
 };
