@@ -128,7 +128,9 @@ const configs = {
     bitcoin: "bingCex",
     arbitrum: {
       owners: [
-        "0xd3D3a295bE556Cf8cef2a7FF4cda23D22c4627E8"
+        "0xd3D3a295bE556Cf8cef2a7FF4cda23D22c4627E8",
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
       ]
     },
     bsc: {
@@ -145,7 +147,34 @@ const configs = {
         "0x909C1c195FC0a31758C7169B321B707C9F44886B",
         "0xF7b7775f6D31eC2d14984f1cA3e736F5FB896DA2",
         "0x74E7Fd0b532f88cf8cC50922F7a8f51e3F320Fa7",
-        "0xA1195F0d9B010F86633E1553F1286d74F80eF52B"
+        "0xA1195F0d9B010F86633E1553F1286d74F80eF52B",
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74",
+        "0x434742703055bd20f42142d9d70b0735a5eb1b14"
+      ]
+    },
+    polygon: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    optimism: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    base: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    avax: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
       ]
     },
     tron: {
