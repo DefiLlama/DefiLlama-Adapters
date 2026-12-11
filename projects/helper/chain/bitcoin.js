@@ -11,20 +11,20 @@ const DECIMALS = utxo.CHAINS[CHAIN].decimals
 
 const delay = 3 * 60 * 60 // 3 hours
 
-async function sumTokensBlockchain({ balances = {}, owners = [], forceCacheUse, }) {
-  const sats = await utxo.getTotalBalance({ chain: CHAIN, addresses: owners, forceCacheUse })
+async function sumTokensBlockchain({ balances = {}, owners = [], forceCacheUse, skipCache, }) {
+  const sats = await utxo.getTotalBalance({ chain: CHAIN, addresses: owners, forceCacheUse, cacheThreshold: skipCache ? Infinity : undefined })
   sdk.util.sumSingleBalance(balances, 'bitcoin', utxo.fromBaseUnits(sats, DECIMALS))
   return balances
 }
 
-async function sumTokens({ balances = {}, owners = [], timestamp, forceCacheUse, }) {
+async function sumTokens({ balances = {}, owners = [], timestamp, forceCacheUse, skipCache, }) {
   if (typeof timestamp === "object" && timestamp.timestamp) timestamp = timestamp.timestamp
   owners = getUniqueAddresses(owners, 'bitcoin')
   const now = Date.now() / 1e3
 
   if (!timestamp || (now - timestamp) < delay) {
     try {
-      await sumTokensBlockchain({ balances, owners, forceCacheUse })
+      await sumTokensBlockchain({ balances, owners, forceCacheUse, skipCache })
       return balances
     } catch (e) {
       sdk.log('bitcoin sumTokens error', e.toString())

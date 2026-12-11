@@ -242,7 +242,7 @@ module.exports.methodology = 'All assets in wallets mentioned in Binance PoR api
 module.exports.bitcoin = { tvl: bitcoinTvl }
 
 async function bitcoinTvl(api) {
-  return sumTokens({ api, owners: await bitcoinAddressBook.binanceFetcher() })
+  return sumTokens({ api, owners: await bitcoinAddressBook.binanceFetcher(), skipCache: true })
 }
 
 Object.defineProperty(module.exports, '_rawConfig', {
