@@ -80,19 +80,18 @@ async function tvl(api) {
   const { accountManager, } = config[api.chain];
   const accounts = await api.fetchList({ lengthAbi: 'getAccountCount', itemAbi: 'getAccountAtIndex', target: accountManager })
   const whitelistedTokens = await api.fetchList({ lengthAbi: 'getWhitelistedTokenCount', itemAbi: 'whitelistedTokenList', target: accountManager })
-  // add plain tokens on accounts
-  await api.sumTokens({ tokens:whitelistedTokens, owners: accounts })
-
   // 3. Strategy share tokens — discovered on-chain from RouterManager + Router events.
   const shareTokens = await discoverLocalShareTokens(api);
 
+  // add plain tokens on accounts; share tokens that are also whitelisted (e.g. savUSD on avax) are valued below via convertToAssets
+  await api.sumTokens({ tokens:whitelistedTokens, owners: accounts, blacklistedTokens: shareTokens })
+
   const allShareTokenBalances = await api.getTokenBalances({ tokens:shareTokens, owners: accounts, withTokenData: true, })
-  let stBalMap = {}
-  for (const b of allShareTokenBalances) {
-    if (!b.balance || b.balance === '0') continue;
-    stBalMap[b.token] = new BigNumber(stBalMap[b.token]) ?? new BigNumber(0)
-    stBalMap[b.token] = stBalMap[b.token].plus(b.balance)
-    stBalMap[b.token] = stBalMap[b.token].toFixed(0)
+  const stBalMap = {}
+  // withTokenData returns [token, balance] pairs
+  for (const [token, balance] of allShareTokenBalances) {
+    if (!balance || balance === '0') continue;
+    stBalMap[token] = (BigInt(stBalMap[token] ?? 0) + BigInt(balance)).toString()
   }
   const shareTokenBalances = Object.entries(stBalMap)
   const uAssets = await api.multiCall({  abi: 'address:asset', calls: shareTokenBalances.map(([t]) => ({ target: t })) })
