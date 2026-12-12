@@ -23,6 +23,8 @@ const chains = {
 
 const fetch = async (chainId) => {
   const response = await getConfig(`${project}/${chainId}`, 'https://api.flokifi.com/tokens/vault-pairs-tvl?chainId=' + chainId);
+  // On a database error the API still answers HTTP 200, with an empty list and the error object in `message`
+  if (!response.tokensAndVaults?.length && response.message instanceof Object) throw new Error(`FlokiFi API error reply for chainId ${chainId}`);
   return response.tokensAndVaults;
 }
 
