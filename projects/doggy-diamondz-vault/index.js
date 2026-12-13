@@ -43,6 +43,7 @@ async function tvl(api) {
 }
 
 module.exports = {
+  doublecounted:true,
   methodology: 'TVL is the tokens held by each Doggy Diamondz Vault basket, plus the ERC-4626 vault shares held by each savings bond.',
   start: '2026-12-02',
 }
