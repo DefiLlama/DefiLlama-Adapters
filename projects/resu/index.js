@@ -15,9 +15,9 @@ const VAULTS = {
   ],
 }
 
-const navTvl = (vaults) => async (api) => {
-  const navs = await api.multiCall({ abi: 'uint256:nav', calls: vaults, permitFailure: true, excludeFailed: true })
-  navs.forEach((nav) => api.addUSDValue(Number(nav) / 1e18))
+const evmVaultTvl = (vaults) => async (api) => {
+  const assets = await api.multiCall({ abi: 'address:asset', calls: vaults })
+  return api.sumTokens({ tokensAndOwners2: [assets, vaults] })
 }
 
 // --- Solana: Project Ø USDC pool -------------------------------------------
@@ -83,22 +83,21 @@ const p0LentPosition = async () => {
   return (shares * shareValue) >> I80F48_SHIFT
 }
 
-// `api` must be forwarded: without it the helper skips the historical branch
-// and a request for a past timestamp would receive today's balance.
 const solanaTvl = async (api) => {
   await sumTokens2({ api, tokenAccounts: [P0.assetVault] })
   const lent = await p0LentPosition()
-  if (lent > 0n) api.add(USDC_MINT, Number(lent))
+  if (lent > 0n) api.add(USDC_MINT, lent.toString())
 }
 
 module.exports = {
+  timetravel: false,
+  doublecounted: true,
   methodology:
-    'TVL is the net asset value locked in each Resu pool. On EVM chains the ' +
-    "pool's OracleVault.nav() returns its value in USD (read from Chainlink / " +
-    'HyperCore oracles); on TON it is the tsTON held by the pool; on Solana it ' +
-    "is the USDC of the Project Ø pool, counting both the tokens in the pool's " +
-    'asset vault and the position lent to marginfi.',
-  base: { tvl: navTvl(VAULTS.base) },
+    'TVL is the assets locked in each Resu pool. On Base it is the underlying ' +
+    'tokens held by each vault; on TON it is the tsTON held by the pool; on ' +
+    "Solana it is the USDC of the Project Ø pool, counting both the tokens in " +
+    "the pool's asset vault and the position lent to marginfi.",
+  base: { tvl: evmVaultTvl(VAULTS.base) },
   solana: { tvl: solanaTvl },
   ton: {
     tvl: sumTokensExport({
