@@ -1,0 +1,70 @@
+const { call, multiCall, sumTokens } = require('../helper/chain/starknet')
+
+// Qubyt DEX, Qubyt's own exchange on Starknet: https://github.com/Qubytfun/qubyt-contracts/tree/main/dex
+const LAUNCHER = '0x254a3b61e824c8493275cf7d6520a9e6d0e87efb698cb484e33bef0ed3e3264' // QubytDexLauncher: one pool per coin
+const FACTORY = '0x67f3070544f1370c169f8b6979e1d08be12870129a460c3a13c4efc5e1439f6' // QubytFactory: x*y=k pairs
+const QBYT = '0x44e0672fd5e50de73696693d3d9eebf3a06490d8b0012b6f0203c0d5325eccc'
+
+const abi = (name, inputs, outputs) => ({
+  name, type: 'function', customInput: 'address',
+  inputs: inputs.map((name) => ({ name, type: 'felt' })),
+  outputs: outputs.map((name) => ({ name, type: 'felt' })),
+})
+
+const ABIS = {
+  launchCount: abi('launch_count', [], ['count']),
+  launchAt: abi('launch_at', ['index'], ['token']),
+  getLaunch: abi('get_launch', ['token'], [
+    'token', 'creator', 'quote', 'pool', 'fee', 'protocolBps', 'creatorBps', 'holderBps', 'burnBps',
+    'virtualQuoteLow', 'virtualQuoteHigh', 'gradMcapLow', 'gradMcapHigh', 'createdAt', 'launchIndex',
+  ]),
+  realQuote: abi('real_quote', [], ['low', 'high']),
+  pairsLength: abi('all_pairs_length', [], ['count']),
+  pairAt: abi('all_pairs', ['index'], ['pair']),
+  token0: abi('token0', [], ['token']),
+  token1: abi('token1', [], ['token']),
+}
+
+const hex = (value) => '0x' + BigInt(value).toString(16)
+const range = (count) => Array.from({ length: Number(count) }, (_, i) => ({ params: [i] }))
+
+async function getPairs() {
+  const count = await call({ target: FACTORY, abi: ABIS.pairsLength })
+  if (!Number(count)) return []
+  const pairs = (await multiCall({ target: FACTORY, abi: ABIS.pairAt, calls: range(count) })).map(hex)
+  const token0s = await multiCall({ abi: ABIS.token0, calls: pairs.map((target) => ({ target })) })
+  const token1s = await multiCall({ abi: ABIS.token1, calls: pairs.map((target) => ({ target })) })
+  return pairs.map((pair, i) => ({ pair, tokens: [hex(token0s[i]), hex(token1s[i])] }))
+}
+
+async function tvl(api) {
+  // Launch pools: the real quote the curve holds. The virtual starting quote, uncollected fees and the
+  // launched coin itself are not counted. The pools have no withdraw function.
+  const count = await call({ target: LAUNCHER, abi: ABIS.launchCount })
+  if (Number(count)) {
+    const tokens = await multiCall({ target: LAUNCHER, abi: ABIS.launchAt, calls: range(count) })
+    const launches = await multiCall({ target: LAUNCHER, abi: ABIS.getLaunch, calls: tokens.map((t) => ({ params: [hex(t)] })) })
+    const reals = await multiCall({ abi: ABIS.realQuote, calls: launches.map((l) => ({ target: hex(l.pool) })) })
+    launches.forEach((launch, i) => {
+      const real = BigInt(reals[i].low) + (BigInt(reals[i].high) << 128n)
+      api.add(hex(launch.quote), real.toString())
+    })
+  }
+
+  // Factory pairs without QBYT
+  const pairs = (await getPairs()).filter(({ tokens }) => !tokens.includes(QBYT))
+  if (pairs.length) await sumTokens({ api, tokensAndOwners: pairs.flatMap(({ pair, tokens }) => tokens.map((t) => [t, pair])) })
+}
+
+async function pool2(api) {
+  // Factory pairs with QBYT, Qubyt's own token
+  const pairs = (await getPairs()).filter(({ tokens }) => tokens.includes(QBYT))
+  if (pairs.length) await sumTokens({ api, tokensAndOwners: pairs.flatMap(({ pair, tokens }) => tokens.map((t) => [t, pair])) })
+}
+
+module.exports = {
+  methodology: 'Real STRK held by each Qubyt DEX coin launch pool (the virtual starting reserve, uncollected fees and the launched coins are not counted), plus the reserves of QubytFactory pairs. Pairs with QBYT are counted as pool2.',
+  timetravel: false,
+  start: '2026-12-11',
+  starknet: { tvl, pool2 },
+}
