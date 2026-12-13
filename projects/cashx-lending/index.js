@@ -105,6 +105,7 @@ async function pool2(api) {
 }
 
 module.exports = {
+  doublecounted: true, // Rehypothecated V3 farm positions are deposited in 9mm V3
   methodology:
     'TVL counts the assets supplied to the CashX lending pool (Aave v3 fork), the 9mm V3 and LibertySwap V3 positions of the rehypothecated CXL and HBE farms, the DAI and USDC held by the cxUSD stability modules, and the idle buffer of the single-stake pools. The protocol-minted cxUSD and the farm shares used as collateral are excluded to avoid double counting. Borrowed counts variable debt per reserve. Pool2 counts CXL and HBE LP staked in the LP farms.',
   pulse: {

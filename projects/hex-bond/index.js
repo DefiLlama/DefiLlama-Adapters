@@ -17,22 +17,10 @@ const HBBR_CHEF = '0x02bE2Be60971838D0C4004Ec02BD87875642F649'
 // V3 position managers: 9mm V3 and LibertySwap V3
 const V3_NPMS = ['0xCC05bf158202b4F461Ede8843d76dcd7Bbad07f2', '0x19b1347900840e7a299F339868881750918FAD91']
 
-// Contracts holding the V3 positions: user-deposit rehypothecated farms and the
-// Investments contracts that compound the farms' fees into protocol-owned positions.
+// Contracts holding the V3 positions: user-deposit rehypothecated farms
 const V3_OWNERS = [
   '0xDfE00e10972E74610C4e0D31Af0A28a30Ab90552', // HBR rehyp farm
   '0xdDb1858c2ab38839448e4eC84215Fc25da7e3b5F', // HBBR rehyp farm
-  '0xA9b11B5F3A7F30A6B1C161fD277eae35Bb7E950d', // HBR Investments (9mm)
-  '0x8B92b056AA4a14fc197f5C71f86B855676B2aBC4', // HBR Investments (LibertySwap)
-  '0x3B458e6cb1A060bbb6f09BB52A2Ce8F8483eb6d8', // HBBR Investments
-  '0xDB439a8e53e1Bd3282C991B3653585474F5e7D49', // HBBR Investments pDAI/pCOCK
-  '0xE24085fD3BCBCF6876ca191DE58469097bC05D83', // HBBR Investments pDAI/PLS
-  '0x3C128b17B5c56b3b75ee83cEAe331d036bd3B45D', // HBBR Investments PRVX/PLS
-  '0x4ef8bCF18a2f97DB049c84F5bd9b24890d6B1f52', // HBBR Investments pWBTC/pDAI
-  '0xf743dd1B3E79E77a58cD595fAa11a3E391e34fB3', // HBBR Investments pCOCK/PLS
-  '0xD4fc47A2CE250d9124c4eec6FE4E188faC258dda', // HBBR Investments INC/PLSX
-  '0x959F8E0065345D9a2F202293f4f641d3eC87C3e8', // HBBR Investments pHEX/eHEX
-  '0x6352aa555e6c3C6C94B06AA494fB431591021606', // HBBR Investments eHEX/PLS
 ]
 
 const MATURITIES = [2999, 3999, 4999, 5999, 6999, 7999]
@@ -83,17 +71,15 @@ async function tvl(api) {
   api.add(HEX, maturityInfo.map((info) => info.hexBalance))
   api.add(HEX, wrapped)
 
-  // Rehypothecated V3 farm positions and protocol-owned V3 positions (9mm V3 + LibertySwap V3)
+  // Rehypothecated V3 farm positions (9mm V3 + LibertySwap V3)
   return sumTokens2({ api, owners: V3_OWNERS, resolveUniV3: true, uniV3ExtraConfig: { nftAddress: V3_NPMS } })
 }
 
 async function pool2(api) {
-  const [masterChefPools, hbrpChefPools, hbmcChefPools, hbbrChefPools] = await Promise.all([
-    api.fetchList({ target: MASTER_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.masterChefPoolInfo }),
-    api.fetchList({ target: HBRP_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo }),
-    api.fetchList({ target: HBMC_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo }),
-    api.fetchList({ target: HBBR_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo }),
-  ])
+  const masterChefPools = await api.fetchList({ target: MASTER_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.masterChefPoolInfo })
+  const hbrpChefPools = await api.fetchList({ target: HBRP_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo })
+  const hbmcChefPools = await api.fetchList({ target: HBMC_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo })
+  const hbbrChefPools = await api.fetchList({ target: HBBR_CHEF, lengthAbi: abi.poolLength, itemAbi: abi.hbrpChefPoolInfo })
   masterChefPools.forEach((pool) => api.add(pool.lpToken, pool.totalStaked))
   ;[...hbrpChefPools, ...hbmcChefPools, ...hbbrChefPools].forEach((pool) => api.add(pool.token, pool.lpBalance))
 
@@ -109,9 +95,10 @@ async function pool2(api) {
 
 
 module.exports = {
+  doublecounted: true, // Rehypothecated V3 farm positions are deposited in 9mm V3
   misrepresentedTokens: true, // Actuator HTT claims are shown as HEX
   methodology:
-    'TVL counts HEX principal in active custodied HSIs and in HSIs escrowed by the HEX Stake Market, settled HEX held in maturity redemption pots, the contractual 1:1 HEX redemption amount of Actuator HTTs held by the migrator, and the 9mm V3 / LibertySwap V3 positions held by the HBR and HBBR rehypothecated farms and the Investments contracts. Pool2 counts LP principal staked in the HBR, HBRP, HBMC and HBBR farm contracts.',
+    'TVL counts HEX principal in active custodied HSIs and in HSIs escrowed by the HEX Stake Market, settled HEX held in maturity redemption pots, the contractual 1:1 HEX redemption amount of Actuator HTTs held by the migrator, and the 9mm V3 / LibertySwap V3 positions held by the HBR and HBBR rehypothecated farms. Pool2 counts LP principal staked in the HBR, HBRP, HBMC and HBBR farm contracts.',
   pulse: {
     tvl,
     pool2,
