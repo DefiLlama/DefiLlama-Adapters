@@ -13,7 +13,9 @@ const PRIME = '0x19ebb35279A16207Ec4ba82799CC64715065F7F6'
 const PYUSD = '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8'
 const AUSD = '0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a'
 const ONYC = '0xaD6cbfC79DA040713BFFB939f16927c15BAdc837'
-const IDLE_TOKENS = [WYLDS, AUTO, PRIME, PYUSD, AUSD, ADDRESSES.ethereum.USDC, ADDRESSES.ethereum.USDG, ADDRESSES.ethereum.USDS, ONYC]
+// Pendle ONyc market (matures 14 Jan 2027): its LP, PT and YT tokens
+const PENDLE_ONYC = ['0xD25930B7502918625EE217F5284bac039f72aF15', '0xcB7cFBcD9D3Bf3333EBFFCB04Ff8A6888c348f96', '0x8f678EC354516d731caEE2b9C986075BAF91d8D6']
+const IDLE_TOKENS = [WYLDS, AUTO, PRIME, PYUSD, AUSD, ADDRESSES.ethereum.USDC, ADDRESSES.ethereum.USDG, ADDRESSES.ethereum.USDS, ONYC, ...PENDLE_ONYC]
 
 // Hastra Optimizer vault
 const ISSUANCE_VAULT = '0xbb03549117e38103589774ae1d6338d1b237ffa2'
@@ -101,7 +103,7 @@ module.exports = {
   timetravel: false,
   start: '2026-10-12',
   methodology:
-    'TVL is the net assets of the Mezzanine vaults\' strategies. Hastra Optimizer: the Hastra PRIME/AUTO collateral its strategy holds on Morpho Blue, plus any loan assets it supplies and the balances idle in the issuance vault, executor and strategy wallets (including the satellite loopers and Ethereum bridge wallet), less its outstanding Morpho debt. OnRe Optimizer: the ONyc its strategy wallet holds as Morpho Blue collateral, plus the USDG, USDC, USDS and ONyc idle in its issuance vault, reservoir, strategy and bridge wallets, less its Morpho debt. Both strategies loop collateral against borrowed stablecoins, so netting the debt leaves the vault NAV that backs the tranches. Solana adds SPL and Token-2022 balances of each strategy\'s Solana wallet plus Kamino collateral redeemed at reserve exchange rates, less Kamino debt adjusted to reserve cumulative borrow rates. Native SOL reserved for gas is excluded. mzUSD and the tranche tokens are protocol-issued and never counted. Marked doublecounted: the same collateral is counted under Morpho or Kamino, and PRIME/AUTO/ONyc are already tracked as RWA assets.',
+    'TVL is the net assets of the Mezzanine vaults\' strategies. Hastra Optimizer: the Hastra PRIME/AUTO collateral its strategy holds on Morpho Blue, plus any loan assets it supplies and the balances idle in the issuance vault, executor and strategy wallets (including the satellite loopers and Ethereum bridge wallet), less its outstanding Morpho debt. OnRe Optimizer: the ONyc its strategy wallet holds as Morpho Blue collateral, plus the USDG, USDC, USDS, ONyc and Pendle ONyc LP, PT and YT tokens held in its issuance vault, reservoir, strategy and bridge wallets, less its Morpho debt. Both strategies loop collateral against borrowed stablecoins, so netting the debt leaves the vault NAV that backs the tranches. Solana adds SPL and Token-2022 balances of each strategy\'s Solana wallet plus Kamino collateral redeemed at reserve exchange rates, less Kamino debt adjusted to reserve cumulative borrow rates. Native SOL reserved for gas is excluded. mzUSD and the tranche tokens are protocol-issued and never counted. Marked doublecounted: the same collateral is counted under Morpho or Kamino, and PRIME/AUTO/ONyc are already tracked as RWA assets.',
   ethereum: { tvl, borrowed },
   solana: require('./solana'),
 }
