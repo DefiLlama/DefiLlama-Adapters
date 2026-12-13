@@ -60,6 +60,7 @@ async function vesting(api) {
 }
 
 module.exports = {
+  doublecounted: true,
   methodology: 'TVL counts Uniswap v3, Uniswap v4 and Aerodrome Slipstream liquidity positions held in Lockz position locks. Tokens held in Lockz token and vesting locks are reported under vesting.',
   start: '2026-12-11',
 }
