@@ -94,7 +94,6 @@ const HYPEREVM = {
   hedgedLens: '0x455F0895eb03a806d9F21638D96b8aBCAd32F5CE', // reads the hedged vault's holdings in one call
   whype: '0x5555555555555555555555555555555555555555',
   usdc: '0xb88339CB7199b77E23DB6E890353E22632Ba630f',
-  kntq: '0x000000000000780555bD0BCA3791f89f9542c2d6',
   skntq: '0x696238e0Ca31c94e24ca4CBe7921754E172E4d0F',
   kntqVaults: ['0xD63b79153f6cA98d5cDfD8385516a0711f7F82Ea', '0x3DE32a31484240d01f8d114bcCC570d90bc95AAb'], // sKNTQ staking, current and replaced
   // HyperVault clones (one Project X / HyperSwap v3 pool each, a main and an alt range).
@@ -128,7 +127,6 @@ const abi = {
   balances: 'function balances() view returns (uint256 total0, uint256 total1)',
   asset: 'address:asset',
   totalAssets: 'uint256:totalAssets',
-  convertToAssets: 'function convertToAssets(uint256) view returns (uint256)',
   holdings: 'function holdings() view returns (address[] tokens, uint256[] amounts, uint256[] worth)',
   tokenCount: 'uint256:tokenCount',
   tokens: 'function tokens(uint256) view returns (address)',
@@ -301,13 +299,9 @@ async function hyperTvl(api) {
   const usdc = BigInt(h.positionUsdc) + BigInt(h.idleUsdc) + BigInt(h.spotUsdc) + perp - BigInt(h.owedTotal)
   if (usdc > 0n) api.add(HYPEREVM.usdc, usdc.toString())
 
-  // KNTQ staking vaults hold sKNTQ; count them as the KNTQ they redeem for.
-  const assets = await api.multiCall({ abi: abi.totalAssets, calls: HYPEREVM.kntqVaults, permitFailure: true })
-  const skntq = assets.reduce((sum, a) => sum + BigInt(a ?? 0), 0n)
-  if (skntq > 0n) {
-    const kntq = await api.call({ abi: abi.convertToAssets, target: HYPEREVM.skntq, params: [skntq.toString()] })
-    api.add(HYPEREVM.kntq, kntq)
-  }
+  // KNTQ staking vaults: the sKNTQ they hold (totalAssets already leaves out the fees owed), reported as sKNTQ.
+  const assets = await api.multiCall({ abi: abi.totalAssets, calls: HYPEREVM.kntqVaults })
+  api.add(HYPEREVM.skntq, assets)
 }
 
 module.exports = {
