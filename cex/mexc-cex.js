@@ -128,5 +128,11 @@ module.exports = {
       "rs2dgzYeqYqsk8bvkQR5YPyqsXYcA24MP2",
       "rNkcYUTCpFUnLUB1TaP1s9n5ETPNkmnD3t",
     ],
-  }
+  },
+  kaspa: {
+    owners: ["kaspa:qpzpfwcsqsxhxwup26r55fd0ghqlhyugz8cp6y3wxuddc02vcxtjg75pspnwz"],
+  },
+  bittensor: {
+    owners: ["5FqBL928choLPmeFz5UVAvonBD5k7K2mZSXVC9RkFzLxoy2s"],
+  },
 }
