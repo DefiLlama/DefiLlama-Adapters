@@ -23,7 +23,6 @@ const CHAIN_MAP = {
 
 // minimum native balance at the snapshot (about $1k at listing time) on networks with many deposit addresses
 const MIN_BALANCE = { btc: 0.02, ltc: 25, doge: 20000, bch: 5, ada: 10000 }
-const MAX_OWNERS_PER_CHAIN = 30
 
 const evmWallet = '0xed1f81d5c57abcb707c7c7630a43520d54faba10'
 
@@ -78,16 +77,9 @@ function parseOwnersByChain(csv) {
     if (!byChain[chain]) byChain[chain] = new Set()
     byChain[chain].add(address)
   }
-  const owners = {}
-  for (const [chain, set] of Object.entries(byChain)) {
-    // this many addresses on one chain means deposit addresses were listed; querying all of them
-    // would time out, so that chain keeps only its static owners
-    if (set.size > MAX_OWNERS_PER_CHAIN) { sdk.log(`brasil-bitcoin: skipped ${set.size} listed addresses on ${chain}`); continue }
-    owners[chain] = [...set]
-  }
   // an empty result must not replace the last good cached list
-  if (!Object.keys(owners).length) throw new Error('brasil-bitcoin: no reserve wallets found in the address list')
-  return owners
+  if (!Object.keys(byChain).length) throw new Error('brasil-bitcoin: no reserve wallets found in the address list')
+  return Object.fromEntries(Object.entries(byChain).map(([chain, set]) => [chain, [...set]]))
 }
 
 const getOwners = () => getConfig('brasil-bitcoin-por', undefined, { fetcher: fetchLatestOwners })
