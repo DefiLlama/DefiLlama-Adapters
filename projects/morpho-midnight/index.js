@@ -28,6 +28,30 @@ const config = {
     ],
     blacklistedMarketIds: [],
   },
+  arbitrum: {
+    midnight: '0xD2bBF921881c5BeF86D6181EaEd3da7c4661ccfE',
+    fromBlock: 523873663,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  arc: {
+    midnight: '0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0',
+    fromBlock: 20320779,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  robinhood: {
+    midnight: '0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632',
+    fromBlock: 65366296,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  tempo: {
+    midnight: '0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D',
+    fromBlock: 42413205,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
 }
 
 const marketCreatedEvent = 'event MarketCreated((uint256 chainId,address midnight,address loanToken,(address token,uint256 lltv,uint256 liquidationCursor,address oracle)[] collateralParams,uint256 maturity,uint256 rcfThreshold,address enterGate,address liquidatorGate) market,bytes32 indexed id_)'
