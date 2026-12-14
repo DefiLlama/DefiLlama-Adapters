@@ -3583,6 +3583,10 @@ const uniV2Configs = {
   },
   'qomswap-qomx': {
     qom_chain: { factory: '0x35e759b084d97919138ac8cbc8182fe68dcf69c3'}
+  },
+  'trench-v2': {
+    methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
+    pulse: { factory: ['0xA024e4574406BEf89e624c75758c700B5bED27C7']}
   }
 }
 

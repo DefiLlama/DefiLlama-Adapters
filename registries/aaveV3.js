@@ -127,6 +127,7 @@ const configs = {
   'bnq': {
     hemi: '0xB3D711832d1cf0F03D34D74d8a560071d52319a3', // PoolDataProvider (PoolAddressesProvider 0x381D905bA4bc8378E09A910b4EDbC763A0F2dc92)
   },
+  'trench-lending': {  pulse: ['0x5671eCEC7975Ba4061b3e349F2Af050a42c840b2'] }
 }
 
 module.exports = buildProtocolExports(configs, aaveV3ExportFn)
