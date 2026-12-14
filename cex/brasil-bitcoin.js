@@ -10,6 +10,7 @@ const sdk = require('@defillama/sdk')
 const { get } = require('../projects/helper/http')
 const { getConfig } = require('../projects/helper/cache')
 const { brasilBitcoin } = require('../projects/helper/bitcoin-book/index.js')
+const { address: tonAddress } = require('../projects/helper/utils/ton')
 
 const REPORTS = 'https://brasilbitcoin.com.br/dashboard-api/proof-of-reserves/reports'
 
@@ -91,15 +92,22 @@ function parseOwnersByChain(csv) {
 
 const getOwners = () => getConfig('brasil-bitcoin-por', undefined, { fetcher: fetchLatestOwners })
 
-// union of the fetched and static owners; only hex addresses compare case-insensitively
-function mergeOwners(...lists) {
+// union of the fetched and static owners. Hex addresses compare case-insensitively and TON addresses are
+// normalized, so a wallet listed in another form (EQ.. / UQ..) is not counted twice
+function mergeOwners(chain, ...lists) {
   const seen = new Set()
-  return lists.flat().filter(address => {
+  const owners = []
+  for (let address of lists.flat()) {
+    if (chain === 'ton') {
+      // one invalid address makes toncenter reject the whole request
+      try { address = tonAddress(address).toString() } catch (e) { continue }
+    }
     const key = address.startsWith('0x') ? address.toLowerCase() : address
-    if (seen.has(key)) return false
+    if (seen.has(key)) continue
     seen.add(key)
-    return true
-  })
+    owners.push(address)
+  }
+  return owners
 }
 
 module.exports = {
@@ -107,4 +115,4 @@ module.exports = {
 }
 
 for (const chain of new Set([...Object.values(CHAIN_MAP), ...Object.keys(STATIC_OWNERS)]))
-  module.exports[chain] = { owners: async () => mergeOwners((await getOwners())[chain] || [], STATIC_OWNERS[chain] || []) }
+  module.exports[chain] = { owners: async () => mergeOwners(chain, (await getOwners())[chain] || [], STATIC_OWNERS[chain] || []) }
