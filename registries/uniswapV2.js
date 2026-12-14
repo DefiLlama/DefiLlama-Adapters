@@ -3581,6 +3581,10 @@ const uniV2Configs = {
       staking: ['0x2fbff41a9efaeae77538bd63f1ea489494acdc08', '0x5cc61a78f164885776aa610fb0fe1257df78e59b'],
     },
   },
+  'trench-v2': {
+    methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
+    pulse: { factory: ['0xA024e4574406BEf89e624c75758c700B5bED27C7']}
+  }
 }
 
 module.exports = buildProtocolExports(uniV2Configs, uniV2ExportFn)

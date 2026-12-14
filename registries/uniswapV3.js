@@ -2004,6 +2004,14 @@ const uniV3Configs = {
     avax: { factory: '0xa03242Dd1e91f54A2104fC6F7D6e6745A9553503', fromBlock: 100681552 },
     robinhood: { factory: '0x67CCfaCA25248cd5cC9efe4c40cDc4AB8a6a49CD', fromBlock: 118454762 },
   },
+  'trench-v3': {
+    methodology: 'TVL is the token balances of every Trench V3 (concentrated liquidity) pool created by the Trench V3 factory on PulseChain.',
+    pulse: {
+      factory: '0xCAeF0a906F3323595A8faA14DF7eDee6F59220af',
+      fromBlock: 26817525,
+      blacklistedTokens: ['0x53f072edbd49eec60aa770c6ac1729c0d22e0f54'], // balanceOf always reverts
+    },
+  }
 }
 
 module.exports = buildProtocolExports(uniV3Configs, uniV3Export)
