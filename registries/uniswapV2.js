@@ -3263,6 +3263,7 @@ const uniV2Configs = {
     robinhood: '0xDCed5445409398dc609C2f87849B44bc9479664A'
   },
   'trenchdex-v2': {
+    methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
     start: '2026-06-01',
     pulse: '0xA024e4574406BEf89e624c75758c700B5bED27C7',
   },
@@ -3584,10 +3585,6 @@ const uniV2Configs = {
   'qomswap-qomx': {
     qom_chain: { factory: '0x35e759b084d97919138ac8cbc8182fe68dcf69c3'}
   },
-  'trench-v2': {
-    methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
-    pulse: { factory: ['0xA024e4574406BEf89e624c75758c700B5bED27C7']}
-  }
 }
 
 module.exports = buildProtocolExports(uniV2Configs, uniV2ExportFn)

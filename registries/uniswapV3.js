@@ -1920,6 +1920,7 @@ const uniV3Configs = {
     },
   },
   'trenchdex-v3': {
+    methodology: 'TVL is the token balances of every Trench V3 (concentrated liquidity) pool created by the Trench V3 factory on PulseChain.',
     start: '2026-06-01',
     pulse: {
       factory: '0xCAeF0a906F3323595A8faA14DF7eDee6F59220af',
@@ -2010,14 +2011,6 @@ const uniV3Configs = {
     soneium: { factory: '0x4F93440A790c7356715A99Bfe6482e4c22CDf1bc', fromBlock: 31935876 },
     astar: { factory: '0xB9bFE0b79c1F4f3D2aca857b47270292Bd827e8E', fromBlock: 15857659 },
   },
-  'trench-v3': {
-    methodology: 'TVL is the token balances of every Trench V3 (concentrated liquidity) pool created by the Trench V3 factory on PulseChain.',
-    pulse: {
-      factory: '0xCAeF0a906F3323595A8faA14DF7eDee6F59220af',
-      fromBlock: 26817525,
-      blacklistedTokens: ['0x53f072edbd49eec60aa770c6ac1729c0d22e0f54'], // balanceOf always reverts
-    },
-  }
 }
 
 module.exports = buildProtocolExports(uniV3Configs, uniV3Export)
