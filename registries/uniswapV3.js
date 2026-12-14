@@ -2004,6 +2004,12 @@ const uniV3Configs = {
     avax: { factory: '0xa03242Dd1e91f54A2104fC6F7D6e6745A9553503', fromBlock: 100681552 },
     robinhood: { factory: '0x67CCfaCA25248cd5cC9efe4c40cDc4AB8a6a49CD', fromBlock: 118454762 },
   },
+  'sonevibe-v3': {
+    bsc: { factory: '0xE8F28c9702526A309EF7B74c3B9d7579861b5fe0', fromBlock: 137120115 },
+    base: { factory: '0xCe4a761e8673928E40F9C573777590b7d7e2212D', fromBlock: 68237882 },
+    soneium: { factory: '0x4F93440A790c7356715A99Bfe6482e4c22CDf1bc', fromBlock: 31935876 },
+    astar: { factory: '0xB9bFE0b79c1F4f3D2aca857b47270292Bd827e8E', fromBlock: 15857659 },
+  }
   'trench-v3': {
     methodology: 'TVL is the token balances of every Trench V3 (concentrated liquidity) pool created by the Trench V3 factory on PulseChain.',
     pulse: {

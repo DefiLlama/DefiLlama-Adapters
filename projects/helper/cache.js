@@ -38,6 +38,38 @@ async function setCache(project, chain, cache, { skipCompression } = {}) {
   }
 }
 
+// Persistent cache for lookups whose answer never changes once it exists (a pool's asset list,
+// the coin behind a wrapped token, ...). `get(key, fetcher)` calls `fetcher` only for keys that
+// are not stored yet, `save()` writes the cache back only if something new was fetched.
+// Call `save()` in a `finally` so lookups resolved before a failed run are kept.
+async function getStaticLookupCache(project, chain) {
+  const data = await getCache(project, chain)
+  const pending = {}
+  let updated = false
+
+  function get(key, fetcher) {
+    if (data[key] !== undefined && data[key] !== null) return Promise.resolve(data[key])
+    if (!pending[key])
+      pending[key] = (async () => {
+        const value = await fetcher(key)
+        if (value !== undefined && value !== null) {
+          data[key] = value
+          updated = true
+        }
+        return value
+      })().finally(() => delete pending[key])
+    return pending[key]
+  }
+
+  async function save() {
+    if (!updated) return
+    updated = false
+    await setCache(project, chain, data)
+  }
+
+  return { get, save }
+}
+
 const configCache = {}
 let lastCacheReset = Date.now()
 const cacheResetInterval = 1000 * 30 // 30 seconds
@@ -185,5 +217,5 @@ async function graphFetchById({ endpoint, query, params = {}, api, options: { us
 
 
 module.exports = {
-  getCache, setCache, getConfig, configPost, cachedGraphQuery, graphFetchById,
+  getCache, setCache, getConfig, configPost, cachedGraphQuery, graphFetchById, getStaticLookupCache,
 }

@@ -8,7 +8,7 @@ const sdk = require('@defillama/sdk');
 async function tvl(api){
   if(api.timestamp > Date.now()/1e3 - 3600){
     const owners = await bitcoinAddressBook.wbtc()
-    return sumTokens({ owners, api })
+    return sumTokens({ owners, api, skipCache: true })
   } else {
     // get WBTC supply on Ethereum blockchain
     const block = await sdk.blocks.getBlock('ethereum', api.timestamp)

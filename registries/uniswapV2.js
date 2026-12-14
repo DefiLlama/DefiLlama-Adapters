@@ -3399,7 +3399,7 @@ const uniV2Configs = {
     sonic: '0xd8863d794520285185197F97215c8B8AD04E8815',
     soneium: '0x4f0c1b4c6FdF983f2d385Cf24DcbC8c68f345E40',
     unichain: '0x6c86ab200661512fDBd27Da4Bb87dF15609A2806',
-    plasma: '0xA9F2c3E18E22F19E6c2ceF49A88c79bcE5b482Ac',
+    plasma: { factory: '0xA9F2c3E18E22F19E6c2ceF49A88c79bcE5b482Ac', skipUnknownTokens: true, useLowValueCache: true },
     stable: { factory: '0x61a425ab7e1f6b3fa1eb6af6162cf471fa0e7c62', coreAssets: [...Object.values(ADDRESSES.stable), '0x817997Ca8394E26CCE3dE3A076a4889b27DbF9dE'] },
     arc: '0x942Bd5BFdc5317C5507e326f8EB4BB6058AB5C10',
   },
@@ -3581,6 +3581,9 @@ const uniV2Configs = {
       staking: ['0x2fbff41a9efaeae77538bd63f1ea489494acdc08', '0x5cc61a78f164885776aa610fb0fe1257df78e59b'],
     },
   },
+  'qomswap-qomx': {
+    qom_chain: { factory: '0x35e759b084d97919138ac8cbc8182fe68dcf69c3'}
+  }
   'trench-v2': {
     methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
     pulse: { factory: ['0xA024e4574406BEf89e624c75758c700B5bED27C7']}

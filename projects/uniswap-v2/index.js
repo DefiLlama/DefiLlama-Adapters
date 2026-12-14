@@ -32,10 +32,12 @@ const config = {
   elysium: '0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2',
 }
 
+const lowValueChains = new Set(['unichain', 'wc'])
+
 Object.keys(config).forEach(chain => {
   const factory = config[chain]
   module.exports[chain] = {
-    tvl: getUniTVL({ factory, useDefaultCoreAssets: true, permitFailure: true })
+    tvl: getUniTVL({ factory, useDefaultCoreAssets: true, permitFailure: true, useLowValueCache: lowValueChains.has(chain) })
   }
 })
 

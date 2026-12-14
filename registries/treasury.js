@@ -895,6 +895,10 @@ const configs = {
         '0xfeb26f0943c3885b2cb85a9f933975356c81c33d', // WTGXX
         '0xa6525ae43edcd03dc08e775774dcabd3bb925872', // BUIDL
         ADDRESSES.arbitrum.weETH, // weETH
+        '0xE1B0dC5A21b10F1634FbfBe9976Fba2EE2e1C762', // syrupUSDG
+        '0x390c1bb01F3F627144a40617e287d4cE3D5aBCfa', // gtusdgp
+        '0xbeeFf72B77e7584a450E887125F25E8D8819016a', // bbqUSDG
+        '0x004B506865409877C9fA29bfb1ebA929984B9bbC', // USDG
       ],
       owners: [
         '0xf3fc178157fb3c87548baa86f9d24ba38e649b58',

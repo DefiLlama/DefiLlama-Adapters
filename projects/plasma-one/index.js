@@ -36,25 +36,27 @@ async function tvl(api) {
     getAddress(log.topics[2]),
   ]);
   
-  const tokens = [USDT0, AAVE_PLASMA_USDT0];
-  await api.sumTokens({ owner: P1USD, tokens });
+  await api.sumTokens({ owner: P1USD, tokens: [USDT0, AAVE_PLASMA_USDT0] });
 
-  // Most checking accounts hold next to nothing. An account worth under $100 is stored with its balances,
-  // counted from the store, and read again once a week.
-  const lowValue = await getLowValueCache({ api, project: 'plasma-one', key: 'checking-accounts', checkpointEvery: ACCOUNTS_PER_GROUP });
+  // Checking & deposit accounts only hold USDT0 (aPlaUSDT0 sits in the P1USD earn vault).
+  // Most accounts hold little; accounts worth under $500 are stored with their balances,
+  // counted from the store, and read again every two weeks.
+  const lowValue = await getLowValueCache({
+    api,
+    project: 'plasma-one',
+    key: 'checking-accounts',
+    thresholdUSD: 500,
+    recheckSeconds: 14 * 24 * 3600,
+    checkpointEvery: ACCOUNTS_PER_GROUP,
+  });
   const accounts = lowValue.filter([...new Set(checkingContracts.map(account => account.toLowerCase()))]);
 
   for (const group of sliceIntoChunks(accounts, ACCOUNTS_PER_GROUP)) {
-    const calls = group.flatMap(account => tokens.map(token => ({ target: token, params: account })));
-    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls, permitFailure: true });
+    const balances = await api.multiCall({ abi: 'erc20:balanceOf', target: USDT0, calls: group, permitFailure: true });
     const results = [];
     group.forEach((account, i) => {
-      const held = {};
-      tokens.forEach((token, j) => held[token] = balances[i * tokens.length + j]);
       // a failed read is left out of this run only, and the account is read again next run
-      if (Object.values(held).some(amount => amount == null))
-        Object.entries(held).forEach(([token, amount]) => { if (amount != null) api.add(token, amount) });
-      else results.push([account, held]);
+      if (balances[i] != null) results.push([account, { [USDT0]: balances[i] }]);
     });
     await lowValue.record(results);
   }

@@ -43,19 +43,32 @@ const getMinersList = async () => {
 
 // 
 
+const FIL_BSC = "0x0D8Ce2A99Bb6e3B7Db580eD848240e4a0F9aE153"
+
+// heco and mixin have no on-chain source here, so they still come from the Filet API (down with 502 since 2026-12).
+// hecoTvl / mixinTvl / bscTvl are USD values, not FIL amounts: the published bsc and mixin figures moved together with
+// the FIL price for a year, and bscTvl matched the FIL held by the BSC staking contracts times the FIL price.
+// When the API is down these two legs count nothing, so the on-chain legs keep updating.
+let apiTvl
+async function getApiTvl(field) {
+  if (!apiTvl) apiTvl = fetchURL(filetAPI).then(r => r.data.data).catch(e => {
+    console.error(`filet: ${filetAPI} failed, heco and mixin are not counted: ${e.message}`)
+    return {}
+  })
+  return +((await apiTvl)[field] ?? 0)
+}
+
 module.exports = {
   timetravel: false,
+  misrepresentedTokens: true,
   heco: {
     tvl: async (api) => {
-      const tvlData = await fetchURL(filetAPI)
-      api.addCGToken('filecoin', +tvlData.data.data.hecoTvl)
+      api.addUSDValue(await getApiTvl('hecoTvl'))
     }
   },
   bsc: {
-    tvl: async (api) => {
-      const tvlData = await fetchURL(filetAPI)
-      api.addCGToken('filecoin', +tvlData.data.data.bscTvl)
-    }
+    // FIL staked in the fixed-term and flexible staking contracts (the fixed-term pools' hasSoldOutToken add up to its FIL balance)
+    tvl: (api) => sumTokens2({ api, owners: [filetStakingCon_BSC, filetStakingConFlexible_BSC], tokens: [FIL_BSC] }),
   },
   filecoin: {
     tvl: async (api) => {
@@ -76,8 +89,7 @@ module.exports = {
   },
   mixin: {
     tvl: async (api) => {
-      const tvlData = await fetchURL(filetAPI)
-      api.addCGToken('filecoin', +tvlData.data.data.mixinTvl)
+      api.addUSDValue(await getApiTvl('mixinTvl'))
     }
   }
 }

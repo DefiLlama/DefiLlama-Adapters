@@ -23,7 +23,7 @@ const WEEK = 7 * 24 * 3600
  * - The first time an account is stored it gets a random age, so the weekly re-reads spread across runs.
  * - A run at a past timestamp reads every account and stores nothing: "low value" is only known for now.
  */
-async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheckSeconds = WEEK, checkpointEvery = 2000 }) {
+async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheckSeconds = WEEK, checkpointEvery = 2000, ignoreUnpriced = false }) {
   const now = Math.floor(Date.now() / 1000)
   const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
   const cacheKey = `low-value/${key ?? api.chain}`
@@ -53,11 +53,20 @@ async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheck
     for (const [id, balances] of results) {
       const held = Object.fromEntries(Object.entries(balances).filter(([, amount]) => +amount).map(([token, amount]) => [token, String(amount)]))
       let usdValue = 0
+      const stored = {}
       for (const [token, amount] of Object.entries(held)) {
         const price = prices[priceKey(token)]
-        usdValue += price?.price === undefined ? Infinity : amount / 10 ** (price.decimals ?? 0) * price.price
+        if (price?.price === undefined) {
+          if (!ignoreUnpriced) {
+            usdValue = Infinity
+            stored[token] = amount
+          }
+        } else {
+          usdValue += amount / 10 ** (price.decimals ?? 0) * price.price
+          stored[token] = amount
+        }
       }
-      if (usdValue < thresholdUSD) entries[id] = [entries[id] ? now : now - Math.floor(Math.random() * recheckSeconds), held]
+      if (usdValue < thresholdUSD) entries[id] = [entries[id] ? now : now - Math.floor(Math.random() * recheckSeconds), stored]
       else delete entries[id]
     }
 

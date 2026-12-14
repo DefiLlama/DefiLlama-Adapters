@@ -992,32 +992,6 @@ const configs = {
       ]
     },
   },
-  "alcor-bridge": {
-    "methodology": "Assets locked in the AlcorVault contract on each EVM chain (Ethereum, BNB Chain, Polygon): native ETH/BNB/POL, USDC and USDT backing the tokens minted on Telos and WAX.",
-    "ethereum": {
-      "owner": "0x3e447d533321ad6a8412f97034ac295a9ff8d858",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.ethereum.USDC,
-        ADDRESSES.ethereum.USDT
-      ]
-    },
-    "bsc": {
-      "owner": "0x53F18eaa8Bf8099b5bA21Bb7E11ed311b677690e",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.bsc.USDT,
-        ADDRESSES.bsc.USDC
-      ]
-    },
-    "polygon": {
-      "owner": "0x15bbd21148f98c4daeb30450eb05666f7859993d",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.polygon.USDC_CIRCLE
-      ]
-    },
-  },
   "alkemi": {
     "methodology": "TVL consists of Assets (ETH, WBTC, Stablecoins) deposited in Alkemi Earn, Assets (ETH, WBTC, Stablecoins) deposited in Alkemi Earn Open, and does NOT currently consider assets borrowed",
     "start": "2020-12-31",
@@ -1447,9 +1421,15 @@ const configs = {
     },
   },
   "arizal": {
-    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contract on Arbitrum One.',
+    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contracts on Arbitrum One.',
     start: '2026-11-27',
-    arbitrum: { owner: '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', tokens: [ADDRESSES.arbitrum.USDC_CIRCLE] },
+    arbitrum: {
+      owners: [
+        '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', // v2.4
+        '0x2f8858F82e72E11E340d469adeaEB197f3bF6638', // v2.5
+      ],
+      tokens: [ADDRESSES.arbitrum.USDC_CIRCLE],
+    },
   },
   "arkadiko": {
     "stacks": {
@@ -28579,6 +28559,18 @@ const configs = {
       ]
     },
   },
+  "totalis": {
+    "methodology": "TVL is USDC held in the Totalis RFQ vaults on HyperEVM. That balance is maker capital, open user stakes and accrued protocol fees.",
+    "hyperliquid": {
+      "owners": [
+        "0xf1461f93a1c20dea830153cb66222e98c87e8402",
+        "0x0cbffe7b40b64d5fd04f1288f4c9fe0fc50e2f83"
+      ],
+      "tokens": [
+        ADDRESSES.hyperliquid.USDC
+      ]
+    },
+  },
   "traddify": {
     deadFrom: '2026-09-30',
     "methodology": "We count the WKAVA on 0xA7f3d2dEa7a53E7A9FEbBdE5Cf7C69d39D065030",
@@ -41699,11 +41691,25 @@ const configs = {
     }
   },
   "xora": {
-    "methodology": "Sums the XRP balance held in the XORA treasury account rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o on the XRP Ledger. The treasury is a single shared custody wallet; user deposits route to it via destination tags. Per-user accounting is internal to XORA; the on-chain balance is the canonical TVL.",
+    "methodology": "Counts native balances held in XORA custodial treasuries: the pooled XRPL treasury (XRP), the pooled TRON treasury (TRX), and the pooled Bitcoin treasury (BTC). User deposits route into internal ledger balances and are swept into these treasuries, so on-chain treasury balances represent the canonical TVL. The internal XRPL BTC IOU is excluded.",
     "start": 1772841600,
+    "timetravel": false,
     "ripple": {
       "owners": [
         "rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o"
+      ]
+    },
+    "tron": {
+      "owners": [
+        "T9zAm4AoDzKx8cuzMor7jUBQE8u56YpfQh"
+      ],
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "bitcoin": {
+      "owners": [
+        "bc1qafp0jw2au2v3sxgrsehc5r7uutjm8j8exfq3g9"
       ]
     },
   },

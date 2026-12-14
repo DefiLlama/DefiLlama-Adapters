@@ -140,7 +140,7 @@ function v3Tvl(
   };
 }
 
-  function v1Tvl(bPoolFactory, fromBlock, { blacklistedTokens = [], permitFailure = false } = {}) {
+  function v1Tvl(bPoolFactory, fromBlock, { blacklistedTokens = [], permitFailure = false, onlyUseExistingCache } = {}) {
     return async (api) => {
       let poolLogs = await getLogs({
         target: bPoolFactory,
@@ -150,6 +150,7 @@ function v3Tvl(
         eventAbi:
           "event LOG_NEW_POOL (address indexed caller, address indexed pool)",
         onlyArgs: true,
+        onlyUseExistingCache,
       });
 
       const pools = poolLogs.map((i) => i.pool);

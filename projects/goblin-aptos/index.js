@@ -1,4 +1,6 @@
+const sdk = require('@defillama/sdk')
 const { function_view, getResource } = require("../helper/chain/aptos");
+const { getStaticLookupCache } = require("../helper/cache");
 
 const vaults = [
   '0x77d56ce63cf4d8c36a60a8a8f29e11ebbf7a1c0e22d6cd069d7f2e950d2fd0bd', // APT-USDC
@@ -18,16 +20,7 @@ const vaults = [
   '0xb77d3cf996f088b574a5ec7ddd24aa56b413ffe8e861f734558a4cfd49d68d84', // xBTC-aBTC private
 ];
 
-// FA -> paired coin type is a fixed on-chain mapping and most vaults share the same
-// handful of assets, so resolve each FA once per process instead of once per vault
-const pairedCoinCache = {}
-
-function getCoinType(faType) {
-  if (!pairedCoinCache[faType]) pairedCoinCache[faType] = _getCoinType(faType).catch(e => { delete pairedCoinCache[faType]; throw e })
-  return pairedCoinCache[faType]
-}
-
-async function _getCoinType(faType) {
+async function fetchCoinType(faType) {
   const coinInfo = await function_view({
     functionStr: "0x1::coin::paired_coin",
     args: [faType],
@@ -46,20 +39,30 @@ module.exports = {
   methodology: "Counts the total vault position in the corresponding liquidity pool on Hyperion.",
   aptos: {
     tvl: async (api) => {
-      for (const vault of vaults) {
-        const resource = await getResource(vault, '0x19bcbcf8e688fd5ddf52725807bc8bf455a76d4b5a6021cfdc4b5b2652e5cd55::vaults::Vault')
-        let liquidity
-        try {
-          liquidity = await function_view({
-            functionStr: "0x8b4a2c4bb53857c718a04c020b98f8c2e1f99a68b0f57389a8bf5434cd22e05c::router_v3::get_amount_by_liquidity",
-            args: [resource.position_id],
-            type_arguments: [],
-          })
-        } catch (e) {
-          continue // closed/migrated positions abort on-chain - skip them
+      // FA -> paired coin type is a fixed on-chain mapping and most vaults share the same
+      // handful of assets, so it is fetched once per FA and cached
+      const coinTypes = await getStaticLookupCache('goblin-aptos', api.chain)
+
+      try {
+        for (const vault of vaults) {
+          const resource = await getResource(vault, '0x19bcbcf8e688fd5ddf52725807bc8bf455a76d4b5a6021cfdc4b5b2652e5cd55::vaults::Vault')
+          let liquidity
+          try {
+            liquidity = await function_view({
+              functionStr: "0x8b4a2c4bb53857c718a04c020b98f8c2e1f99a68b0f57389a8bf5434cd22e05c::router_v3::get_amount_by_liquidity",
+              args: [resource.position_id],
+              type_arguments: [],
+            })
+          } catch (e) {
+            // a rate limit or node failure must fail the run, not silently drop the vault
+            if (sdk.chains.rpc.isRetryableError(e)) throw e
+            continue // closed/migrated positions abort on-chain - skip them
+          }
+          api.add(await coinTypes.get(resource.token_a.inner, fetchCoinType), liquidity[0]);
+          api.add(await coinTypes.get(resource.token_b.inner, fetchCoinType), liquidity[1]);
         }
-        api.add(await getCoinType(resource.token_a.inner), liquidity[0]);
-        api.add(await getCoinType(resource.token_b.inner), liquidity[1]);
+      } finally {
+        await coinTypes.save()
       }
     },
   },

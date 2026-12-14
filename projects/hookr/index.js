@@ -1,5 +1,6 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { getLogs2 } = require('../helper/cache/getLogs')
+const { getStaticLookupCache } = require('../helper/cache')
 const { addUniV4PoolReserves, chainConfig } = require('../helper/uniswapV4')
 
 // https://hookr.fun/docs/reference/contracts-and-addresses · https://hookr.fun/docs/previous-releases
@@ -72,16 +73,26 @@ async function discoverPools(api) {
     byId.set(reg.id, { ...prev, ...reg })
   }
   // each registration is emitted in the same block as its PoolManager Initialize, so read that one block by pool id
+  // and cache the immutable Initialize metadata per pool id so subsequent runs skip RPC getLogs
   const { poolManager } = chainConfig[api.chain]
   const regs = [...byId.values()]
+  const lookup = await getStaticLookupCache('hookr', `${api.chain}-init`)
   const pools = new Map()
-  for (let i = 0; i < regs.length; i += 10) {
-    await Promise.all(regs.slice(i, i + 10).map(async ({ id, block, hook }) => {
-      // skipCache: the PoolManager key is shared with uniswap-v4's unfiltered Initialize cache
-      const [log] = await getLogs2({ api, target: poolManager, eventAbi: initializeAbi, topics: [INITIALIZE_TOPIC, id], fromBlock: block, toBlock: block + 1, skipCache: true, useIndexer: false })
-      if (!log || (hook && hook !== log.hooks.toLowerCase())) throw new Error(`Hookr: Initialize does not match registration for ${id}`)
-      pools.set(id, { id: log.id, token0: log.currency0, token1: log.currency1, spacing: Number(log.tickSpacing) })
-    }))
+  try {
+    for (let i = 0; i < regs.length; i += 10) {
+      await Promise.all(regs.slice(i, i + 10).map(async ({ id, block, hook }) => {
+        const entry = await lookup.get(id, async () => {
+          // skipCache: the PoolManager key is shared with uniswap-v4's unfiltered Initialize cache
+          const [log] = await getLogs2({ api, target: poolManager, eventAbi: initializeAbi, topics: [INITIALIZE_TOPIC, id], fromBlock: block, toBlock: block + 1, skipCache: true, useIndexer: false })
+          if (!log) return null
+          return { id: log.id, token0: log.currency0, token1: log.currency1, spacing: Number(log.tickSpacing), hooks: log.hooks.toLowerCase() }
+        })
+        if (!entry || (hook && hook !== entry.hooks)) throw new Error(`Hookr: Initialize does not match registration for ${id}`)
+        pools.set(id, { id: entry.id, token0: entry.token0, token1: entry.token1, spacing: entry.spacing })
+      }))
+    }
+  } finally {
+    await lookup.save()
   }
   if (pools.size !== byId.size) throw new Error(`Hookr: ${byId.size} registered pools but ${pools.size} Initialize events`)
   return [...pools.values()]
