@@ -25,16 +25,16 @@ const magpie = [
   "bc1ppgxcpqq7vm5ckl3unryndeqheut8lanjtpng9jwxjdv6m53w9wuqx4fqy8",
 ];
 
-function getBTCExport(key) {
+function getBTCExport(key, opts = {}) {
   if (!module.exports[key]) throw new Error(`No export found for ${key}`);
   const value = module.exports[key];
 
-  if (Array.isArray(value)) return sumTokensExport({ owners: value });
+  if (Array.isArray(value)) return sumTokensExport({ ...opts, owners: value });
 
   if (typeof value === "function")
     return async (api) => {
       let owners = await value(api);
-      return sumTokensExport({ owners })(api);
+      return sumTokensExport({ ...opts, owners })(api);
     };
 
   throw new Error(`Unsupported BTC export type for ${key}`);

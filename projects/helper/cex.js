@@ -553,7 +553,7 @@ function cexExports(config) {
       : (config.bitcoin && typeof config.bitcoin.key === 'string' ? config.bitcoin.key : undefined)
     if (btcKey) {
       const { getBTCExport } = require('./bitcoin-book/index.js')
-      btcExport = getBTCExport(btcKey)
+      btcExport = getBTCExport(btcKey, { skipCache: true })
       config = { ...config }
       delete config.bitcoin
     }
@@ -597,6 +597,7 @@ function cexExports(config) {
         // while filling historical data, some tokens may not exist on the chain yet, so we permit failure
         // not on tron: its rpc rejects whole batches (cpu timeout / rate limit) and permitFailure would turn that into zero balances
         const runtimeOptions = { ...options, owners, tokens, permitFailure: chain !== 'tron' }
+        if (chain === 'bitcoin') runtimeOptions.skipCache = true
         if (chain === 'solana') runtimeOptions.solOwners = owners
         // hyperliquid owners hold funds both on HyperEVM (summed above) and on HyperCore
         // (spot + perp margin), which no on-chain lookup sees

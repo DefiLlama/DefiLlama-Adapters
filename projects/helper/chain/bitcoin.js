@@ -12,7 +12,7 @@ const DECIMALS = utxo.CHAINS[CHAIN].decimals
 const delay = 3 * 60 * 60 // 3 hours
 
 async function sumTokensBlockchain({ balances = {}, owners = [], forceCacheUse, skipCache, }) {
-  const sats = await utxo.getTotalBalance({ chain: CHAIN, addresses: owners, forceCacheUse, cacheThreshold: skipCache ? Infinity : undefined })
+  const sats = await utxo.getTotalBalance({ chain: CHAIN, addresses: owners, forceCacheUse, cacheThreshold: skipCache ? Infinity : 49 })
   sdk.util.sumSingleBalance(balances, 'bitcoin', utxo.fromBaseUnits(sats, DECIMALS))
   return balances
 }
