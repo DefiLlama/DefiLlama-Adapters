@@ -1,21 +1,6 @@
-// Xtrahype: liquidity vaults, the XLP vault, staking vaults and the Elysium50 index on Elysium, and the HyperEVM vaults.
-// Every figure is read on-chain at the block DefiLlama asks for. Nothing comes from an Xtrahype API.
-//
-// The vaults keep their tokens in other DEXs' pools (Uniswap v4 on Elysium, Project X / HyperSwap v3 on HyperEVM),
-// so this TVL is also inside those DEXs' TVL: `doublecounted: true`.
-//
-// Left out on purpose:
-// - XLP v0 0xd8DE06bdaAab0F1Bc703301d30d5e22a2273D524 (Elysium): the owner's own fee vault, not user deposits.
-// - The fee splitters and routers: they only pass fees through.
+const ADDRESSES = require('../helper/coreAssets.json')
 
-const ELYSIUM = {
-  stateView: '0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE', // Uniswap v4 StateView on Elysium
-  whype: '0xbA876237B0F021A6c6D852d6c26E107997cC5E81',
-  xlp: '0xe49Cf730c36B7d7357F0f64f472493F4E9A1f0cA', // XLP vault v1 (public)
-  liquidHype: '0x5B550c1DAd656B688Da2422baBb11470f5f419B0', // kHYPE staking vault
-  elysium50: ['0x56598ea079DeDfa6b2492563CDC9eC8C0DE55a17', '0xEf64177532CA96F853F04B6c995df4f1ae61b8Ac'], // index, current and previous
-  // Liquidity vaults (LiquidityVault v1/v2/v3), one Uniswap v4 pool each. Retired ones stay listed while they hold tokens.
-  liquidityVaults: [
+const ELYSIUM_LIQUIDITY_VAULTS = [
   '0x05D6A15d864A633DF9efC082aCFf7a2AB1e44911',
   '0xdaaac4cc69E28CD1a4A1A8F97db464375E52E298',
   '0x89CAa3c964769C56d8d77a9631b08a1740cadF58',
@@ -86,231 +71,41 @@ const ELYSIUM = {
   '0xB424e3dBf7483913D9824e86d70990D11CC07ce3',
   '0x820cD36941BFd2F0FD4A30b3293f22ea687092A1',
   '0x9BDCa4A12cdbc1D74B01F1b870d12166C8A0c9e2',
-  ],
-}
-
-const HYPEREVM = {
-  hedged: '0x269ECaEaE9dbC37B9d2cb643Deec89394d9E07DD', // hedged HYPE-USDC vault
-  hedgedLens: '0x455F0895eb03a806d9F21638D96b8aBCAd32F5CE', // reads the hedged vault's holdings in one call
-  whype: '0x5555555555555555555555555555555555555555',
-  usdc: '0xb88339CB7199b77E23DB6E890353E22632Ba630f',
-  skntq: '0x696238e0Ca31c94e24ca4CBe7921754E172E4d0F',
-  kntqVaults: ['0xD63b79153f6cA98d5cDfD8385516a0711f7F82Ea', '0x3DE32a31484240d01f8d114bcCC570d90bc95AAb'], // sKNTQ staking, current and replaced
-  // HyperVault clones (one Project X / HyperSwap v3 pool each, a main and an alt range).
-  hyperVaults: [
-  '0x6811a67Af82E2fCeF6c517F8e88082F3A49A42cA',
-  '0x215bb8b42A49541cA2FCDd7830C579ACA9bF2212',
-  '0x3859b1875ee8e30B57060c2116f82ECC7260B831',
-  '0x27d6b4202712bE40f49C8cB2a59F149927Cf3838',
-  '0xe3Dd67B672f3Eb7637Ee804f7251691BA6cDb7c2',
-  '0x30838b123F1F516246F0da6E9F92C704DA43941A',
-  '0xC97838C38B809f3Cc0EEafc307Bf638B986FC894',
-  '0xE2cFC770B587aA0482B851f446e3Ca90d291eD59',
-  '0x61A06Cb661cE1253DBE233C9745eE4f472EE5294',
-  '0x8Aa8938DE65F5b28f2a720B97fD574eA718FEB12',
-  '0x6c4Cc014d35F5bBAC53D65711349EF398CccE0b8',
-  '0x48cC29c8d499Dcf526A681363016066930F08963',
-  '0x56ab71d08f8F928821d7224f81628E9293369a50',
-  '0xaFf5Db79879AA1266e0B0333c87e3A41E5db19D4',
-  '0xF5490d116DDB642397E40AaDf02ae9002CdE273d',
-  '0x82152684aC41E041E6b4Bf6B780957543C920709',
-  '0xA933d4272dfe922bEbFFF2143659bd39B9df829e',
-  '0x8e468bE18Ea60cb080cC2B9A9E5caD484de8cD50',
-  '0xA4451fb9339476BA9310bE2484ccf898A91cC50B',
-  ],
-}
-
-const POOL_KEY = '(address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)'
-const abi = {
-  token0: 'address:token0',
-  token1: 'address:token1',
-  balances: 'function balances() view returns (uint256 total0, uint256 total1)',
-  asset: 'address:asset',
-  totalAssets: 'uint256:totalAssets',
-  holdings: 'function holdings() view returns (address[] tokens, uint256[] amounts, uint256[] worth)',
-  tokenCount: 'uint256:tokenCount',
-  tokens: 'function tokens(uint256) view returns (address)',
-  positionCount: 'uint256:positionCount',
-  positionAt: `function positionAt(uint256) view returns (${POOL_KEY} key, int24 tickLower, int24 tickUpper)`,
-  getSlot0: 'function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
-  getPositionInfo: 'function getPositionInfo(bytes32 poolId, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns (uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128)',
-  hvState: 'function state() view returns ((address pool, address token0, address token1, address feeRecipient, int24 tickSpacing, uint24 poolFee, int24 mainWidth, int24 altWidth, (int24 lower, int24 upper, uint128 liquidity) main, (int24 lower, int24 upper, uint128 liquidity) alt, uint256 totalFees0, uint256 totalFees1))',
-  v3Slot0: 'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, uint8, bool)',
-  hedgedState: 'function state(address vault) view returns ((uint256 totalValue, uint256 totalSupply, uint256 oraclePx, uint160 poolSqrtPriceX96, int24 poolTick, int24 lower, int24 upper, uint256 positionAsset, uint256 positionUsdc, uint256 idleAsset, uint256 idleUsdc, int256 perpValue, uint256 spotUsdc, int256 shortSz, uint256 targetSz, uint256 marginBpsNow, uint256 owedTotal, bool priceInLine))',
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Concentrated-liquidity math (Uniswap TickMath / LiquidityAmounts, BigInt, rounding down)
-// ---------------------------------------------------------------------------------------------------------------
-
-const Q96 = 1n << 96n
-const MAX_UINT256 = (1n << 256n) - 1n
-const TICK_RATIOS = [
-  0xfff97272373d413259a46990580e213an, 0xfff2e50f5f656932ef12357cf3c7fdccn, 0xffe5caca7e10e4e61c3624eaa0941cd0n,
-  0xffcb9843d60f6159c9db58835c926644n, 0xff973b41fa98c081472e6896dfb254c0n, 0xff2ea16466c96a3843ec78b326b52861n,
-  0xfe5dee046a99a2a811c461f1969c3053n, 0xfcbe86c7900a88aedcffc83b479aa3a4n, 0xf987a7253ac413176f2b074cf7815e54n,
-  0xf3392b0822b70005940c7a398e4b70f3n, 0xe7159475a2c29b7443b29c7fa6e889d9n, 0xd097f3bdfd2022b8845ad8f792aa5825n,
-  0xa9f746462d870fdf8a65dc1f90e061e5n, 0x70d869a156d2a1b890bb3df62baf32f7n, 0x31be135f97d08fd981231505542fcfa6n,
-  0x9aa508b5b7a84e1c677de54f3e99bc9n, 0x5d6af8dedb81196699c329225ee604n, 0x2216e584f5fa1ea926041bedfe98n,
-  0x48a170391f7dc42444e8fa2n,
 ]
 
-function sqrtRatioAtTick(tick) {
-  tick = Number(tick)
-  const absTick = BigInt(Math.abs(tick))
-  if (absTick > 887272n) throw new Error('tick out of range: ' + tick)
-  let ratio = (absTick & 1n) !== 0n ? 0xfffcb933bd6fad37aa2d162d1a594001n : 0x100000000000000000000000000000000n
-  for (let i = 0; i < TICK_RATIOS.length; i++)
-    if ((absTick & (1n << BigInt(i + 1))) !== 0n) ratio = (ratio * TICK_RATIOS[i]) >> 128n
-  if (tick > 0) ratio = MAX_UINT256 / ratio
-  return (ratio >> 32n) + (ratio % (1n << 32n) === 0n ? 0n : 1n)
+const HYPEREVM = {
+  hedged: '0x269ECaEaE9dbC37B9d2cb643Deec89394d9E07DD',
+  hedgedLens: '0x455F0895eb03a806d9F21638D96b8aBCAd32F5CE',
 }
 
-// Token amounts held by `liquidity` between `tickLower` and `tickUpper` at sqrt price `sqrtP` (Q96).
-function amountsForLiquidity(sqrtP, tickLower, tickUpper, liquidity) {
-  const L = BigInt(liquidity)
-  if (L === 0n) return [0n, 0n]
-  const p = BigInt(sqrtP)
-  const a = sqrtRatioAtTick(tickLower)
-  const b = sqrtRatioAtTick(tickUpper)
-  const amount0 = (lo, hi) => (L * Q96 * (hi - lo)) / hi / lo
-  const amount1 = (lo, hi) => (L * (hi - lo)) / Q96
-  if (p <= a) return [amount0(a, b), 0n]
-  if (p >= b) return [0n, amount1(a, b)]
-  return [amount0(p, b), amount1(a, p)]
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Elysium
-// ---------------------------------------------------------------------------------------------------------------
-
-const { ethers } = require('ethers')
-const NATIVE = '0x0000000000000000000000000000000000000000'
-
-function v4PoolId(key) {
-  return ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
-    ['address', 'address', 'uint24', 'int24', 'address'],
-    [key.currency0, key.currency1, key.fee, key.tickSpacing, key.hooks],
-  ))
-}
-
-// Native HYPE in a v4 pool is currency 0x0; count it as WHYPE.
-const elysiumToken = (t) => (t.toLowerCase() === NATIVE ? ELYSIUM.whype : t)
-
-async function liquidityVaults(api) {
-  const vaults = ELYSIUM.liquidityVaults
-  const [t0, t1, bals] = await Promise.all([
-    api.multiCall({ abi: abi.token0, calls: vaults }),
-    api.multiCall({ abi: abi.token1, calls: vaults }),
-    api.multiCall({ abi: abi.balances, calls: vaults }),
-  ])
-  bals.forEach((b, i) => {
-    api.add(t0[i], b.total0)
-    api.add(t1[i], b.total1)
-  })
-}
-
-async function xlpVault(api) {
-  const vault = ELYSIUM.xlp
-  // Idle tokens: the asset (USDC, includes deposits waiting to settle and claims not yet collected) and every
-  // token the vault trades, plus any native HYPE.
-  const [asset, tokenCount, positionCount] = await Promise.all([
-    api.call({ abi: abi.asset, target: vault }),
-    api.call({ abi: abi.tokenCount, target: vault }),
-    api.call({ abi: abi.positionCount, target: vault }),
-  ])
-  const tokens = await api.multiCall({ abi: abi.tokens, target: vault, calls: [...Array(Number(tokenCount)).keys()] })
-  const seen = new Set()
-  const owned = [asset, ...tokens].filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
-  const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: owned.map((t) => ({ target: t, params: [vault] })) })
-  owned.forEach((t, i) => api.add(t, balances[i]))
-  const native = await api.provider.getBalance(vault, api.block)
-  api.add(ELYSIUM.whype, native.toString())
-
-  // Uniswap v4 positions, valued at each pool's own price (fees not yet collected left out).
-  const positions = await api.multiCall({ abi: abi.positionAt, target: vault, calls: [...Array(Number(positionCount)).keys()] })
-  if (!positions.length) return
-  const ids = positions.map((p) => v4PoolId(p.key))
-  const [slots, infos] = await Promise.all([
-    api.multiCall({ abi: abi.getSlot0, target: ELYSIUM.stateView, calls: ids }),
-    api.multiCall({
-      abi: abi.getPositionInfo, target: ELYSIUM.stateView,
-      calls: positions.map((p, i) => ({ params: [ids[i], vault, p.tickLower, p.tickUpper, ethers.ZeroHash] })),
-    }),
-  ])
-  positions.forEach((p, i) => {
-    const [a0, a1] = amountsForLiquidity(slots[i].sqrtPriceX96, p.tickLower, p.tickUpper, infos[i].liquidity)
-    api.add(elysiumToken(p.key.currency0), a0.toString())
-    api.add(elysiumToken(p.key.currency1), a1.toString())
-  })
-}
-
-async function stakingAndIndex(api) {
-  // liquidHYPE: an ERC-4626 vault of kHYPE (totalAssets already leaves out the fees owed).
-  const [asset, assets] = await Promise.all([
-    api.call({ abi: abi.asset, target: ELYSIUM.liquidHype }),
-    api.call({ abi: abi.totalAssets, target: ELYSIUM.liquidHype }),
-  ])
-  api.add(asset, assets)
-
-  // Elysium50: every coin it holds, and its HYPE (as WHYPE).
-  const holdings = await api.multiCall({ abi: abi.holdings, calls: ELYSIUM.elysium50, permitFailure: true })
-  holdings.forEach((h) => { if (h) api.add(h.tokens, h.amounts) })
+const abi = {
+  balances: 'function balances() view returns (uint256 total0, uint256 total1)',
+  hedgedState:
+    'function state(address vault) view returns ((uint256 totalValue, uint256 totalSupply, uint256 oraclePx, uint160 poolSqrtPriceX96, int24 poolTick, int24 lower, int24 upper, uint256 positionAsset, uint256 positionUsdc, uint256 idleAsset, uint256 idleUsdc, int256 perpValue, uint256 spotUsdc, int256 shortSz, uint256 targetSz, uint256 marginBpsNow, uint256 owedTotal, bool priceInLine))',
 }
 
 async function elysiumTvl(api) {
-  await Promise.all([liquidityVaults(api), xlpVault(api), stakingAndIndex(api)])
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// HyperEVM
-// ---------------------------------------------------------------------------------------------------------------
-
-async function hyperVaults(api) {
-  const vaults = HYPEREVM.hyperVaults
-  const states = await api.multiCall({ abi: abi.hvState, calls: vaults })
-  const pools = states.map((s) => s.pool)
-  const slots = await api.multiCall({ abi: abi.v3Slot0, calls: pools })
-  // Idle tokens in each vault.
-  const idle = await api.multiCall({
-    abi: 'erc20:balanceOf',
-    calls: states.flatMap((s, i) => [{ target: s.token0, params: [vaults[i]] }, { target: s.token1, params: [vaults[i]] }]),
-  })
-  states.forEach((s, i) => {
-    api.add(s.token0, idle[2 * i])
-    api.add(s.token1, idle[2 * i + 1])
-    for (const r of [s.main, s.alt]) {
-      const [a0, a1] = amountsForLiquidity(slots[i].sqrtPriceX96, r.lower, r.upper, r.liquidity)
-      api.add(s.token0, a0.toString())
-      api.add(s.token1, a1.toString())
-    }
+  const token0s = await api.multiCall({ abi: 'address:token0', calls: ELYSIUM_LIQUIDITY_VAULTS })
+  const token1s = await api.multiCall({ abi: 'address:token1', calls: ELYSIUM_LIQUIDITY_VAULTS })
+  const bals = await api.multiCall({ abi: abi.balances, calls: ELYSIUM_LIQUIDITY_VAULTS })
+  bals.forEach((b, i) => {
+    api.add(token0s[i], b.total0)
+    api.add(token1s[i], b.total1)
   })
 }
 
 async function hyperTvl(api) {
-  await hyperVaults(api)
-
-  // Hedged vault, as token amounts (no oracle valuation): WHYPE in its pool range and idle; USDC in its pool range,
-  // idle, on its HyperCore spot side and as its HyperCore perp account value (the margin of its short), less the
-  // USDC it owes to withdrawals already asked for.
   const h = await api.call({ abi: abi.hedgedState, target: HYPEREVM.hedgedLens, params: [HYPEREVM.hedged] })
-  api.add(HYPEREVM.whype, (BigInt(h.positionAsset) + BigInt(h.idleAsset)).toString())
+  api.add(ADDRESSES.hyperliquid.WHYPE, BigInt(h.positionAsset) + BigInt(h.idleAsset))
   const perp = BigInt(h.perpValue) > 0n ? BigInt(h.perpValue) : 0n
   const usdc = BigInt(h.positionUsdc) + BigInt(h.idleUsdc) + BigInt(h.spotUsdc) + perp - BigInt(h.owedTotal)
-  if (usdc > 0n) api.add(HYPEREVM.usdc, usdc.toString())
-
-  // KNTQ staking vaults: the sKNTQ they hold (totalAssets already leaves out the fees owed), reported as sKNTQ.
-  const assets = await api.multiCall({ abi: abi.totalAssets, calls: HYPEREVM.kntqVaults })
-  api.add(HYPEREVM.skntq, assets)
+  if (usdc > 0n) api.add(ADDRESSES.hyperliquid.USDC, usdc)
 }
 
 module.exports = {
   doublecounted: true,
   methodology:
-    'TVL is everything held by Xtrahype vaults, read on-chain: the liquidity vaults on Elysium (their Uniswap v4 ranges plus idle tokens), ' +
-    'the XLP vault (idle tokens plus its Uniswap v4 positions at pool prices), the liquidHYPE and KNTQ staking vaults, the Elysium50 index, ' +
-    'the HyperEVM liquidity vaults (v3 ranges plus idle tokens) and the hedged HYPE-USDC vault. Uncollected trading fees are left out. ' +
-    'The tokens sit in other DEXs\' pools, so this TVL is double counted with them.',
+    'TVL counts tokens held in Xtrahype managed liquidity vaults on Elysium (Uniswap v4 ranges plus idle tokens) and the hedged HYPE-USDC vault on HyperEVM (pool range, idle tokens, and HyperCore margin net of pending withdrawals). Uncollected fees are excluded.',
   elysium: { tvl: elysiumTvl },
   hyperliquid: { tvl: hyperTvl },
 }

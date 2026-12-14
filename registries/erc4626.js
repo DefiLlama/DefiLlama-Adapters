@@ -605,6 +605,13 @@ const configs = {
       '0xEb22eC1b402dcc4155B9D8d2E1db2f2d229162CC', // VOL
     ],
   },
+  'xtrahype-liquidhype': {
+    methodology: 'Counts totalAssets() of the Xtrahype liquidHYPE ERC-4626 vault on Elysium, denominated in its underlying kHYPE.',
+    doublecounted: true,
+    elysium: [
+      '0x5B550c1DAd656B688Da2422baBb11470f5f419B0', // liquidHYPE (kHYPE)
+    ],
+  },
 }
 
 module.exports = buildProtocolExports(configs, erc4626ExportFn)
