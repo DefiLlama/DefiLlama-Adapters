@@ -26,7 +26,8 @@ const poolCreated = 'event PoolCreated(address indexed hook, bytes32 indexed poo
 const initialize = 'event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)'
 
 async function tvl(api) {
-  const created = (await Promise.all(FACTORIES.map((target) => getLogs2({ api, target, eventAbi: poolCreated, fromBlock: FROM_BLOCK })))).flat()
+  const created = []
+  for (const target of FACTORIES) created.push(...await getLogs2({ api, target, eventAbi: poolCreated, fromBlock: FROM_BLOCK }))
   const ids = new Set(created.map((log) => log.poolId.toLowerCase()))
   const initialized = await getLogs2({ api, target: POOL_MANAGER, eventAbi: initialize, fromBlock: FROM_BLOCK, extraKey: 'bell-init' })
   const pools = initialized
