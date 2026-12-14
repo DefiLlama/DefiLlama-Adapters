@@ -80,7 +80,6 @@ async function sumAboveQuoteMinimum({ api, target, logs, minQuoteBalances, useLo
       thresholdUSD: lvOpts.thresholdUSD ?? 50,
       recheckSeconds: lvOpts.recheckSeconds,
       checkpointEvery,
-      ignoreUnpriced: true,
     })
 
     const firstFresh = Math.max(0, gated.length - freshCount)
