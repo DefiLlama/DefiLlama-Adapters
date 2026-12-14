@@ -1,4 +1,3 @@
-const sdk = require('@defillama/sdk')
 const ADDRESSES = require('../helper/coreAssets.json')
 
 const NATIVE_CURVE = '0x058533cD44b740171A559AaB07446846230088cc' // PLS-paired bonding curves
@@ -8,10 +7,7 @@ const SALE_FACTORY = '0x4527D9e94642c74f0572119c961094271DbE2269' // token sales
 async function tvl(api) {
   const sales = await api.fetchList({ lengthAbi: 'salesCount', itemAbi: 'sales', target: SALE_FACTORY })
   const owners = [NATIVE_CURVE, QUOTE_CURVE, ...sales]
-  // native PLS has no price feed of its own, so it is counted as WPLS (1:1)
-  const { output } = await sdk.api.eth.getBalances({ targets: owners, chain: api.chain, block: api.block })
-  output.forEach(({ balance }) => api.add(ADDRESSES.pulse.WPLS, balance))
-  return api.sumTokens({ owners, tokens: Object.values(ADDRESSES.pulse) })
+  return api.sumTokens({ owners, tokens: [ADDRESSES.null, ...Object.values(ADDRESSES.pulse)] })
 }
 
 module.exports = {
