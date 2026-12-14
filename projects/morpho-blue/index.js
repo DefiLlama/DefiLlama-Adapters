@@ -21,8 +21,7 @@ const chainsWithTroublePullingLogs = new Set(['tac', 'sei'])
 // on chains whose rpcs struggle with log ranges, fall back to the existing cache rather than fail
 const getMorphoLogs = async (api, params) => {
   const { morphoBlue, fromBlock, onlyUseExistingCache, } = config[api.chain]
-  const useIndexer = api.chain === 'monad' ? true : false
-  const options = { api, target: morphoBlue, fromBlock, onlyArgs: true, onlyUseExistingCache, useIndexer, ...params }
+  const options = { api, target: morphoBlue, fromBlock, onlyArgs: true, onlyUseExistingCache, ...params }
   if (!chainsWithTroublePullingLogs.has(api.chain)) return getLogs(options)
   try {
     return await getLogs(options)
@@ -31,7 +30,16 @@ const getMorphoLogs = async (api, params) => {
   }
 }
 
+const marketMemo = new Map()
 const getMarket = async (api) => {
+  const key = `${api.chain}-${api.block ?? api.timestamp ?? 'latest'}`
+  if (marketMemo.has(key)) return marketMemo.get(key)
+  const promise = _getMarket(api).catch(e => { marketMemo.delete(key); throw e })
+  marketMemo.set(key, promise)
+  return promise
+}
+
+const _getMarket = async (api) => {
   const { morphoBlue, blacklistedMarketIds = [] } = config[api.chain]
   const logs = await getMorphoLogs(api, { eventAbi: eventAbis.createMarket, extraKey: 'reset-v2' })
 
