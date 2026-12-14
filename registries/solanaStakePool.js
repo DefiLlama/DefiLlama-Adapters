@@ -134,6 +134,10 @@ const configs = {
     methodology: "TVL is the total amount of SOL staked in the Definity definSOL stake pool.",
     solana: 'Bvbu55B991evqqhLtKcyTZjzQ4EQzRUwtf9T4CcpMmPL',
   },
+  'torosol': {
+    methodology: "TVL is the total amount of SOL backing toroSOL, read on-chain from the Sanctum SPL Stake Pool account's totalLamports.",
+    solana: '3X1zrKG6mkWPrbKNuBckNEwUKeQkEB3FEcbSAUdzzAfp',
+  },
 }
 
 module.exports = buildProtocolExports(configs, solanaStakePoolExportFn)
