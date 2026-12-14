@@ -167,6 +167,11 @@ const aaveConfigs = {
       staking: ['0x09b2236327d76fcd9e4b72db70a6608c21a94292', '0xbd6dab50f03a305a80037294fa8d1a9dc0cac91b'],
       v3: true,
     },
+    elysium: {
+      addressesProviderRegistry: '0x7F5f73f6522E7757DC13f90a0FdD9079Fb80435F',
+      dataHelpers: ['0x4c255d5F60B117c761F18a998374859D3C81d617'],
+      v3: true,
+    },
   },
   'radiant': {
     methodology,
