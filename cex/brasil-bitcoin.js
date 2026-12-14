@@ -1,22 +1,100 @@
 // Brasil Bitcoin (brasilbitcoin.com.br)
-// Wallets from the public proof of reserves address list:
-// https://brasilbitcoin.com.br/dashboard-api/proof-of-reserves/reports/1/addresses
-// Only wallets with relevant balances are listed; dust addresses are omitted.
+// Owners come from the latest edition of the public proof of reserves address list:
+//   editions:  https://brasilbitcoin.com.br/dashboard-api/proof-of-reserves/reports
+//   addresses: https://brasilbitcoin.com.br/dashboard-api/proof-of-reserves/reports/<id>/addresses (CSV)
+// Custodian rows (type third_party) are off-chain and skipped. On networks with many deposit addresses,
+// addresses below MIN_BALANCE at the snapshot are skipped. STATIC_OWNERS (the wallets this filter selects
+// from the first edition) are always merged in, so the adapter keeps working if the list cannot be fetched.
+
+const sdk = require('@defillama/sdk')
+const { get } = require('../projects/helper/http')
+const { getConfig } = require('../projects/helper/cache')
+const { brasilBitcoin } = require('../projects/helper/bitcoin-book/index.js')
+
+const REPORTS = 'https://brasilbitcoin.com.br/dashboard-api/proof-of-reserves/reports'
+
+// network column of the CSV -> chain slug
+const CHAIN_MAP = {
+  btc: 'bitcoin', eth: 'ethereum', polygon: 'polygon', base: 'base', bsc: 'bsc', avaxc: 'avax',
+  trx: 'tron', sol: 'solana', xrp: 'ripple', ltc: 'litecoin', doge: 'doge', bch: 'bitcoincash',
+  ada: 'cardano', ton: 'ton', xlm: 'stellar',
+}
+
+// minimum native balance at the snapshot (about $1k at listing time) on networks with many deposit addresses
+const MIN_BALANCE = { btc: 0.02, ltc: 25, doge: 20000, bch: 5, ada: 10000 }
 
 const evmWallet = '0xed1f81d5c57abcb707c7c7630a43520d54faba10'
 
-module.exports = {
-  bitcoin: 'brasilBitcoin',
-  ethereum: { owners: [evmWallet] },
-  polygon: { owners: [evmWallet] },
-  base: { owners: [evmWallet] },
-  bsc: { owners: [evmWallet] },
-  tron: { owners: ['TBAD2QmMFB791CL5p7BtHNxVo47LLdqRDK'] },
-  solana: { owners: ['3YyU2RKQSdns4qf21oTQnuLykbDG5xY8x8uAmAiCUg6a'] },
-  ripple: { owners: ['rMhFPCAoSiam1KecfiSMmfED2kBd1cK8kV'] },
-  litecoin: { owners: ['LfPt4mh2qw5oiCWBXj86M9bgtGpcpGkcUv'] },
-  doge: { owners: ['DSAu8S1pBgiJdMS5113Pg7DR8dRLB5fx3D'] },
-  bitcoincash: { owners: ['1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J'] },
-  cardano: { owners: ['DdzFFzCqrhsySUZm9V1xtp4zdnrwBYuSNbrtVfKuWJVvZERms2gHnFWHVdrsuzwYW6JZVQzdjrjEeR7eG7r1ACEDvpkAaRh9ggabfLG4'] },
-  methodology: "Tracks on-chain balances of Brasil Bitcoin's publicly disclosed reserve wallets, as published in each proof of reserves edition at https://brasilbitcoin.com.br/prova-de-reservas/ (Merkle tree + zk-SNARK, verifier at https://github.com/brbtcoficial/proof-of-reserves-verifier).",
+const STATIC_OWNERS = {
+  bitcoin: brasilBitcoin,
+  ethereum: [evmWallet],
+  polygon: [evmWallet],
+  base: [evmWallet],
+  bsc: [evmWallet],
+  avax: [evmWallet],
+  tron: ['TBAD2QmMFB791CL5p7BtHNxVo47LLdqRDK'],
+  solana: ['3YyU2RKQSdns4qf21oTQnuLykbDG5xY8x8uAmAiCUg6a'],
+  ripple: ['rMhFPCAoSiam1KecfiSMmfED2kBd1cK8kV'],
+  litecoin: ['LfPt4mh2qw5oiCWBXj86M9bgtGpcpGkcUv'],
+  doge: ['DSAu8S1pBgiJdMS5113Pg7DR8dRLB5fx3D', 'DURXeUVmSkkmNEDwut7vTE2dQGgxU2cVAw', 'DF6jz1MEUGxKJCKSgDiotiQTvXzhP42Nfp'],
+  bitcoincash: ['1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J'],
+  cardano: ['DdzFFzCqrhsySUZm9V1xtp4zdnrwBYuSNbrtVfKuWJVvZERms2gHnFWHVdrsuzwYW6JZVQzdjrjEeR7eG7r1ACEDvpkAaRh9ggabfLG4'],
+  ton: ['UQDbo76Kn8emTyfO76Aqf7XBLkGKxoLG2SOo0xssTBaxJguZ'],
+  stellar: ['GCCFXSRGJWI3Q5YOK6OFBHVUIVHJJIFMRBGNQN7XMJCGWCUAZICGBQAQ'],
 }
+
+async function fetchLatestOwners() {
+  const { data } = await get(REPORTS)
+  const editions = data?.options ?? []
+  if (!editions.length) throw new Error('brasil-bitcoin: no proof of reserves edition found')
+  const latest = editions.reduce((a, b) => (+b.timestamp > +a.timestamp ? b : a))
+  const csv = await get(`${REPORTS}/${latest.id}/addresses`)
+  // Require the header so an error page never becomes an empty owner set
+  if (typeof csv !== 'string' || !csv.startsWith('currency,')) throw new Error('brasil-bitcoin: unexpected address list format')
+  sdk.log(`brasil-bitcoin: using proof of reserves edition ${latest.id}`)
+  return parseOwnersByChain(csv)
+}
+
+function parseOwnersByChain(csv) {
+  const [header, ...lines] = csv.trim().split(/\r?\n/)
+  const columns = header.split(',')
+  const indexes = ['currency', 'type', 'network', 'address', 'balance'].map(c => columns.indexOf(c))
+  if (indexes.includes(-1)) throw new Error('brasil-bitcoin: address list is missing expected columns')
+  const [iCurrency, iType, iNetwork, iAddress, iBalance] = indexes
+  const byChain = {}
+  for (const line of lines) {
+    const parts = line.split(',')
+    if (parts[iType] !== 'on_chain') continue
+    const network = parts[iNetwork]
+    const chain = CHAIN_MAP[network]
+    const address = (parts[iAddress] || '').trim()
+    if (!chain || !address) continue
+    const min = MIN_BALANCE[network]
+    if (min !== undefined && (parts[iCurrency] !== network || !(+parts[iBalance] >= min))) continue
+    if (!byChain[chain]) byChain[chain] = new Set()
+    byChain[chain].add(address)
+  }
+  // an empty result must not replace the last good cached list
+  if (!Object.keys(byChain).length) throw new Error('brasil-bitcoin: no reserve wallets found in the address list')
+  return Object.fromEntries(Object.entries(byChain).map(([chain, set]) => [chain, [...set]]))
+}
+
+const getOwners = () => getConfig('brasil-bitcoin-por', undefined, { fetcher: fetchLatestOwners })
+
+// union of the fetched and static owners; only hex addresses compare case-insensitively
+function mergeOwners(...lists) {
+  const seen = new Set()
+  return lists.flat().filter(address => {
+    const key = address.startsWith('0x') ? address.toLowerCase() : address
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+module.exports = {
+  methodology: "Tracks on-chain balances of the reserve wallets listed in Brasil Bitcoin's latest proof of reserves edition at https://brasilbitcoin.com.br/prova-de-reservas/ (Merkle tree + zk-SNARK, verifier at https://github.com/brbtcoficial/proof-of-reserves-verifier). Custodian balances are not counted, and deposit addresses holding less than about $1k at the snapshot are skipped on Bitcoin, Litecoin, Dogecoin, Bitcoin Cash and Cardano. The main reserve wallets of the first edition are always included.",
+}
+
+for (const chain of new Set([...Object.values(CHAIN_MAP), ...Object.keys(STATIC_OWNERS)]))
+  module.exports[chain] = { owners: async () => mergeOwners((await getOwners())[chain] || [], STATIC_OWNERS[chain] || []) }
