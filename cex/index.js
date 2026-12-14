@@ -2499,6 +2499,7 @@ const configs = {
 const fileConfigs = [
   'bitkub-cex',
   'blofin-cex',
+  'brasil-bitcoin',
   'bybit',
   'cex-io',
   'coindcx',

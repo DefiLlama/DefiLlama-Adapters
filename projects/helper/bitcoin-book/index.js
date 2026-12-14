@@ -1112,6 +1112,11 @@ module.exports = {
     "bc1qn4xndkgx0df9jwv79uwrlreaq3luwh3thu5s2traqp3z9kufst6qqwh5tf",
   ],
   tothemoon: ["bc1q50uxvgu5paqj22fg27s352wggev70xs9f8lhnk"],
+  brasilBitcoin: [
+    "bc1qz2e9mgn0awjwmwxxkzlj0s42yegqtkktys6t7w",
+    "bc1qpy7j4ck2ytthl8lcu5cm6ryjeu0nr7sk76q4zx",
+    "1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J",
+  ],
   indodax: [
     "bc1q38fx9nxc0urh6dln2950j3eetedhwml0xhlfce",
     "bc1qvnk8xkw9esmujpjz00hs4706j3803s9nf5z2px",
