@@ -20,8 +20,8 @@ async function tvl(api) {
 
   const pools = await api.fetchList({ lengthAbi: abi.getPoolCount, itemAbi: abi.getPoolByIndex, target: launchpad })
   const microSales = await api.fetchList({ lengthAbi: abi.getMicroSalesCount, itemAbi: abi.getMicroSale, target: launchpad })
-  const curves = await getLogs2({ api, target: launchpad, eventAbi: curveCreated, fromBlock: curveFromBlock })
-  const protections = await getLogs2({ api, target: launchpad, eventAbi: protectionFunded, fromBlock })
+  const curves = await getLogs2({ api, target: launchpad, eventAbi: curveCreated, fromBlock: curveFromBlock, extraKey: 'curves' })
+  const protections = await getLogs2({ api, target: launchpad, eventAbi: protectionFunded, fromBlock, extraKey: 'protections' })
   const vaults = protections.map(l => l.vault)
   const vaultCurrencies = await api.multiCall({ abi: abi.vaultCurrency, calls: vaults })
 
