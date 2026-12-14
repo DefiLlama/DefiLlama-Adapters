@@ -22,6 +22,7 @@ const CHAIN_MAP = {
 
 // minimum native balance at the snapshot (about $1k at listing time) on networks with many deposit addresses
 const MIN_BALANCE = { btc: 0.02, ltc: 25, doge: 20000, bch: 5, ada: 10000 }
+const MAX_OWNERS_PER_CHAIN = 30
 
 const evmWallet = '0xed1f81d5c57abcb707c7c7630a43520d54faba10'
 
@@ -45,13 +46,15 @@ const STATIC_OWNERS = {
 
 async function fetchLatestOwners() {
   const { data } = await get(REPORTS)
-  const editions = data?.options ?? []
-  if (!editions.length) throw new Error('brasil-bitcoin: no proof of reserves edition found')
-  const latest = editions.reduce((a, b) => (+b.timestamp > +a.timestamp ? b : a))
-  const csv = await get(`${REPORTS}/${latest.id}/addresses`)
+  // `report` is the edition the proof of reserves page currently shows; one that is still being
+  // collected must not replace the last good list
+  const report = data?.report
+  if (!report?.id || report.status !== 'ready' || (report.collectionStatus && report.collectionStatus !== 'complete'))
+    throw new Error('brasil-bitcoin: no ready proof of reserves edition found')
+  const csv = await get(`${REPORTS}/${report.id}/addresses`)
   // Require the header so an error page never becomes an empty owner set
   if (typeof csv !== 'string' || !csv.startsWith('currency,')) throw new Error('brasil-bitcoin: unexpected address list format')
-  sdk.log(`brasil-bitcoin: using proof of reserves edition ${latest.id}`)
+  sdk.log(`brasil-bitcoin: using proof of reserves edition ${report.id}`)
   return parseOwnersByChain(csv)
 }
 
@@ -74,9 +77,16 @@ function parseOwnersByChain(csv) {
     if (!byChain[chain]) byChain[chain] = new Set()
     byChain[chain].add(address)
   }
+  const owners = {}
+  for (const [chain, set] of Object.entries(byChain)) {
+    // this many addresses on one chain means deposit addresses were listed; querying all of them
+    // would time out, so that chain keeps only its static owners
+    if (set.size > MAX_OWNERS_PER_CHAIN) { sdk.log(`brasil-bitcoin: skipped ${set.size} listed addresses on ${chain}`); continue }
+    owners[chain] = [...set]
+  }
   // an empty result must not replace the last good cached list
-  if (!Object.keys(byChain).length) throw new Error('brasil-bitcoin: no reserve wallets found in the address list')
-  return Object.fromEntries(Object.entries(byChain).map(([chain, set]) => [chain, [...set]]))
+  if (!Object.keys(owners).length) throw new Error('brasil-bitcoin: no reserve wallets found in the address list')
+  return owners
 }
 
 const getOwners = () => getConfig('brasil-bitcoin-por', undefined, { fetcher: fetchLatestOwners })
