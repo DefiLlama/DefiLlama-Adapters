@@ -90,7 +90,9 @@ const ELYSIUM = {
 }
 
 const HYPEREVM = {
-  hedged: '0x269ECaEaE9dbC37B9d2cb643Deec89394d9E07DD', // hedged HYPE-USDC vault, value in USDC
+  hedged: '0x269ECaEaE9dbC37B9d2cb643Deec89394d9E07DD', // hedged HYPE-USDC vault
+  hedgedLens: '0x455F0895eb03a806d9F21638D96b8aBCAd32F5CE', // reads the hedged vault's holdings in one call
+  whype: '0x5555555555555555555555555555555555555555',
   usdc: '0xb88339CB7199b77E23DB6E890353E22632Ba630f',
   kntq: '0x000000000000780555bD0BCA3791f89f9542c2d6',
   skntq: '0x696238e0Ca31c94e24ca4CBe7921754E172E4d0F',
@@ -136,7 +138,7 @@ const abi = {
   getPositionInfo: 'function getPositionInfo(bytes32 poolId, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns (uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128)',
   hvState: 'function state() view returns ((address pool, address token0, address token1, address feeRecipient, int24 tickSpacing, uint24 poolFee, int24 mainWidth, int24 altWidth, (int24 lower, int24 upper, uint128 liquidity) main, (int24 lower, int24 upper, uint128 liquidity) alt, uint256 totalFees0, uint256 totalFees1))',
   v3Slot0: 'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, uint8, bool)',
-  hedgedValue: 'uint256:totalValue',
+  hedgedState: 'function state(address vault) view returns ((uint256 totalValue, uint256 totalSupply, uint256 oraclePx, uint160 poolSqrtPriceX96, int24 poolTick, int24 lower, int24 upper, uint256 positionAsset, uint256 positionUsdc, uint256 idleAsset, uint256 idleUsdc, int256 perpValue, uint256 spotUsdc, int256 shortSz, uint256 targetSz, uint256 marginBpsNow, uint256 owedTotal, bool priceInLine))',
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -290,10 +292,14 @@ async function hyperVaults(api) {
 async function hyperTvl(api) {
   await hyperVaults(api)
 
-  // Hedged vault: its own reading of everything it holds (pool range, idle tokens, HyperCore spot and perp
-  // margin), in USDC, less what it owes to withdrawals already asked for.
-  const hedged = await api.call({ abi: abi.hedgedValue, target: HYPEREVM.hedged })
-  api.add(HYPEREVM.usdc, hedged)
+  // Hedged vault, as token amounts (no oracle valuation): WHYPE in its pool range and idle; USDC in its pool range,
+  // idle, on its HyperCore spot side and as its HyperCore perp account value (the margin of its short), less the
+  // USDC it owes to withdrawals already asked for.
+  const h = await api.call({ abi: abi.hedgedState, target: HYPEREVM.hedgedLens, params: [HYPEREVM.hedged] })
+  api.add(HYPEREVM.whype, (BigInt(h.positionAsset) + BigInt(h.idleAsset)).toString())
+  const perp = BigInt(h.perpValue) > 0n ? BigInt(h.perpValue) : 0n
+  const usdc = BigInt(h.positionUsdc) + BigInt(h.idleUsdc) + BigInt(h.spotUsdc) + perp - BigInt(h.owedTotal)
+  if (usdc > 0n) api.add(HYPEREVM.usdc, usdc.toString())
 
   // KNTQ staking vaults hold sKNTQ; count them as the KNTQ they redeem for.
   const assets = await api.multiCall({ abi: abi.totalAssets, calls: HYPEREVM.kntqVaults, permitFailure: true })
