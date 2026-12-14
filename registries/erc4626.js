@@ -299,6 +299,12 @@ const configs = {
     ethereum: ['0xc452B6D5bf3a7712A9AF9F70BF32f37A531ff220'],
     methodology: 'Counts USDT backing the XAUSD ERC-4626 vault.'
   },
+  'xax-v2': {
+    misrepresentedTokens: true,
+    methodology: 'TVL is totalAssets() of the XAUSD ERC-4626 vault: idle USDT plus USDT allocated to an off-chain trading strategy. Strategy funds are not verifiable on-chain.',
+    start: '2026-08-21', // V2 deploy block 25802758
+    ethereum: ['0xd3dCB074C007DeB82b511E263d15966A05E6ef92'],
+  },
   'arcis': {
     base: ['0x00325d9da832b38179ed2f0dabd4062d93e325a7'],
     methodology: 'TVL is calculated as the total USDC held in the ArcisVault contract, including both reserve and deployed capital across yield strategies.'
