@@ -51,20 +51,26 @@ async function tvl(api) {
     })
   }
 
-  // Factory pairs without QBYT
-  const pairs = (await getPairs()).filter(({ tokens }) => !tokens.includes(QBYT))
-  if (pairs.length) await sumTokens({ api, tokensAndOwners: pairs.flatMap(({ pair, tokens }) => tokens.map((t) => [t, pair])) })
+  // Third-party reserves in factory pairs (excluding QBYT)
+  const pairs = await getPairs()
+  const tokensAndOwners = pairs.flatMap(({ pair, tokens }) =>
+    tokens.filter((t) => BigInt(t) !== BigInt(QBYT)).map((t) => [t, pair])
+  )
+  if (tokensAndOwners.length) await sumTokens({ api, tokensAndOwners })
 }
 
-async function pool2(api) {
-  // Factory pairs with QBYT, Qubyt's own token
-  const pairs = (await getPairs()).filter(({ tokens }) => tokens.includes(QBYT))
-  if (pairs.length) await sumTokens({ api, tokensAndOwners: pairs.flatMap(({ pair, tokens }) => tokens.map((t) => [t, pair])) })
+async function staking(api) {
+  // QBYT reserves in factory pairs
+  const pairs = await getPairs()
+  const tokensAndOwners = pairs.flatMap(({ pair, tokens }) =>
+    tokens.filter((t) => BigInt(t) === BigInt(QBYT)).map((t) => [t, pair])
+  )
+  if (tokensAndOwners.length) await sumTokens({ api, tokensAndOwners })
 }
 
 module.exports = {
-  methodology: 'Real STRK held by each Qubyt DEX coin launch pool (the virtual starting reserve, uncollected fees and the launched coins are not counted), plus the reserves of QubytFactory pairs. Pairs with QBYT are counted as pool2.',
+  methodology: 'Real STRK held by each Qubyt DEX coin launch pool (the virtual starting reserve, uncollected fees and the launched coins are not counted), plus third-party reserves of QubytFactory pairs. QBYT held in QubytFactory pairs is counted under staking.',
   timetravel: false,
   start: '2026-12-11',
-  starknet: { tvl, pool2 },
+  starknet: { tvl, staking },
 }
