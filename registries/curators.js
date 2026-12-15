@@ -1577,7 +1577,8 @@ const configs = {
             '0x79505efad14d289c84a71c28369b944ada25b131',
             '0x31744e44d6af88225c1dbefbe5df8308faea641b',
             '0xCd19f18884bf388b866D05cDd1ae351133821F01',
-            '0x01DBDB9748ECf71B1fFbb62f5cB41318531bA362'
+            '0x01DBDB9748ECf71B1fFbb62f5cB41318531bA362',
+            '0xB05aAB0b437a2776F84faE6EAD990420BE6FE98D', // Tokenized Stocks Yield (TAUTSYV)
           ]
         }
       }
