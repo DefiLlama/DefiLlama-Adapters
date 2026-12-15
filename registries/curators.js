@@ -4,6 +4,17 @@ const { getCuratorExport } = require('../projects/helper/curators')
 // top-level metadata). Each entry holds the raw config object passed to getCuratorExport,
 // plus any extra top-level keys under _meta.
 const configs = {
+  "supro-finance": {
+    config: {
+      methodology: 'Counts USDT-denominated net assets of the supUSDT vault once via totalAssets(). Includes manager-valued offchain holdings and maritime receivables, not just USDT reserves. Also counted by Lagoon.',
+      start: 1791470008, // BSC deployment, block 126460638
+      blockchains: {
+        bsc: {
+          erc4626: ['0x2795f40bf9a20575125a8f42daa6461b4c0e5615'],
+        },
+      },
+    },
+  },
   "kamui": {
     config: {
       methodology: 'Counts the assets (totalAssets) held by the Kamui Stable, Balanced, Boosted, kGear and Pro (kPRO) vaults, ERC-4626 (ERC-7540) vaults on Lagoon infrastructure curated by Kamui. kGear is counted net of its Gearbox debt. Also counted under Lagoon.',
