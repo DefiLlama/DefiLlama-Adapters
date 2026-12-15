@@ -65,6 +65,21 @@ const curveConfigs = {
   ],
 }
 
+const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
+const tryAggregateAbi = 'function tryAggregate(bool requireSuccess, (address target, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])'
+
+// The owner's balance of each target at the block read. A target with no code at that block answers with empty data,
+// so it holds nothing yet (null); a deployed target that fails reverts, and that fails the day.
+async function balancesAt(api, targets, owner) {
+  if (!targets.length) return []
+  const callData = '0x70a08231' + owner.slice(2).toLowerCase().padStart(64, '0') // balanceOf(owner)
+  const results = await api.call({ target: MULTICALL3, abi: tryAggregateAbi, params: [false, targets.map((target) => [target, callData])] })
+  return results.map(({ success, returnData }, i) => {
+    if (!success) throw new Error(`grove: balanceOf reverted on ${targets[i]} (${api.chain})`)
+    return returnData === '0x' ? null : BigInt(returnData).toString()
+  })
+}
+
 async function tvl(api) {
   if (api.chain === 'robinhood' && api.timestamp && api.timestamp < 1784160000) return {}
 
@@ -72,9 +87,7 @@ async function tvl(api) {
   const proxy = almProxy[api.chain]
 
   if (tokens.length > 0) {
-    const balanceCalls = tokens.map((token) => ({ target: token, params: proxy }))
-    // A token deployed after the day asked reads no balance, so it counts as 0 there.
-    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls, permitFailure: true })
+    const balances = await balancesAt(api, tokens, proxy)
     tokens.forEach((token, i) => { if (balances[i] !== null) api.add(token, balances[i]) })
   }
 
@@ -98,19 +111,11 @@ async function tvl(api) {
 }
 
 async function addMorphoVaultBalances(api) {
-  let vaults = morphoVaultConfigs[api.chain]
-  if (!vaults || vaults.length === 0) return
-
-  const proxy = almProxy[api.chain]
-  const allShares = await api.multiCall({
-    abi: 'erc20:balanceOf',
-    calls: vaults.map((vault) => ({ target: vault, params: proxy })),
-    permitFailure: true,
-  })
-  // A vault deployed after the day asked, or one the proxy holds nothing of, is skipped.
-  const held = vaults.map((vault, i) => [vault, allShares[i]]).filter(([, s]) => s !== null && Number(s) > 0)
+  const configured = morphoVaultConfigs[api.chain] || []
+  const allShares = await balancesAt(api, configured, almProxy[api.chain])
+  const held = configured.map((vault, i) => [vault, allShares[i]]).filter(([, shares]) => shares !== null && shares !== '0')
   if (!held.length) return
-  vaults = held.map(([vault]) => vault)
+  const vaults = held.map(([vault]) => vault)
   const shares = held.map(([, s]) => s)
   const assets = await api.multiCall({
     abi: 'function convertToAssets(uint256 shares) view returns (uint256)',
@@ -129,9 +134,8 @@ async function addCurveBalances(api) {
   if (!curvePools || curvePools.length === 0) return
 
   for (const curvePool of curvePools) {
-    // A pool deployed after the day asked reads no balance, so it is skipped.
-    const [lpBalance] = await api.multiCall({ abi: 'erc20:balanceOf', calls: [{ target: curvePool.address, params: almProxy[api.chain] }], permitFailure: true })
-    if (lpBalance === null || Number(lpBalance) === 0) continue
+    const [lpBalance] = await balancesAt(api, [curvePool.address], almProxy[api.chain])
+    if (lpBalance === null || lpBalance === '0') continue
     const totalSupply = await api.call({ abi: 'erc20:totalSupply', target: curvePool.address })
     const shares = lpBalance / totalSupply
 
