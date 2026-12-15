@@ -15,19 +15,26 @@ const contracts = [
     subtractFees: false,
     startBlocks: { ethereum: 26391743, base: 56052624, robinhood: 111707405 },
   },
+  // v0.5: tokenLiability returns the required backing for user balances
+  {
+    address: '0x00005bb92400ff0D6FF5683aF63C61FBE56f29b0',
+    eventAbi: 'event PairCreated(uint256 indexed pairId, address indexed token0, address indexed token1, uint16 stepTicks, uint64 durationDays)',
+    subtractFees: false,
+    startBlocks: { ethereum: 26628830, base: 70319348, robinhood: 137888746 },
+  },
 ]
 
 async function tvl(api) {
   const block = await api.getBlock()
 
-  for (const { address, subtractFees, startBlocks } of contracts) {
+  for (const { address, eventAbi = pairCreated, subtractFees, startBlocks } of contracts) {
     const fromBlock = startBlocks[api.chain]
     if (block < fromBlock) continue
 
     const pairs = await getLogs2({
       api,
       target: address,
-      eventAbi: pairCreated,
+      eventAbi,
       fromBlock,
       toBlock: block,
     })
@@ -48,7 +55,7 @@ async function tvl(api) {
 
 module.exports = {
   start: '2026-10-11',
-  methodology: 'User-owned ERC-20 assets held by Yield Orders v0.3 and v0.4, read from on-chain tokenLiability per pair token. v0.3 liability includes accrued protocol fees, which are subtracted; in v0.4 fees and donations sit above liability and are excluded by construction.',
+  methodology: 'User-owned ERC-20 assets held by Yield Orders v0.3, v0.4, and v0.5, read from on-chain tokenLiability per pair token. The adapter subtracts accrued protocol fees from v0.3 liabilities. In v0.4 and v0.5, liabilities already exclude protocol fees and donations.',
   ethereum: { tvl },
   base: { tvl },
   robinhood: { tvl },
