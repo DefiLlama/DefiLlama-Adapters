@@ -68,16 +68,27 @@ const curveConfigs = {
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
 const tryAggregateAbi = 'function tryAggregate(bool requireSuccess, (address target, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])'
 
-// The owner's balance of each target at the block read. A target with no code at that block answers with empty data,
-// so it holds nothing yet (null); a deployed target that fails reverts, and that fails the day.
+// The code size of an address at a block, read as a contract creation whose bytecode returns EXTCODESIZE(address), so it
+// goes through the same archive-aware call path as the balance reads.
+async function codeSizeAt(api, address, block) {
+  const out = await api.provider.call({ data: '0x73' + address.slice(2).toLowerCase() + '3b60005260206000f3', blockTag: block })
+  return BigInt(out)
+}
+
+// The owner's balance of each target at the block read, or null for a target with no code there (deployed later).
+// A revert, an empty answer from deployed code, or an answer that is not one 32-byte word fails the day.
 async function balancesAt(api, targets, owner) {
   if (!targets.length) return []
   const callData = '0x70a08231' + owner.slice(2).toLowerCase().padStart(64, '0') // balanceOf(owner)
   const results = await api.call({ target: MULTICALL3, abi: tryAggregateAbi, params: [false, targets.map((target) => [target, callData])] })
-  return results.map(({ success, returnData }, i) => {
-    if (!success) throw new Error(`grove: balanceOf reverted on ${targets[i]} (${api.chain})`)
-    return returnData === '0x' ? null : BigInt(returnData).toString()
-  })
+  const block = await api.getBlock()
+  return Promise.all(results.map(async ({ success, returnData }, i) => {
+    const target = targets[i]
+    if (!success) throw new Error(`grove: balanceOf reverted on ${api.chain}:${target}`)
+    if (/^0x[0-9a-fA-F]{64}$/.test(returnData)) return BigInt(returnData).toString()
+    if (returnData === '0x' && (await codeSizeAt(api, target, block)) === 0n) return null
+    throw new Error(`grove: balanceOf answered ${returnData.length > 2 ? 'malformed data' : 'nothing'} on deployed ${api.chain}:${target} at block ${block}`)
+  }))
 }
 
 async function tvl(api) {
