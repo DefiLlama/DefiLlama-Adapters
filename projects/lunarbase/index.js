@@ -1,3 +1,14 @@
+const ADDRESSES = require('../helper/coreAssets.json');
+
+// https://github.com/Lunarbase-Lab/LunarBaseIntegrations/blob/main/mainnet/diamond-v2.json
+const V2_CORE = '0x00008A130e1a6B9195c17818cACF5d9990AA1B99';
+const V2_START_BLOCK = 139262175;
+const V2_ASSETS = [
+  ADDRESSES.GAS_TOKEN_2, // native BNB
+  ADDRESSES.bsc.USDT,
+  ADDRESSES.bsc.BTCB,
+  '0x02fca66c1d1afb4e2a7884261eb00f63598a7436', // NVDAB
+];
 
 const POOLS = {
   base: [
@@ -19,12 +30,24 @@ async function tvl(api) {
   const tokenXs = await api.multiCall({ abi: 'address:X', calls: pools });
   const tokenYs = await api.multiCall({ abi: 'address:Y', calls: pools });
   const ownerTokens = pools.map((pool, i) => [[tokenXs[i], tokenYs[i]].filter(Boolean), pool]).filter(([tokens]) => tokens.length);
+  if (api.chain === 'bsc' && await api.getBlock() >= V2_START_BLOCK) {
+    // Count shared USDT once and exclude fees and escrow from trading reserves.
+    const reserves = await api.multiCall({
+      target: V2_CORE,
+      abi: 'function reserves(address) view returns (uint128, uint128, uint128, uint128, uint128)',
+      calls: V2_ASSETS,
+    });
+    reserves.forEach(([reserve], i) => {
+      const asset = V2_ASSETS[i];
+      api.add(asset === ADDRESSES.GAS_TOKEN_2 ? ADDRESSES.null : asset, reserve);
+    });
+  }
   return api.sumTokens({ ownerTokens });
 }
 
 module.exports = {
   methodology:
-    "TVL is the total value of tokens held across LunarBase PMM pool contracts.",
+    "TVL includes V1 pool balances and the trading reserves of each asset in the shared BSC V2 contract.",
   ...Object.keys(POOLS).reduce((acc, chain) => {
     acc[chain] = { tvl };
     return acc;
