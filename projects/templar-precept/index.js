@@ -8,6 +8,20 @@ const methodologies = require("../helper/methodologies");
 const REGISTRY_URL = "https://raw.githubusercontent.com/Templar-Protocol/precept/main/registry/mainnet.jsonl";
 const SCALAR_12 = 10n ** 12n; // d_rate fixed-point scalar, as in Blend v2
 
+// savUSD (Avant, Stellar SAC CBW5332J...CPQB, 7 decimals) has no DefiLlama price,
+// so its balance would be dropped from TVL. Price it as the same savUSD on
+// Avalanche (18 decimals), scaling the amount by 10^11. Remove this mapping once
+// coins.llama.fi prices the Stellar token.
+const SAVUSD = "CBW5332J2RUTSOIUESSNBNLESPEIEUG6G4LOQOAM6IP3ANORCMN5CPQB";
+const SAVUSD_AVALANCHE = "avax:0x06d47f3fb376649c3a9dafe069b3d6e35572219e";
+const SAVUSD_DECIMAL_SCALE = 10n ** 11n; // 18 - 7
+
+function add(api, asset, amount) {
+  if (asset === SAVUSD)
+    api.add(SAVUSD_AVALANCHE, (BigInt(amount) * SAVUSD_DECIMAL_SCALE).toString(), { skipChain: true });
+  else api.add(asset, amount.toString());
+}
+
 // Every registered pool, retired ones included: "retired" is a registry label,
 // the pool still holds funds its depositors can withdraw.
 async function getPools() {
@@ -40,7 +54,7 @@ async function getPoolAssets() {
 async function tvl(api) {
   for (const { pool, assets } of await getPoolAssets())
     for (const asset of assets)
-      api.add(asset, (await callSoroban(asset, "balance", [pool])).toString());
+      add(api, asset, await callSoroban(asset, "balance", [pool]));
 }
 
 // borrowed: outstanding debt from each reserve's accounting (d_supply * d_rate)
@@ -48,7 +62,7 @@ async function borrowed(api) {
   for (const { pool, assets } of await getPoolAssets())
     for (const asset of assets) {
       const { data } = await callSoroban(pool, "get_reserve", [asset]);
-      api.add(asset, ((data.d_supply * data.d_rate) / SCALAR_12).toString());
+      add(api, asset, (data.d_supply * data.d_rate) / SCALAR_12);
     }
 }
 
