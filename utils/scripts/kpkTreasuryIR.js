@@ -3432,7 +3432,16 @@ module.exports = exportObjects
 
 // guarded so the adapter half stays importable without kicking off a run
 if (require.main === module) {
-  const run = async () => (flags.help || flags.h ? usage() : selectMode()())
+  const run = async () => {
+    if (flags.help || flags.h) return usage()
+    const modeFn = selectMode()
+    return sdk.callStats
+      ? sdk.callStats.run(
+          { application: "tvl", type: "kpk-treasury", name: "kpk-treasury-reporting", runType: "cron-task" },
+          () => modeFn(),
+        )
+      : modeFn()
+  }
 
   run()
     .then(() => process.exit(0))
