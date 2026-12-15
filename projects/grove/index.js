@@ -73,8 +73,9 @@ async function tvl(api) {
 
   if (tokens.length > 0) {
     const balanceCalls = tokens.map((token) => ({ target: token, params: proxy }))
-    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls })
-    api.add(tokens, balances)
+    // A token deployed after the day asked reads no balance, so it counts as 0 there.
+    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls, permitFailure: true })
+    tokens.forEach((token, i) => { if (balances[i] !== null) api.add(token, balances[i]) })
   }
 
   // Remove up to $50M GALCO seeded by Grove from TVL
@@ -97,14 +98,20 @@ async function tvl(api) {
 }
 
 async function addMorphoVaultBalances(api) {
-  const vaults = morphoVaultConfigs[api.chain]
+  let vaults = morphoVaultConfigs[api.chain]
   if (!vaults || vaults.length === 0) return
 
   const proxy = almProxy[api.chain]
-  const shares = await api.multiCall({
+  const allShares = await api.multiCall({
     abi: 'erc20:balanceOf',
     calls: vaults.map((vault) => ({ target: vault, params: proxy })),
+    permitFailure: true,
   })
+  // A vault deployed after the day asked, or one the proxy holds nothing of, is skipped.
+  const held = vaults.map((vault, i) => [vault, allShares[i]]).filter(([, s]) => s !== null && Number(s) > 0)
+  if (!held.length) return
+  vaults = held.map(([vault]) => vault)
+  const shares = held.map(([, s]) => s)
   const assets = await api.multiCall({
     abi: 'function convertToAssets(uint256 shares) view returns (uint256)',
     calls: vaults.map((vault, i) => ({ target: vault, params: shares[i] })),
@@ -122,12 +129,10 @@ async function addCurveBalances(api) {
   if (!curvePools || curvePools.length === 0) return
 
   for (const curvePool of curvePools) {
-    const [totalSupply, lpBalance] = await api.batchCall([
-      { abi: 'erc20:totalSupply', target: curvePool.address },
-      { abi: 'erc20:balanceOf', target: curvePool.address, params: almProxy[api.chain] },
-    ])
-
-    if (Number(lpBalance) === 0) continue
+    // A pool deployed after the day asked reads no balance, so it is skipped.
+    const [lpBalance] = await api.multiCall({ abi: 'erc20:balanceOf', calls: [{ target: curvePool.address, params: almProxy[api.chain] }], permitFailure: true })
+    if (lpBalance === null || Number(lpBalance) === 0) continue
+    const totalSupply = await api.call({ abi: 'erc20:totalSupply', target: curvePool.address })
     const shares = lpBalance / totalSupply
 
     for (const coinIndex of curvePool.coinIndices) {
