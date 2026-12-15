@@ -1366,6 +1366,16 @@ module.exports = {
   "lachesis": {
     methodology: 'Counts native HYPE held by the Lachesis Lucky Six contract. Fees transferred to the fee recipient and funds held outside the contract are not counted.',
     elysium: { owners: ["0xAB08C0e71d21e61A13Af50b7ddf9d29971CAF6f3"], tokens: [ADDRESSES.null]}
+  },
+  "ailgns-otc": {
+    methodology: "TVL is the sum of ERC-20 balances actually held in ailgns.dev's own OTC escrow contracts: AiLGNS, LGNS and gLGNS markets on Anubis, the LGNS market on Polygon, and DAI balances held in those same escrow contracts. Lending, NFT escrow, LP escrow, external DEX or protocol pools, wallets and token supply outside the escrow contracts are excluded. No token substitutions are used.",
+    anubi: {
+      tokens: ["0x4D1D808a081FdAc440703b3765FC61f8028C06B8", "0xf140a92c156e76f5a1d3d6f96284b250330f8f4c", ADDRESSES.anubi.DAI, "0x256EdB652db43E721EC6A12B6b51b6967D3bb8cB"],
+      owners: ["0x4e730be6d46be71223ded5a32dc45799f6d4bc15", "0xb6a7a3be9a17ad241665ab9bddbd9a573d488818", "0x2b0ab121d60f823fffc4cef75af26055df388e2b"]
+    },
+    polygon: {
+      tokens: ["0xeB51D9A39AD5EEF215dC0Bf39a8821ff804A0F01", "0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063"],
+      owners: ["0x4060f38d3e837843b69014d9f85ecfb3e29fa2db"]
+    }
   }
-
 }
