@@ -65,6 +65,34 @@ const curveConfigs = {
   ],
 }
 
+const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
+const tryAggregateAbi = 'function tryAggregate(bool requireSuccess, (address target, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])'
+
+// The code size of an address at a block, read as a contract creation whose bytecode returns EXTCODESIZE(address), so it
+// goes through the same archive-aware call path as the balance reads.
+async function codeSizeAt(api, address, block) {
+  const out = await api.provider.call({ data: '0x73' + address.slice(2).toLowerCase() + '3b60005260206000f3', blockTag: block })
+  return BigInt(out)
+}
+
+// The owner's balance of each target, or null for a target with no code at the block the read used (deployed later).
+// A revert, an answer that is not one 32-byte word, an empty answer from deployed code, or an empty answer on a read
+// with no pinned block (sent to latest, so its code cannot be checked at the same block) fails the day.
+async function balancesAt(api, targets, owner) {
+  if (!targets.length) return []
+  const callData = '0x70a08231' + owner.slice(2).toLowerCase().padStart(64, '0') // balanceOf(owner)
+  const results = await api.call({ target: MULTICALL3, abi: tryAggregateAbi, params: [false, targets.map((target) => [target, callData])] })
+  const block = api.block // set by the read itself on a past day, unset when the read went to latest
+  return Promise.all(results.map(async ({ success, returnData }, i) => {
+    const target = targets[i]
+    if (!success) throw new Error(`grove: balanceOf reverted on ${api.chain}:${target}`)
+    if (/^0x[0-9a-fA-F]{64}$/.test(returnData)) return BigInt(returnData).toString()
+    if (returnData === '0x' && block != null && (await codeSizeAt(api, target, block)) === 0n) return null
+    if (returnData !== '0x') throw new Error(`grove: balanceOf answered malformed data on ${api.chain}:${target}`)
+    throw new Error(`grove: balanceOf answered nothing on ${api.chain}:${target} at block ${block ?? 'latest'}, and its code is there or cannot be checked`)
+  }))
+}
+
 async function tvl(api) {
   if (api.chain === 'robinhood' && api.timestamp && api.timestamp < 1784160000) return {}
 
@@ -72,9 +100,8 @@ async function tvl(api) {
   const proxy = almProxy[api.chain]
 
   if (tokens.length > 0) {
-    const balanceCalls = tokens.map((token) => ({ target: token, params: proxy }))
-    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls })
-    api.add(tokens, balances)
+    const balances = await balancesAt(api, tokens, proxy)
+    tokens.forEach((token, i) => { if (balances[i] !== null) api.add(token, balances[i]) })
   }
 
   // Remove up to $50M GALCO seeded by Grove from TVL
@@ -97,14 +124,12 @@ async function tvl(api) {
 }
 
 async function addMorphoVaultBalances(api) {
-  const vaults = morphoVaultConfigs[api.chain]
-  if (!vaults || vaults.length === 0) return
-
-  const proxy = almProxy[api.chain]
-  const shares = await api.multiCall({
-    abi: 'erc20:balanceOf',
-    calls: vaults.map((vault) => ({ target: vault, params: proxy })),
-  })
+  const configured = morphoVaultConfigs[api.chain] || []
+  const allShares = await balancesAt(api, configured, almProxy[api.chain])
+  const held = configured.map((vault, i) => [vault, allShares[i]]).filter(([, shares]) => shares !== null && shares !== '0')
+  if (!held.length) return
+  const vaults = held.map(([vault]) => vault)
+  const shares = held.map(([, s]) => s)
   const assets = await api.multiCall({
     abi: 'function convertToAssets(uint256 shares) view returns (uint256)',
     calls: vaults.map((vault, i) => ({ target: vault, params: shares[i] })),
@@ -122,12 +147,9 @@ async function addCurveBalances(api) {
   if (!curvePools || curvePools.length === 0) return
 
   for (const curvePool of curvePools) {
-    const [totalSupply, lpBalance] = await api.batchCall([
-      { abi: 'erc20:totalSupply', target: curvePool.address },
-      { abi: 'erc20:balanceOf', target: curvePool.address, params: almProxy[api.chain] },
-    ])
-
-    if (Number(lpBalance) === 0) continue
+    const [lpBalance] = await balancesAt(api, [curvePool.address], almProxy[api.chain])
+    if (lpBalance === null || lpBalance === '0') continue
+    const totalSupply = await api.call({ abi: 'erc20:totalSupply', target: curvePool.address })
     const shares = lpBalance / totalSupply
 
     for (const coinIndex of curvePool.coinIndices) {
