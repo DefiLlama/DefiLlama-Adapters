@@ -9,17 +9,54 @@ const REGISTRY_URL = "https://raw.githubusercontent.com/Templar-Protocol/precept
 const SCALAR_12 = 10n ** 12n; // d_rate fixed-point scalar, as in Blend v2
 
 // savUSD (Avant, Stellar SAC CBW5332J...CPQB, 7 decimals) has no DefiLlama price,
-// so its balance would be dropped from TVL. Price it as the same savUSD on
-// Avalanche (18 decimals), scaling the amount by 10^11. Remove this mapping once
-// coins.llama.fi prices the Stellar token.
+// so its balance would be dropped from TVL. Value it in USD with the RedStone
+// savUSD/USD fundamental price on Stellar, read from RedStone's SEP-40 wrapper.
+// The Avalanche savUSD DEX liquidity is thin, so its market price is easier to
+// manipulate; the oracle price is not. Remove this once coins.llama.fi prices
+// the Stellar token.
 const SAVUSD = "CBW5332J2RUTSOIUESSNBNLESPEIEUG6G4LOQOAM6IP3ANORCMN5CPQB";
-const SAVUSD_AVALANCHE = "avax:0x06d47f3fb376649c3a9dafe069b3d6e35572219e";
-const SAVUSD_DECIMAL_SCALE = 10n ** 11n; // 18 - 7
+const SAVUSD_DECIMALS = 7n;
+const REDSTONE_USD_WRAPPER = "CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF";
+// SEP-40 Asset::Stellar(savUSD), passed as the enum's [variant, value] vec
+const SAVUSD_ORACLE_ASSET = { type: "vec", value: [{ type: "symbol", value: "Stellar" }, { type: "address", value: SAVUSD }] };
+const MAX_PRICE_AGE = 24 * 60 * 60; // seconds; the wrapper's resolution is 12 h
 
-function add(api, asset, amount) {
-  if (asset === SAVUSD)
-    api.add(SAVUSD_AVALANCHE, (BigInt(amount) * SAVUSD_DECIMAL_SCALE).toString(), { skipChain: true });
-  else api.add(asset, amount.toString());
+let _savUsdPrice;
+// RedStone savUSD/USD price as { price, decimals } (price scaled by 10^decimals).
+// Read once per run. Fails closed: a missing, non-positive or stale price throws
+// instead of counting savUSD at a guessed value.
+async function getSavUsdPrice() {
+  if (!_savUsdPrice) _savUsdPrice = (async () => {
+    const [base, decimals, data] = await Promise.all([
+      callSoroban(REDSTONE_USD_WRAPPER, "base"),
+      callSoroban(REDSTONE_USD_WRAPPER, "decimals"),
+      callSoroban(REDSTONE_USD_WRAPPER, "lastprice", [SAVUSD_ORACLE_ASSET]),
+    ]);
+    if (!Array.isArray(base) || base[0] !== "Other" || base[1] !== "USD")
+      throw new Error(`templar-precept: RedStone wrapper base is not USD: ${JSON.stringify(base)}`);
+    if (!data || data.price === undefined || data.price === null || data.timestamp === undefined)
+      throw new Error("templar-precept: RedStone has no savUSD price");
+    const price = BigInt(data.price);
+    if (price <= 0n) throw new Error(`templar-precept: RedStone savUSD price is not positive: ${price}`);
+    const age = Math.floor(Date.now() / 1000) - Number(data.timestamp);
+    if (age > MAX_PRICE_AGE)
+      throw new Error(`templar-precept: RedStone savUSD price is stale (${age}s old, max ${MAX_PRICE_AGE}s)`);
+    return { price, decimals: BigInt(decimals) };
+  })().catch((e) => {
+    _savUsdPrice = undefined;
+    throw e;
+  });
+  return _savUsdPrice;
+}
+
+async function add(api, asset, amount) {
+  amount = BigInt(amount);
+  if (asset !== SAVUSD) return api.add(asset, amount.toString());
+  if (amount === 0n) return;
+  const { price, decimals } = await getSavUsdPrice();
+  // raw savUSD (7 decimals) * oracle price (oracle decimals) -> USD, kept to 1e-6 USD
+  const microUsd = (amount * price * 10n ** 6n) / 10n ** (SAVUSD_DECIMALS + decimals);
+  api.addUSDValue(Number(microUsd) / 1e6);
 }
 
 // Every registered pool, retired ones included: "retired" is a registry label,
@@ -54,7 +91,7 @@ async function getPoolAssets() {
 async function tvl(api) {
   for (const { pool, assets } of await getPoolAssets())
     for (const asset of assets)
-      add(api, asset, await callSoroban(asset, "balance", [pool]));
+      await add(api, asset, await callSoroban(asset, "balance", [pool]));
 }
 
 // borrowed: outstanding debt from each reserve's accounting (d_supply * d_rate)
@@ -62,7 +99,7 @@ async function borrowed(api) {
   for (const { pool, assets } of await getPoolAssets())
     for (const asset of assets) {
       const { data } = await callSoroban(pool, "get_reserve", [asset]);
-      add(api, asset, (data.d_supply * data.d_rate) / SCALAR_12);
+      await add(api, asset, (data.d_supply * data.d_rate) / SCALAR_12);
     }
 }
 
