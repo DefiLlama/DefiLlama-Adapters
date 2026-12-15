@@ -75,19 +75,21 @@ async function codeSizeAt(api, address, block) {
   return BigInt(out)
 }
 
-// The owner's balance of each target at the block read, or null for a target with no code there (deployed later).
-// A revert, an empty answer from deployed code, or an answer that is not one 32-byte word fails the day.
+// The owner's balance of each target, or null for a target with no code at the block the read used (deployed later).
+// A revert, an answer that is not one 32-byte word, an empty answer from deployed code, or an empty answer on a read
+// with no pinned block (sent to latest, so its code cannot be checked at the same block) fails the day.
 async function balancesAt(api, targets, owner) {
   if (!targets.length) return []
   const callData = '0x70a08231' + owner.slice(2).toLowerCase().padStart(64, '0') // balanceOf(owner)
   const results = await api.call({ target: MULTICALL3, abi: tryAggregateAbi, params: [false, targets.map((target) => [target, callData])] })
-  const block = await api.getBlock()
+  const block = api.block // set by the read itself on a past day, unset when the read went to latest
   return Promise.all(results.map(async ({ success, returnData }, i) => {
     const target = targets[i]
     if (!success) throw new Error(`grove: balanceOf reverted on ${api.chain}:${target}`)
     if (/^0x[0-9a-fA-F]{64}$/.test(returnData)) return BigInt(returnData).toString()
-    if (returnData === '0x' && (await codeSizeAt(api, target, block)) === 0n) return null
-    throw new Error(`grove: balanceOf answered ${returnData.length > 2 ? 'malformed data' : 'nothing'} on deployed ${api.chain}:${target} at block ${block}`)
+    if (returnData === '0x' && block != null && (await codeSizeAt(api, target, block)) === 0n) return null
+    if (returnData !== '0x') throw new Error(`grove: balanceOf answered malformed data on ${api.chain}:${target}`)
+    throw new Error(`grove: balanceOf answered nothing on ${api.chain}:${target} at block ${block ?? 'latest'}, and its code is there or cannot be checked`)
   }))
 }
 
