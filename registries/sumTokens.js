@@ -29954,7 +29954,7 @@ const configs = {
     },
   },
   "worldmobiletoken": {
-    "methodology": "Counts amount of WMT locked; converted by the price of ADA sitting in the orderbook.",
+    "methodology": "Counts WMTX locked in the World Mobile staking contracts: Core, Locked and Premier Staking on Base, and the staking scripts on Cardano.",
     "timetravel": false,
     "cardano": {
       "tvl": {
@@ -29962,7 +29962,23 @@ const configs = {
       },
       "staking": {
         "scripts": [
-          "addr1w82u502esm0zmv77t0csd6jrgr6wupy5zr7pdwdczpyerpgf6r666"
+          "addr1w82u502esm0zmv77t0csd6jrgr6wupy5zr7pdwdczpyerpgf6r666",
+          "addr1w9l52766gs8wypceuw64uuvrqsw5glvmafa5nweskw8jqfc76yh4v" // Locked Staking
+        ]
+      }
+    },
+    "base": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0x19705b7ef300ee4fe8da322038ca3e7871d66b8c", // Core Staking
+          "0xBD4f5D76ecb370e06095FFaF1CD485D9FD9f02Ae", // Locked Staking
+          "0xD06977E1DBf5642C74C297ECd3AF2B9b0d5e6795" // Premier Staking
+        ],
+        "tokens": [
+          "0x3e31966d4f81C72D2a55310A6365A56A4393E98D" // WMTX
         ]
       }
     },
