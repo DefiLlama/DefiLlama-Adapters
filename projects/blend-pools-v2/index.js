@@ -2,23 +2,36 @@ const { callSoroban, getContractEvents } = require("../helper/chain/stellar");
 const { getCache, setCache } = require("../helper/cache");
 const methodologies = require("../helper/methodologies");
 
-const BACKSTOP_ID = "CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7";
-const POOL_FACTORY_V2 = "CDSYOAVXFY7SM5S64IZPPPYB4GVGGLMQVFREPSQQEZVIWXX5R23G4QSU";
+// V2 and V2.1 run the same pool contract; V2.1 is a redeployment with its own backstop and pool factory
+const DEPLOYMENTS = [
+  { // V2
+    backstop: "CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7",
+    factory: "CDSYOAVXFY7SM5S64IZPPPYB4GVGGLMQVFREPSQQEZVIWXX5R23G4QSU",
+  },
+  { // V2.1
+    backstop: "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ",
+    factory: "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL",
+  },
+];
 const SCALAR_12 = 10n ** 12n; // v2 b_rate/d_rate fixed-point scalar
 
-// All pools deployed by the v2 pool factory ('deploy' events), plus whatever is
-// currently in the backstop reward zone (can be empty - pools get rotated out,
+// All pools deployed by the pool factories ('deploy' events), plus whatever is
+// currently in the backstop reward zones (can be empty - pools get rotated out,
 // so it alone is not a reliable enumeration source). The Soroban RPC only keeps
 // ~7 days of events, so the list is persisted in the llama cache and only ever
 // grows; each run merges in the deploys the RPC still has.
 async function getPools() {
-  const pools = new Set(await callSoroban(BACKSTOP_ID, "reward_zone"));
+  const pools = new Set();
+  for (const { backstop } of DEPLOYMENTS)
+    (await callSoroban(backstop, "reward_zone")).forEach((p) => pools.add(p));
   const cached = (await getCache("blend-pools-v2", "stellar"))?.pools ?? [];
   cached.forEach((p) => pools.add(p));
 
   try {
-    const events = await getContractEvents({ contractId: POOL_FACTORY_V2, topic: "deploy" });
-    events.forEach(({ data }) => pools.add(data));
+    for (const { factory } of DEPLOYMENTS) {
+      const events = await getContractEvents({ contractId: factory, topic: "deploy" });
+      events.forEach(({ data }) => pools.add(data));
+    }
     if (pools.size > cached.length) await setCache("blend-pools-v2", "stellar", { pools: [...pools] });
   } catch (e) {
     if (!cached.length) throw e;
@@ -28,7 +41,7 @@ async function getPools() {
 }
 
 let _poolAssets;
-// [{ pool, assets: [address] }] for every v2 pool
+// [{ pool, assets: [address] }] for every v2 and v2.1 pool
 async function getPoolAssets() {
   if (!_poolAssets) _poolAssets = (async () => {
     const out = [];
@@ -63,7 +76,7 @@ async function borrowed(api) {
 
 module.exports = {
   timetravel: false,
-  methodology: `${methodologies.lendingMarket}. TVL is the on-chain token balances held by every pool deployed by the Blend V2 pool factory; borrowed is each reserve's outstanding debt (d_supply * d_rate).`,
+  methodology: `${methodologies.lendingMarket}. TVL is the on-chain token balances held by every pool deployed by the Blend V2 and V2.1 pool factories; borrowed is each reserve's outstanding debt (d_supply * d_rate).`,
   stellar: {
     tvl, borrowed,
   },
