@@ -1,5 +1,6 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { sumTokens2 } = require('../helper/unwrapLPs')
+const { getProvider } = require('@defillama/sdk')
 
 const almProxy = {
   ethereum: '0x491EDFB0B8b608044e227225C715981a30F3A44E',
@@ -65,6 +66,28 @@ const curveConfigs = {
   ],
 }
 
+async function getBalancesAtBlock(api, targets, owner) {
+  const balances = await api.multiCall({
+    abi: 'erc20:balanceOf',
+    calls: targets.map((target) => ({ target, params: owner })),
+    permitFailure: true,
+  })
+  const failed = targets.filter((_, i) => balances[i] === null)
+  if (!failed.length) return balances
+
+  const block = api.block
+  if (block == null)
+    throw new Error(`Grove: balanceOf failed for ${api.chain}:${failed.join(', ')}`)
+
+  const provider = getProvider(api.chain)
+  // An address with no code at this block has no balance to count.
+  await Promise.all(failed.map(async (target) => {
+    if (await provider.getCode(target, block) !== '0x')
+      throw new Error(`Grove: balanceOf failed for ${api.chain}:${target} at block ${block}`)
+  }))
+  return balances
+}
+
 async function tvl(api) {
   if (api.chain === 'robinhood' && api.timestamp && api.timestamp < 1784160000) return {}
 
@@ -72,9 +95,8 @@ async function tvl(api) {
   const proxy = almProxy[api.chain]
 
   if (tokens.length > 0) {
-    const balanceCalls = tokens.map((token) => ({ target: token, params: proxy }))
-    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: balanceCalls })
-    api.add(tokens, balances)
+    const balances = await getBalancesAtBlock(api, tokens, proxy)
+    tokens.forEach((token, i) => { if (balances[i] !== null) api.add(token, balances[i]) })
   }
 
   // Remove up to $50M GALCO seeded by Grove from TVL
@@ -101,17 +123,18 @@ async function addMorphoVaultBalances(api) {
   if (!vaults || vaults.length === 0) return
 
   const proxy = almProxy[api.chain]
-  const shares = await api.multiCall({
-    abi: 'erc20:balanceOf',
-    calls: vaults.map((vault) => ({ target: vault, params: proxy })),
-  })
+  const shares = await getBalancesAtBlock(api, vaults, proxy)
+  const heldVaults = vaults.map((target, i) => ({ target, params: shares[i] }))
+    .filter(({ params }) => params !== null && BigInt(params) > 0n)
+  if (!heldVaults.length) return
+
   const assets = await api.multiCall({
     abi: 'function convertToAssets(uint256 shares) view returns (uint256)',
-    calls: vaults.map((vault, i) => ({ target: vault, params: shares[i] })),
+    calls: heldVaults,
   })
   const underlyings = await api.multiCall({
     abi: 'address:asset',
-    calls: vaults,
+    calls: heldVaults.map(({ target }) => target),
   })
 
   api.add(underlyings, assets)
@@ -122,12 +145,9 @@ async function addCurveBalances(api) {
   if (!curvePools || curvePools.length === 0) return
 
   for (const curvePool of curvePools) {
-    const [totalSupply, lpBalance] = await api.batchCall([
-      { abi: 'erc20:totalSupply', target: curvePool.address },
-      { abi: 'erc20:balanceOf', target: curvePool.address, params: almProxy[api.chain] },
-    ])
-
-    if (Number(lpBalance) === 0) continue
+    const [lpBalance] = await getBalancesAtBlock(api, [curvePool.address], almProxy[api.chain])
+    if (lpBalance === null || Number(lpBalance) === 0) continue
+    const totalSupply = await api.call({ abi: 'erc20:totalSupply', target: curvePool.address })
     const shares = lpBalance / totalSupply
 
     for (const coinIndex of curvePool.coinIndices) {
