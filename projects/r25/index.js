@@ -14,7 +14,7 @@ const rpcVaults = [
 const escrowVaults = [
   { vault: '0x39976f3Ef143a5824d4E4c28c204d556113dCF7f', deployBlock: 5383168 }, // pCreditVault
   { vault: '0xd0428799fbc35557834d33121ba4472692c8908a', deployBlock: 11777510 }, // apcVault
-  { vault: '0x921974d7b1a2dbaccaf5ba893a3a1500638cea6b', deployBlock: 18340491 }, // axilpot
+  // { vault: '0x921974d7b1a2dbaccaf5ba893a3a1500638cea6b', deployBlock: 18340491 }, // axilpot, reverts totalAssets()
 ]
 
 const otherVaults = [
