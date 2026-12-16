@@ -32,6 +32,7 @@ const CONFIG = {
 }
 
 async function tvl(api) {
+  await api.getBlock() // pin one block, so both rounds of reads see the same vault state
   const { susdc, ...sparkVaults } = CONFIG[api.chain]
   const vaults = Object.values(sparkVaults)
   const [susdcSupply, underlyings, outstanding] = await Promise.all([
