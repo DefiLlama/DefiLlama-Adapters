@@ -74,6 +74,22 @@ async function tvl(api) {
     balancesTemp[uToken] += balance * pps
   })
 
+  // unwrap sSwanUSD
+  const sswanTokens = uTokens.filter((_, i) => uTokenSymbols[i] === 'sSwanUSD')
+  const sswanAssets = (await api.multiCall({ abi: 'address:asset', calls: sswanTokens })).map(i => i.toLowerCase())
+  const sswanRates = await api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: sswanTokens.map(t => ({ target: t, params: ['1000000000000000000'] })) })
+  sswanTokens.forEach((t, i) => {
+    const asset = sswanAssets[i]
+    const rate = sswanRates[i] / 1e18
+
+    const balance = balancesTemp[t.toLowerCase()]
+    delete balancesTemp[t.toLowerCase()]
+
+    if (!balance) return;
+    if (!balancesTemp[asset]) balancesTemp[asset] = 0
+    balancesTemp[asset] += balance * rate
+  })
+
   // resolve curve lp tokens
   const allTokens = Object.keys(balancesTemp)
   const isCurveLPToken = await api.multiCall({ abi: 'uint256:get_virtual_price', calls: allTokens, permitFailure: true })
@@ -158,7 +174,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: "Counts collateral held in users' personal escrows, unwrapping yvCurve vaults and Curve LP tokens. DOLA and sDOLA are excluded as Inverse's own stablecoin. INV collateral is staked into xINV by its escrows and is reported under staking as the INV held by xINV.",
+  methodology: "Counts collateral held in users' personal escrows, unwrapping yvCurve vaults, sSwanUSD and Curve LP tokens. DOLA and sDOLA are excluded as Inverse's own stablecoin. INV collateral is staked into xINV by its escrows and is reported under staking as the INV held by xINV.",
   hallmarks: [
     ['2024-02-06', "Launch of sDOLA"],
     ['2024-06-13', "CRV liquidation"]
