@@ -22,10 +22,15 @@ const SAVUSD_ORACLE_ASSET = { type: "vec", value: [{ type: "symbol", value: "Ste
 const MAX_PRICE_AGE = 24 * 60 * 60; // seconds; the wrapper's resolution is 12 h
 
 let _savUsdPrice;
-// RedStone savUSD/USD price as { price, decimals } (price scaled by 10^decimals).
-// Read once per run. Fails closed: a missing, non-positive or stale price throws
-// instead of counting savUSD at a guessed value.
+// RedStone savUSD/USD price as { price, decimals, timestamp } (price scaled by 10^decimals).
+// A cached quote is reused only while it is still within MAX_PRICE_AGE. Fails closed:
+// a missing, non-positive or stale price throws instead of counting savUSD at a guessed value.
 async function getSavUsdPrice() {
+  if (_savUsdPrice) {
+    const cached = await _savUsdPrice;
+    if (Math.floor(Date.now() / 1000) - cached.timestamp <= MAX_PRICE_AGE) return cached;
+    _savUsdPrice = undefined; // cached quote aged out; read again
+  }
   if (!_savUsdPrice) _savUsdPrice = (async () => {
     const [base, decimals, data] = await Promise.all([
       callSoroban(REDSTONE_USD_WRAPPER, "base"),
@@ -38,10 +43,11 @@ async function getSavUsdPrice() {
       throw new Error("templar-precept: RedStone has no savUSD price");
     const price = BigInt(data.price);
     if (price <= 0n) throw new Error(`templar-precept: RedStone savUSD price is not positive: ${price}`);
-    const age = Math.floor(Date.now() / 1000) - Number(data.timestamp);
+    const timestamp = Number(data.timestamp);
+    const age = Math.floor(Date.now() / 1000) - timestamp;
     if (age > MAX_PRICE_AGE)
       throw new Error(`templar-precept: RedStone savUSD price is stale (${age}s old, max ${MAX_PRICE_AGE}s)`);
-    return { price, decimals: BigInt(decimals) };
+    return { price, decimals: BigInt(decimals), timestamp };
   })().catch((e) => {
     _savUsdPrice = undefined;
     throw e;
