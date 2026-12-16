@@ -1377,5 +1377,9 @@ module.exports = {
       tokens: ["0xeB51D9A39AD5EEF215dC0Bf39a8821ff804A0F01", "0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063"],
       owners: ["0x4060f38d3e837843b69014d9f85ecfb3e29fa2db"]
     }
+  },
+  "strictlysave": {
+    methodology:  'TVL is the ETH, USDC, and DAI balance of the StrictlySave TimeLockVault on Base. Tokens stay in the vault until each named savings vault unlocks.',
+    base: { owners: ["0x5754DD4F358fD70dfD59F2522e924CaA09F62488"], tokens: [ADDRESSES.null, ADDRESSES.base.USDC, ADDRESSES.base.DAI]}
   }
 }
