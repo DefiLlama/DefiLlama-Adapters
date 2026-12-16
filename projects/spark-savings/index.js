@@ -32,20 +32,26 @@ const CONFIG = {
 }
 
 async function tvl(api) {
-  const savings = Object.values(CONFIG[api.chain])
-  const supplyCalls = savings.map((target) => ({
-    target
-  }))
+  const { susdc, ...sparkVaults } = CONFIG[api.chain]
+  const vaults = Object.values(sparkVaults)
+  const [susdcSupply, underlyings, outstanding] = await Promise.all([
+    susdc && api.call({ abi: 'erc20:totalSupply', target: susdc }),
+    api.multiCall({ abi: 'address:asset', calls: vaults }),
+    api.multiCall({ abi: 'uint256:assetsOutstanding', calls: vaults }),
+  ])
+  if (susdc) api.add(susdc, susdcSupply)
+  const [idle, outstandingShares] = await Promise.all([
+    api.multiCall({ abi: 'erc20:balanceOf', calls: vaults.map((vault, i) => ({ target: underlyings[i], params: [vault] })) }),
+    api.multiCall({ abi: 'function convertToShares(uint256) view returns (uint256)', calls: vaults.map((vault, i) => ({ target: vault, params: [outstanding[i]] })) }),
+  ])
 
-  const totalSupplies = await api.multiCall({
-    abi: 'erc20:totalSupply',
-    calls: supplyCalls,
-  })
-
-  api.add(savings, totalSupplies)
+  // idle liquidity counts as the underlying token, the rest as vault shares, which the Spark parent excludes
+  api.add(underlyings, idle)
+  api.add(vaults, outstandingShares)
 }
 
 module.exports = {
+  methodology: 'Counts sUSDC supply and Spark Savings vault deposits. Liquidity held by a vault is counted as its underlying token, and the part taken by the Spark Liquidity Layer as vault shares.',
   start: '2025-03-03',
   ...Object.fromEntries(
     Object.keys(CONFIG).map((chain) => [
