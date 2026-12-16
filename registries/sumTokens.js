@@ -27217,6 +27217,21 @@ const configs = {
       ]
     },
   },
+  "stratos": {
+    "methodology": "USDG held by the Stratos clearinghouse on Robinhood Chain (traders' margin and deposits plus the money in the per-coin pools and the community pool) and by the Stratos market-making vault. The pools' hedge collateral on Lighter is listed separately as Stratos Hedge.",
+    "start": "2026-11-25",
+    "robinhood": {
+      "owners": [
+        "0xa03F9BC9Dc818d80470cD7683E7E83fA05D2B3Ae", // clearinghouse
+        "0xb4759fd60df5d49f04a64a580129d7e0d17a5009", // market-making vault
+        "0xb6c43CD1AD4750F4427dc82eF35a14Ef4E32eF13", // deposit inboxes
+        "0x36ed60Df0D038fbE54De9aFaaB29C91CA3a9c9Ab"  // old clearinghouse (pre-2026-12-13)
+      ],
+      "tokens": [
+        ADDRESSES.robinhood.USDG
+      ]
+    },
+  },
   "strike-finance": {
     "timetravel": false,
     "cardano": {
