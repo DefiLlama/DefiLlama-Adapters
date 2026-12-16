@@ -125,6 +125,10 @@ const DEFAULTS = {
   KUSAMA_ASSETHUB_SUBSTRATE_RPC: 'https://kusama-asset-hub-rpc.polkadot.io,https://statemine.api.onfinality.io/public',
   QOM_CHAIN_RPC: 'https://rpc.qomx.io',
   QOM_CHAIN_RPC_CHAIN_ID: '33303',
+  // SELEMAN Chain (73571): pin public RPC (also on chainlist); Multicall3 canonical address.
+  SELEMAN_RPC: 'https://explorer.primevertexlabs.com.mx/rpc',
+  SELEMAN_RPC_CHAIN_ID: '73571',
+  SELEMAN_RPC_MULTICALL: '0xcA11bde05977b3631167028862bE2a173976CA11',
 }
 
 const ENV_KEYS = [

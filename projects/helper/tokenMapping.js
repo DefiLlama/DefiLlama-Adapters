@@ -53,6 +53,10 @@ const fixBalancesTokens = {
     'pm.pool.asset.3hjz8rcr3pejdc3msntlvy': { coingeckoId: 'usd-coin', decimals: 0 },
     'pm.pool.asset.1y3flutqcyuf8duew1vj2g': { coingeckoId: 'usd-coin', decimals: 0 },
   },
+  // SELEMAN (73571): genesis USDT used as quote in SelemanSwap V2 WSMN/USDT.
+  seleman: {
+    '0xdac17f958d2ee523a2206206994597c13d831ec7': { coingeckoId: 'tether', decimals: 6 },
+  },
 }
 
 ibcChains.forEach(chain => fixBalancesTokens[chain] = { ...ibcMappings, ...(fixBalancesTokens[chain] || {}) })

@@ -3200,7 +3200,12 @@ const uniV2Configs = {
   'ladyswap': {
     lady: { factory: '0x224531f8130A7F639444E17e1D43966dB1dEa431', staking: ['0x09022c3e699B4DdCc9eDf52c9545F33783eB9F43', '0x8635dE218E5d4faC62432d6bfB20E199aeDe366F'] },
   },
-  'seleman-dex': { seleman: '0x5fD1138b4C75B953fbC58B154fC6D8806BAEcAaf' },
+  'seleman-dex': {
+    // SelemanSwap V2 (GeckoTerminal / live): WSMN/USDT pool with priced USDT reserves.
+    // Previous factory 0x5fD1138b… was wiped/unpriced (0 TVL); reopen after liquidity + tether map.
+    methodology: 'Value of reserves in SelemanSwap V2 pools on SELEMAN Chain (chainId 73571), discovered from the factory. USDT priced via CoinGecko tether; paired tokens valued from pool reserves.',
+    seleman: '0x7a359545B757205a11ae12eDFe3B4245667A333B',
+  },
   'phos-swap': { xp: '0xde4e7629Dc3eb7517774866D9ced192F26AF4Da6' },
   'kolswap': {
     robinhood: '0xdB2Ec80E55527b5D858b54173083139679f5DE6f',
