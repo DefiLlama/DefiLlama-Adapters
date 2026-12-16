@@ -21146,6 +21146,18 @@ const configs = {
       ]
     },
   },
+  "obex": {
+    "methodology": "TVL is the syrupUSDC and USDC held by the Obex ALM proxy, bought with USDS that Obex borrows from Sky through ALLOCATOR-OBEX-A. USDS and DAI held by the proxy are not counted. The syrupUSDC is a deposit in Maple's syrupUSDC pool, which Maple's listing counts, hence doublecounted.",
+    "start": "2025-11-18",
+    "doublecounted": true,
+    "ethereum": {
+      "owner": "0xb6dD7ae22C9922AFEe0642f9Ac13e58633f715A2",
+      "tokens": [
+        "0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b", // syrupUSDC
+        ADDRESSES.ethereum.USDC
+      ]
+    },
+  },
   "oceanus": {
     "misrepresentedTokens": true,
     "methodology": "Counts liquidity on the Pool2s and Staking parts",
