@@ -25,7 +25,7 @@ async function tvl(api) {
 module.exports = {
   misrepresentedTokens: true,
   doublecounted: true,
-  start: '2026-11-25',
+  start: '2026-12-25',
   methodology:
     'Equity of the Lighter accounts where the Stratos pools and market-making vault hold their hedges, from Lighter\'s official Robinhood Chain API at the latest completed UTC day. ' +
     'The collateral is USDG held by Lighter\'s contract on Robinhood Chain and is also counted as Lighter deposits, so this listing is marked double counted.',
