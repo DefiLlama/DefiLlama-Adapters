@@ -410,13 +410,18 @@ const configs = {
   },
   "cassa": {
     config: {
-      methodology: 'Count all assets are deposited in all vaults curated by Cassa.',
+      methodology: 'Counts assets in Cassa-curated vaults. On Monad, values the Accountable USD Yen Carry & Divergence vault in USDC using convertToAssets(totalSupply()).',
       blockchains: {
         ethereum: {
           euler: [
             '0xBc79C4DA0452152D2C329ADE328C79705a964CEE',
             '0x61332fE07Ee0faa8a087ba00f43d581871441139',
             '0x6876374E4AC054bfCA389109570Ae15b4d25e279',
+          ],
+        },
+        monad: {
+          accountableVaults: [
+            '0xb0c4de2B510FA6958331407c5eCaBfb369e94c41', // YENCassa
           ],
         },
       },
