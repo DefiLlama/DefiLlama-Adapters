@@ -410,13 +410,23 @@ const configs = {
   },
   "cassa": {
     config: {
-      methodology: 'Counts assets in Cassa-curated vaults. On Monad, values the Accountable USD Yen Carry & Divergence vault in USDC using convertToAssets(totalSupply()).',
+      methodology: 'Counts assets in the Cassa RWA Euler Earn vault, its Cassa-governed Euler markets and the Symbiotic Liquid Lane USDC vault on Ethereum, with overlapping deposits counted once. On Monad, values the Accountable USD Yen Carry & Divergence vault in USDC using convertToAssets(totalSupply()).',
       blockchains: {
         ethereum: {
           euler: [
-            '0xBc79C4DA0452152D2C329ADE328C79705a964CEE',
-            '0x61332fE07Ee0faa8a087ba00f43d581871441139',
-            '0x6876374E4AC054bfCA389109570Ae15b4d25e279',
+            '0xBc79C4DA0452152D2C329ADE328C79705a964CEE', // Cassa RWA Euler Earn
+            // Cassa RWA market group: https://github.com/euler-xyz/euler-labels/blob/master/1/products.json
+            '0x7b3CAE4eACE26fF56Ac03cE6AD0e389f007375eA', // USPC collateral
+            '0xe9BA91e5EfDDdA4eE1ce99d4C7a8938924d47E7C', // AUSD against USPC
+            '0x9D341Dd568DA14F00f10CdEDa6c5cAFae916262b', // wSPYx collateral
+            '0xD5b4cd50dd2a7dbC74347E572f730fE1eB286a67', // AUSD against wSPYx
+            '0x61332fE07Ee0faa8a087ba00f43d581871441139', // wSTRCx collateral
+            '0xdFa6451EAC51c913003bfeb52418F55376996A64', // AUSD against wSTRCx
+            '0x6876374E4AC054bfCA389109570Ae15b4d25e279', // PT-reUSD-10DEC2026 collateral
+            '0xD5b786E64eB320940eEfB1570Fa4C82EC54dBf72', // AUSD against PT-reUSD-10DEC2026
+          ],
+          erc4626: [
+            '0xCed027AdBF0966447b25E16f943A10780D5D1c08', // Cassa Liquid Lane USDC
           ],
         },
         monad: {
