@@ -622,6 +622,29 @@ const configs = {
     },
     methodology: "This wallets where provide by BitVenus team on the 07/02/2023. *On the 14/07/2023 BitVenus team provided new wallets. A new wallet was provide on the 15/12/2023 by bitvenus team"
   },
+  'brasil-bitcoin': {
+    bitcoin: 'brasilBitcoin',
+    ethereum: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    polygon: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    base: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    bsc: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    avax: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    tron: { owners: ['TBAD2QmMFB791CL5p7BtHNxVo47LLdqRDK'] },
+    solana: { owners: ['3YyU2RKQSdns4qf21oTQnuLykbDG5xY8x8uAmAiCUg6a'] },
+    ripple: { owners: ['rMhFPCAoSiam1KecfiSMmfED2kBd1cK8kV'] },
+    litecoin: { owners: ['LfPt4mh2qw5oiCWBXj86M9bgtGpcpGkcUv'] },
+    doge: {
+      owners: [
+        'DSAu8S1pBgiJdMS5113Pg7DR8dRLB5fx3D',
+        'DURXeUVmSkkmNEDwut7vTE2dQGgxU2cVAw',
+        'DF6jz1MEUGxKJCKSgDiotiQTvXzhP42Nfp',
+      ],
+    },
+    bitcoincash: { owners: ['1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J'] },
+    cardano: { owners: ['DdzFFzCqrhsySUZm9V1xtp4zdnrwBYuSNbrtVfKuWJVvZERms2gHnFWHVdrsuzwYW6JZVQzdjrjEeR7eG7r1ACEDvpkAaRh9ggabfLG4'] },
+    ton: { owners: ['UQDbo76Kn8emTyfO76Aqf7XBLkGKxoLG2SOo0xssTBaxJguZ'] },
+    stellar: { owners: ['GCCFXSRGJWI3Q5YOK6OFBHVUIVHJJIFMRBGNQN7XMJCGWCUAZICGBQAQ'] },
+  },
   'btse': {
     bitcoin: "btse"
   },
