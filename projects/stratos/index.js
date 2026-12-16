@@ -21,8 +21,8 @@ async function tvl(api) {
 
 module.exports = {
   methodology:
-    'TVL is the USDG held by the Stratos clearinghouse on Robinhood Chain: traders\' margin plus the money in the per-coin pools and the community pool, plus the USDG held by the Stratos market-making vault. ' +
-    'USDG the pools have sent to their hedge account on Lighter is not counted, because it is not held on Robinhood Chain.',
+    'USDG held by the Stratos clearinghouse on Robinhood Chain (traders\' margin and deposits plus the money in the per-coin pools and the community pool) and by the Stratos market-making vault. ' +
+    'The pools\' hedge collateral on Lighter is listed separately as Stratos Hedge.',
   start: '2026-11-25',
   robinhood: { tvl },
 }
