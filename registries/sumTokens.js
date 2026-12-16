@@ -23634,6 +23634,20 @@ const configs = {
       "owner": "0x364d05055614B506e2b9A287E4ac34167204cA83"
     },
   },
+  "prospectors-reserve": {
+    "methodology": 'TVL is the USDG held by the FloorVault, which pays out its share to anyone who cashes in coins. Staking is $PROSPECT staked in Stake a Claim. USDG lent in the floor loans market is held by Morpho and counted there.',
+    "start": '2026-12-10',
+    "robinhood": {
+      "tvl": {
+        "owners": ["0x034fF7C460E1D0EEc38416c9C4a0DAdE6Cb9dBda"],
+        "tokens": [ADDRESSES.robinhood.USDG]
+      },
+      "staking": {
+        "owners": ["0x4a7a4B5B0824C3205431BfD4be397a6C898F65db"],
+        "tokens": ["0x02D4F668C91D8Fc97fe2b47229C309ff7BCE55a9"]
+      }
+    }
+  },
   "psy": {
     "methodology": "Adds up the total value locked as collateral on the Gravita platform",
     "start": "2023-07-16",
