@@ -13,9 +13,11 @@ const toNumber = (value) => {
   return parsed
 }
 
+// A vault is registered by create-vault before deposit creates its coin account,
+// so a registered but unfunded vault has no coin row yet: count it as zero.
 async function chainTotal(chainId) {
   const data = await fetchLocal({
-    pactCode: `(fold (+) 0.0 (map (lambda (id) (${MODULE}.vault-balance id)) (keys ${MODULE}.vaults)))`,
+    pactCode: `(fold (+) 0.0 (map (lambda (id) (let ((account (at "account" (${MODULE}.get-vault id)))) (try 0.0 (coin.get-balance account)))) (keys ${MODULE}.vaults)))`,
     meta: mkMeta('', String(chainId), GAS_PRICE, 150000, Math.round(Date.now() / 1000) - 10, 600),
   }, `${API}/chain/${chainId}/pact`)
   if (data?.result?.status !== 'success')
