@@ -400,6 +400,8 @@ module.exports = {
     "3PYizTwdQy34GbpzC2D5QmfatUeetc2sEE",
     "bc1q8pmj4kgvmg0yqpjhqwr9gqxhktlndzultkwaaz",
     "bc1qlz4as7vs8jr5glhxtee3a0vr40j56uslg24r0w",
+    "bc1qdca77e2gr5wsatvpe2narhmskvpcz4szvpv8q3",
+    "bc1q7dyf3uqpr4s5a87a4gkcw7t74u0rxzr76mgmxv",
   ],
   bigone: [
     "bc1qu02z43yduyjx6saeea4l54qqulvz568qnzgaes",
