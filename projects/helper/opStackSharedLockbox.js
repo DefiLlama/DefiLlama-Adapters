@@ -10,17 +10,16 @@ const FROM_BLOCK = 26629193 // the migration block, the lockbox was created and 
 async function addSharedLockboxShare(api, { portal, oldLockbox }) {
   if (await api.getBlock() < FROM_BLOCK) return
   const logs = (eventAbi, extraKey) => getLogs({ api, target: SHARED_LOCKBOX, eventAbi, extraKey, fromBlock: FROM_BLOCK, onlyArgs: true })
-  const [received, locked, unlocked] = await Promise.all([
-    logs('event LiquidityReceived(address indexed lockbox, uint256 amount)', 'received'),
-    logs('event ETHLocked(address indexed portal, uint256 amount)', 'locked'),
-    logs('event ETHUnlocked(address indexed portal, uint256 amount)', 'unlocked'),
-  ])
+  const received = await logs('event LiquidityReceived(address indexed lockbox, uint256 amount)', 'received')
+  const locked = await logs('event ETHLocked(address indexed portal, uint256 amount)', 'locked')
+  const unlocked = await logs('event ETHUnlocked(address indexed portal, uint256 amount)', 'unlocked')
   const same = (a, b) => a.toLowerCase() === b.toLowerCase()
   const total = events => events.reduce((sum, e) => sum + BigInt(e.amount), 0n)
   const migrated = total(received.filter(e => same(e.lockbox, oldLockbox)))
   const deposited = total(locked.filter(e => same(e.portal, portal)))
   const withdrawn = total(unlocked.filter(e => same(e.portal, portal)))
-  api.add(ADDRESSES.null, (migrated + deposited - withdrawn).toString())
+  const share = migrated + deposited - withdrawn
+  if (share > 0n) api.add(ADDRESSES.null, share.toString())
 }
 
 module.exports = { addSharedLockboxShare }
