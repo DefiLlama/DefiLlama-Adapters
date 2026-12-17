@@ -13969,6 +13969,42 @@ const configs = {
         ADDRESSES.blast.USDB
       ]
     },
+    "bsc": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0xf88281c14c1d82e17123bd8f01261bd4aa241ac0",
+          "0x2817453e6e9847aa86a4d0adb83e3327f29d88e1",
+          "0x0a699a82b72f6dbd7eb51457457a404929515368",
+          "0x2116954287e0fd5ff8044917c8a85dedcca9802c",
+          "0x361b90609fc4e6e36e88d5f15e387469fd897ca6",
+          "0xf9128310d9cc647f39cbb1761b2a4f33a6534bbc"
+        ],
+        "tokens": [
+          "0x491e6de43b55c8eae702edc263e32339da42f58c"
+        ]
+      }
+    },
+    "ethereum": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0x944ab1961abbcdae387b94114ae93830d137c25c",
+          "0x3d374c2e1fe5b228a11ee861e1dc823d18680c54",
+          "0x5a3da96bdbbde08eab6f963e74a77c44506e5460",
+          "0x514e76ca58d66223f183281ba41fad6381c31c7a",
+          "0xa3d7eeecb2a9e5cbef29241278bf1090bb0d3bb1",
+          "0x3089c63b11f5d29bdbb585e19c16de0479d4b048"
+        ],
+        "tokens": [
+          "0x908ddb096bfb3acb19e2280aad858186ea4935c4"
+        ]
+      }
+    },
   },
   "egas-swap": {
     "methodology": "TVL is calculated as the balances of all supported ERC20 swap assets held by the EGAS Swap proxy contract. The chain's native gas token (EGAS) held by the proxy is excluded. ",
