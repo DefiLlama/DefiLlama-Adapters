@@ -1021,16 +1021,6 @@ module.exports = {
       "fetchCoValentTokens": true
     },
   },
-  "unichain": {
-    "ethereum": {
-      "owners": [
-        "0x81014F44b0a345033bB2b3B21C7a1A308B35fEeA",
-        "0x0bd48f6B86a26D3a217d0Fa6FfE2B491B956A7a2",
-        "0x08bA0023eD60C7Bd040716dD13C45fA0062df5C5" // ETHLockbox (OP Stack Upgrade 16), OptimismPortal.ethLockbox()
-      ],
-      "fetchCoValentTokens": true
-    },
-  },
   "wc": {
     "ethereum": {
       "owners": [
