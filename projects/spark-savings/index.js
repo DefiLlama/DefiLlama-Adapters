@@ -32,19 +32,14 @@ const CONFIG = {
 }
 
 async function tvl(api) {
-  await api.getBlock() // pin one block, so both rounds of reads see the same vault state
+  await api.getBlock() // pin one block, so every read below sees the same vault state
   const { susdc, ...sparkVaults } = CONFIG[api.chain]
   const vaults = Object.values(sparkVaults)
-  const [susdcSupply, underlyings, outstanding] = await Promise.all([
-    susdc && api.call({ abi: 'erc20:totalSupply', target: susdc }),
-    api.multiCall({ abi: 'address:asset', calls: vaults }),
-    api.multiCall({ abi: 'uint256:assetsOutstanding', calls: vaults }),
-  ])
-  if (susdc) api.add(susdc, susdcSupply)
-  const [idle, outstandingShares] = await Promise.all([
-    api.multiCall({ abi: 'erc20:balanceOf', calls: vaults.map((vault, i) => ({ target: underlyings[i], params: [vault] })) }),
-    api.multiCall({ abi: 'function convertToShares(uint256) view returns (uint256)', calls: vaults.map((vault, i) => ({ target: vault, params: [outstanding[i]] })) }),
-  ])
+  if (susdc) api.add(susdc, await api.call({ abi: 'erc20:totalSupply', target: susdc }))
+  const underlyings = await api.multiCall({ abi: 'address:asset', calls: vaults })
+  const outstanding = await api.multiCall({ abi: 'uint256:assetsOutstanding', calls: vaults })
+  const idle = await api.multiCall({ abi: 'erc20:balanceOf', calls: vaults.map((vault, i) => ({ target: underlyings[i], params: [vault] })) })
+  const outstandingShares = await api.multiCall({ abi: 'function convertToShares(uint256) view returns (uint256)', calls: vaults.map((vault, i) => ({ target: vault, params: [outstanding[i]] })) })
 
   // idle liquidity counts as the underlying token, the rest as vault shares, which the Spark parent excludes
   api.add(underlyings, idle)
