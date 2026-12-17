@@ -1169,21 +1169,29 @@ module.exports = {
     }
   },
   "tacit": {
-    "methodology": "TVL is the assets held by Tacit's contracts: the ETH, USDC, USDT, wstETH and SPX6900 wrapped into the ConfidentialPool on Ethereum, the ETH shielded in the TacitEvmPool on Ethereum, Base and Robinhood Chain, and the wstETH escrowed in the CollateralEngine that backs Bitcoin locks. Balances are read from the contracts; Tacit's own token (TAC) is not counted.",
+    "methodology": "TVL is the assets held by Tacit's contracts: the ETH, USDC, USDT, wstETH and SPX6900 wrapped into the ConfidentialPool on Ethereum, the ETH, wstETH and DAI held by the Tacit V2 pool on Ethereum, the ETH shielded in the TacitEvmPool on Ethereum, Base and Robinhood Chain, and the wstETH escrowed in the CollateralEngine that backs Bitcoin locks. Balances are read from the contracts. Tacit's own token (TAC) held by the V2 pool is reported under staking and is not part of TVL.",
     "start": "2026-09-17",
     "ethereum": {
+     "tvl": {
       "owners": [
         "0x000000000Ed1eabD231Be41d93b719056F7febFC",
         "0x000000c2A20657CE25f2Ba99737933D031AFBEE9",
-        "0x000000003f608BDdF0ca45934003ffb9DbDF70DB"
+        "0x000000003f608BDdF0ca45934003ffb9DbDF70DB",
+        "0x000000000000001a8f86d612db457d7c0252a282"
       ],
       "tokens": [
         ADDRESSES.null,
         ADDRESSES.ethereum.WSTETH,
         ADDRESSES.ethereum.USDC,
         ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.DAI,
         "0xE0f63A424a4439cBE457D80E4f4b51aD25b2c56C"
       ]
+     },
+     "staking": {
+      "owner": "0x000000000000001a8f86d612db457d7c0252a282",
+      "tokens": ["0xA1313eb9f3A445606D9583bcAc3ebeB56a858279"]
+     }
     },
     "base": {
       "owner": "0x000000c2A20657CE25f2Ba99737933D031AFBEE9",
