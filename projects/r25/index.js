@@ -14,7 +14,7 @@ const rpcVaults = [
 const escrowVaults = [
   { vault: '0x39976f3Ef143a5824d4E4c28c204d556113dCF7f', deployBlock: 5383168 }, // pCreditVault
   { vault: '0xd0428799fbc35557834d33121ba4472692c8908a', deployBlock: 11777510 }, // apcVault
-  { vault: '0x921974d7b1a2dbaccaf5ba893a3a1500638cea6b', deployBlock: 18340491, skipOnRevert: true }, // axilpot
+  { vault: '0x921974d7b1a2dbaccaf5ba893a3a1500638cea6b', deployBlock: 18340491 }, // axilpot
 ]
 
 const otherVaults = [
@@ -28,23 +28,19 @@ async function pharosTvl(api) {
   const block = await api.getBlock()
   const activeRpcVaults = activeAt(rpcVaults, block)
   const activeEscrowVaults = activeAt(escrowVaults, block)
-  const escrowAssets = await api.multiCall({ abi: 'uint256:totalAssets', calls: activeEscrowVaults, permitFailure: true })
-  // skipOnRevert vaults are dropped while they revert, so their escrow's vRPC shares stay counted in the vRPC vaults
-  const skippable = new Set(escrowVaults.filter(({ skipOnRevert }) => skipOnRevert).map(({ vault }) => vault))
-  const countedEscrowVaults = activeEscrowVaults.filter((vault, i) => escrowAssets[i] !== null || !skippable.has(vault))
   const activeOtherVaults = activeAt(otherVaults, block)
-  const directVaults = [...countedEscrowVaults, ...activeOtherVaults]
+  const directVaults = [...activeEscrowVaults, ...activeOtherVaults]
 
   if (directVaults.length) {
     await api.erc4626Sum({ calls: directVaults, isOG4626: true })
   }
 
   if (activeRpcVaults.length) {
-    if (!countedEscrowVaults.length) {
+    if (!activeEscrowVaults.length) {
       await api.erc4626Sum({ calls: activeRpcVaults, isOG4626: true })
     } else {
       // vRPC shares held by the escrows are already inside the totalAssets added above
-      const escrows = await api.multiCall({ abi: 'address:escrow', calls: countedEscrowVaults })
+      const escrows = await api.multiCall({ abi: 'address:escrow', calls: activeEscrowVaults })
       const assets = await api.multiCall({ abi: 'address:asset', calls: activeRpcVaults })
       const supplies = await api.multiCall({ abi: 'erc20:totalSupply', calls: activeRpcVaults })
       const held = await api.multiCall({
@@ -72,7 +68,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: 'TVL represents the total value of assets held within the vault. Each vault token is minted using USDC and appreciates in line with the performance of the underlying asset. vRPC vault shares held by the other listed vaults are counted once. The axilpot vault is left out while its totalAssets() reverts. On Sui, TVL is rcUSD locked in the rcUSDp staking vault, valued at the rcUSD face value of 1 USD.',
+  methodology: 'TVL represents the total value of assets held within the vault. Each vault token is minted using USDC and appreciates in line with the performance of the underlying asset. vRPC vault shares held by the other listed vaults are counted once. On Sui, TVL is rcUSD locked in the rcUSDp staking vault, valued at the rcUSD face value of 1 USD.',
   pharos: { tvl: pharosTvl },
   sui: { tvl },
 }
