@@ -1,31 +1,41 @@
+const { setTimeout: sleep } = require('node:timers/promises')
 const ADDRESSES = require('../helper/coreAssets.json')
 const { getLogs2 } = require('../helper/cache/getLogs')
-const { blockQuery, graphQuery } = require('../helper/http')
+const { graphQuery } = require('../helper/http')
 
 const NULL_ADDRESS = ADDRESSES.null
 
-const methodology = 'Counts assets managed by Panoptic V2 collateral trackers for all PanopticPool contracts deployed by the PanopticFactoryV3 and PanopticFactoryV4 contracts, plus the underlying tokens that Panoptic PLP vaults hold idle before depositing them into a collateral tracker. CollateralTracker.totalAssets() includes tracked deposits, assets deployed into AMM positions, and unrealized interest, so no separate SFPM chunk/subgraph accounting is needed.'
+const methodology = 'Counts assets managed by Panoptic V2 collateral trackers plus idle underlying tokens in configured Panoptic PLP vaults. Ethereum and Robinhood discover pools from factory events. Arbitrum, Base, BNB Chain, Ink, and Unichain use the Panoptic subgraph for the pool list at the requested block, verify indexed pools against the factories, and read tracker addresses on-chain. Completeness on those chains depends on the subgraph pool list. Base also includes a registered legacy pool and uses factory events if subgraph discovery fails. CollateralTracker.totalAssets() includes deposits, assets deployed in AMM positions, and unrealized interest.'
 
 const abi = {
   PoolDeployedV3: 'event PoolDeployed(address indexed poolAddress, address indexed uniswapPool, address collateralTracker0, address collateralTracker1, address riskEngine)',
   PoolDeployedV4: 'event PoolDeployed(address indexed poolAddress, bytes32 indexed idV4, address collateralTracker0, address collateralTracker1, address riskEngine)',
 }
 
-const factories = [
+const poolFactories = (v3, v4) => [
   {
-    target: '0x0000000000000aDC9A108591e718F2aee963a2a7',
+    target: v3,
     eventAbi: abi.PoolDeployedV3,
     extraKey: 'pool-deployed-v3',
   },
   {
-    target: '0x0000000000000c51d0f8cf4bd9adE7191372a625',
+    target: v4,
     eventAbi: abi.PoolDeployedV4,
     extraKey: 'pool-deployed-v4',
   },
 ]
 
+const factories = poolFactories(
+  '0x0000000000000aDC9A108591e718F2aee963a2a7',
+  '0x0000000000000c51d0f8cf4bd9adE7191372a625',
+)
+const beaconFactories = poolFactories(
+  '0x000000000000010Dd64d8fA43F47dCA1fC566C1d',
+  '0x000000000000012CE154Fcf812A95F5111a6A636',
+)
+
 const subgraphBase = 'https://api.goldsky.com/api/public/project_cl9gc21q105380hxuh8ks53k3/subgraphs/panoptic-subgraph-'
-const poolsQuery = `query Pools($block: Int!, $cursor: ID! = "") {
+const poolsQuery = `query Pools($block: Int!, $cursor: ID!) {
   _meta(block: { number: $block }) { block { number } hasIndexingErrors }
   panopticPools(
     first: 1000
@@ -35,8 +45,7 @@ const poolsQuery = `query Pools($block: Int!, $cursor: ID! = "") {
     where: { panopticVersion_gte: "2", id_gt: $cursor }
   ) {
     id
-    collateral0 { id }
-    collateral1 { id }
+    underlyingPool { isV4Pool }
   }
 }`
 
@@ -71,6 +80,7 @@ const config = {
     start: '2026-12-15',
     startBlock: baseStartBlock,
     subgraph: 'base/2.7.0',
+    factories: beaconFactories,
     // The registered legacy Base pool predates the beacon-factory subgraph.
     legacyTrackers: [
       '0x0d82b189c96ebb1f44a7207e6a9cfb1e490f2869',
@@ -98,20 +108,50 @@ const config = {
   },
 }
 
-async function subgraphTrackers(subgraph, api) {
-  const endpoint = `${subgraphBase}${subgraph}/gn`
-  let page = await blockQuery(endpoint, poolsQuery, { api })
-  const block = page._meta?.block?.number
-  const trackers = []
-  while (true) {
-    const { _meta, panopticPools } = page
-    if (!block || !_meta || _meta.hasIndexingErrors)
-      throw new Error(`Panoptic subgraph indexing error for ${subgraph}`)
-    for (const { collateral0, collateral1 } of panopticPools) trackers.push(collateral0.id, collateral1.id)
-    if (panopticPools.length < 1000) return { block, trackers }
-    const cursor = panopticPools.at(-1).id
-    page = await graphQuery(endpoint, poolsQuery, { block, cursor })
+async function subgraphPage(endpoint, block, cursor) {
+  for (const delay of [1000, 2000, 4000]) {
+    try {
+      return await graphQuery(endpoint, poolsQuery, { block, cursor })
+    } catch (error) {
+      if (!/has only indexed up to block number|missing block: \d+, latest: \d+/.test(error.message))
+        throw error
+      await sleep(delay)
+    }
   }
+  return graphQuery(endpoint, poolsQuery, { block, cursor })
+}
+
+async function subgraphTrackers(subgraph, api, block) {
+  const endpoint = `${subgraphBase}${subgraph}/gn`
+  const pools = []
+  let cursor = ''
+  while (true) {
+    const { _meta, panopticPools } = await subgraphPage(endpoint, block, cursor)
+    if (_meta?.block?.number !== block || _meta.hasIndexingErrors)
+      throw new Error(`Panoptic subgraph did not return a clean snapshot for ${subgraph} at block ${block}`)
+    pools.push(...panopticPools)
+    if (panopticPools.length < 1000) break
+    cursor = panopticPools.at(-1).id
+  }
+  if (!pools.length) return []
+
+  // Each factory mints its pool NFT using the PanopticPool address as the token ID.
+  const owners = await api.multiCall({
+    abi: 'function ownerOf(uint256) view returns (address)',
+    calls: pools.map(({ id, underlyingPool }) => ({
+      target: beaconFactories[underlyingPool.isV4Pool ? 1 : 0].target,
+      params: [BigInt(id).toString()],
+    })),
+  })
+  const unverified = pools.find((_, i) => !owners[i] || owners[i] === NULL_ADDRESS)
+  if (unverified) throw new Error(`Panoptic factory membership could not be verified for ${unverified.id} at block ${block}`)
+
+  const calls = pools.map(({ id }) => id)
+  const trackers = await Promise.all([
+    api.multiCall({ abi: 'address:collateralToken0', calls }),
+    api.multiCall({ abi: 'address:collateralToken1', calls }),
+  ])
+  return trackers.flat()
 }
 
 async function factoryTrackers(api, block, startBlock, factories) {
@@ -138,18 +178,27 @@ async function factoryTrackers(api, block, startBlock, factories) {
   return trackers
 }
 
-async function tvl(api) {
-  const { startBlock, factories, subgraph, legacyTrackers = [], vaults = [] } = config[api.chain]
-  let block = await api.getBlock()
-  let trackers = []
-  if (block >= startBlock && subgraph) {
-    const indexed = await subgraphTrackers(subgraph, api)
-    block = indexed.block
-    api.block = block
-    trackers = block >= startBlock ? indexed.trackers.concat(legacyTrackers) : []
-  } else if (block >= startBlock) {
-    trackers = await factoryTrackers(api, block, startBlock, factories)
+async function discoverTrackers(api, block, { startBlock, factories, subgraph }) {
+  if (block < startBlock) return []
+  if (!subgraph) return factoryTrackers(api, block, startBlock, factories)
+  try {
+    return await subgraphTrackers(subgraph, api, block)
+  } catch (subgraphError) {
+    if (!factories) throw subgraphError
+    try {
+      return await factoryTrackers(api, block, startBlock, factories)
+    } catch (factoryError) {
+      throw new AggregateError([subgraphError, factoryError], `Panoptic ${api.chain} TVL unavailable at block ${block}: subgraph and factory discovery failed`)
+    }
   }
+}
+
+async function tvl(api) {
+  const chainConfig = config[api.chain]
+  const { startBlock, legacyTrackers = [], vaults = [] } = chainConfig
+  const block = await api.getBlock()
+  const trackers = await discoverTrackers(api, block, chainConfig)
+  if (block >= startBlock) trackers.push(...legacyTrackers)
   const collateralTrackers = [...new Set(trackers.map((address) => address.toLowerCase()))]
   const tokens = await api.multiCall({
     abi: 'function asset() external view returns (address)',
