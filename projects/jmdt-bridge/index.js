@@ -7,8 +7,9 @@
 const VAULT = '0x128a3E8dc39CF378FdF808ac5887fE9aCE538D3e'
 
 async function staking(api) {
-  // api.block is set for historical runs and unset (latest) for live runs
-  const balance = await api.provider.getBalance(VAULT, api.block)
+  // The SDK resolves the block for runs older than 2 hours and fails if it cannot;
+  // live runs read the latest block.
+  const balance = await api.getGasTokenBalance(VAULT)
   api.addCGToken('jupiter-meta-data-token', Number(balance) / 1e18)
 }
 
