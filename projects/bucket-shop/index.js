@@ -27,10 +27,8 @@ const config = {
 }
 
 async function addVaults(api, vaults, token0s, token1s) {
-  const [pos, idle] = await Promise.all([
-    api.multiCall({ abi: abi.positionAmounts, calls: vaults }),
-    api.multiCall({ abi: abi.idle, calls: vaults }),
-  ])
+  const pos = await api.multiCall({ abi: abi.positionAmounts, calls: vaults })
+  const idle = await api.multiCall({ abi: abi.idle, calls: vaults })
   vaults.forEach((_, i) => {
     api.add(token0s[i], pos[i].a0)
     api.add(token1s[i], pos[i].a1)
@@ -41,10 +39,8 @@ async function addVaults(api, vaults, token0s, token1s) {
 
 async function tvl(api) {
   const { vaults } = config[api.chain]
-  const [token0s, token1s] = await Promise.all([
-    api.multiCall({ abi: 'address:token0', calls: vaults }),
-    api.multiCall({ abi: 'address:token1', calls: vaults }),
-  ])
+  const token0s = await api.multiCall({ abi: 'address:token0', calls: vaults })
+  const token1s = await api.multiCall({ abi: 'address:token1', calls: vaults })
   await addVaults(api, vaults, token0s, token1s)
 }
 
