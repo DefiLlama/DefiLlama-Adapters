@@ -13962,14 +13962,6 @@ const configs = {
       ]
     },
   },
-  "eesee": {
-    "blast": {
-      "owner": "0xa247CfF2a50dE0328a0A5bdD0C563Bd44b1a8af9",
-      "tokens": [
-        ADDRESSES.blast.USDB
-      ]
-    },
-  },
   "egas-swap": {
     "methodology": "TVL is calculated as the balances of all supported ERC20 swap assets held by the EGAS Swap proxy contract. The chain's native gas token (EGAS) held by the proxy is excluded. ",
     "eni": {
