@@ -25,6 +25,7 @@ const CURVE = {
   realAlgo: 49, // ALGO paid into the curve by buyers (excludes fees and the liquidity fund)
   windowDeposits: 89, // ALGO deposited during the launch window, before it settles
   windowRefund: 105, // overshoot refunded when the window settles, owed to depositors
+  windowClaimed: 113, // deposits already claimed
   windowRefundPaid: 121,
   graduated: 170, // bool: the liquidity has moved to the Tinyman v2 pool
 }
@@ -47,8 +48,9 @@ async function curvesTvl(api) {
       const v = Buffer.from(box.value, 'base64')
       if (v.length !== CURVE_BOX_SIZE) throw new Error(`qwoop: unexpected curve box size ${v.length}`)
       const u64 = (offset) => v.readBigUInt64BE(offset)
-      // window refunds still owed stay in the factory after graduation too
-      let algo = u64(CURVE.windowRefund) - u64(CURVE.windowRefundPaid)
+      // window refunds still owed stay in the factory after graduation too; once every deposit is claimed,
+      // the rounding dust left over is reclassified (platform fees, or the liquidity fund before graduation)
+      let algo = u64(CURVE.windowClaimed) < u64(CURVE.windowDeposits) ? u64(CURVE.windowRefund) - u64(CURVE.windowRefundPaid) : 0n
       if (!(v[CURVE.graduated] & 0x80)) {
         algo += u64(CURVE.realAlgo)
         if (!(v[CURVE.settled] & 0x80)) algo += u64(CURVE.windowDeposits)
