@@ -37,7 +37,7 @@ const curveBoxName = (launchId) => {
 }
 
 // ALGO the bonding curves hold for their buyers: the curve reserve of every token that has not graduated,
-// plus window deposits not settled yet and refunds not paid yet. Accrued fees are not counted.
+// plus window deposits not settled yet and window refunds not paid yet (graduated or not). Accrued fees are not counted.
 async function curvesTvl(api) {
   for (const appId of FACTORY_APP_IDS) {
     const { n: launches } = await algorand.getAppGlobalState({ appId })
@@ -46,10 +46,13 @@ async function curvesTvl(api) {
     for (const box of boxes) {
       const v = Buffer.from(box.value, 'base64')
       if (v.length !== CURVE_BOX_SIZE) throw new Error(`qwoop: unexpected curve box size ${v.length}`)
-      if (v[CURVE.graduated] & 0x80) continue
       const u64 = (offset) => v.readBigUInt64BE(offset)
-      let algo = u64(CURVE.realAlgo) + u64(CURVE.windowRefund) - u64(CURVE.windowRefundPaid)
-      if (!(v[CURVE.settled] & 0x80)) algo += u64(CURVE.windowDeposits)
+      // window refunds still owed stay in the factory after graduation too
+      let algo = u64(CURVE.windowRefund) - u64(CURVE.windowRefundPaid)
+      if (!(v[CURVE.graduated] & 0x80)) {
+        algo += u64(CURVE.realAlgo)
+        if (!(v[CURVE.settled] & 0x80)) algo += u64(CURVE.windowDeposits)
+      }
       api.add(ALGO, algo.toString())
     }
   }
@@ -103,7 +106,7 @@ async function pool2(api) {
 module.exports = {
   timetravel: false,
   methodology:
-    'TVL is the ALGO held by the Qwoop bonding curves for tokens that have not graduated yet (curve reserves, unsettled launch window deposits and unpaid window refunds, read from the factory app boxes; accrued fees excluded), the ALGO and tokens escrowed in open limit orders, and tokens locked in the Qwoop Locker. Tinyman v2 LP tokens of graduated tokens and in the Locker are excluded, as that liquidity is counted by Tinyman. Staking is $QWOOP locked in the Locker. Pool2 is the QWOOP/ALGO Tinyman v2 LP locked in the factory and in the Locker.',
+    'TVL is the ALGO held by the Qwoop bonding curves for tokens that have not graduated yet (curve reserves, unsettled launch window deposits, and window refunds not paid yet, also for graduated tokens, read from the factory app boxes; accrued fees excluded), the ALGO and tokens escrowed in open limit orders, and tokens locked in the Qwoop Locker. Tinyman v2 LP tokens of graduated tokens and in the Locker are excluded, as that liquidity is counted by Tinyman. Staking is $QWOOP locked in the Locker. Pool2 is the QWOOP/ALGO Tinyman v2 LP locked in the factory and in the Locker.',
   algorand: {
     tvl,
     staking,
