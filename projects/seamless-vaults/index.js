@@ -11,6 +11,12 @@ const abi = {
 const { mergeExports } = require("../helper/utils");
 
 const SEAMLESS_GOVERNOR_SHORT_TIMELOCK = "0x639d2dD24304aC2e6A691d8c1cFf4a2665925fee";
+const SEAMLESS_VAULT_INITIAL_OWNER = "0x5a4E19842e09000a582c20A4f524C26Fb48Dd4D0";
+const SEAMLESS_VAULT_OWNERS = new Set(
+  [SEAMLESS_GOVERNOR_SHORT_TIMELOCK, SEAMLESS_VAULT_INITIAL_OWNER].map((owner) =>
+    owner.toLowerCase()
+  )
+);
 const MORPHO_VAULTS_FACTORY_v1_1 = "0xFf62A7c278C62eD665133147129245053Bbf5918";
 const AAVE_POOL_DATA_PROVIDER = "0x2A0979257105834789bC6b9E1B00446DFbA8dFBa";
 const GEYSER_REGISTRY = "0xD5815fC3D736120d07a1fA92bA743c1167dA89d8";
@@ -51,7 +57,8 @@ async function geyserTvl(api) {
 }
 
 const SeamlessMorphoVaultsTVL = async (api) => {
-  const allVaults = (
+  // Ownership was renounced in SIP-53, so identify the Seamless vaults from their creation metadata.
+  const seamlessMorphoVaults = (
     await getLogs2({
       api,
       factory: MORPHO_VAULTS_FACTORY_v1_1,
@@ -59,18 +66,13 @@ const SeamlessMorphoVaultsTVL = async (api) => {
         "event CreateMetaMorpho(address indexed metaMorpho, address indexed caller, address initialOwner, uint256 initialTimelock, address indexed asset, string name, string symbol, bytes32 salt)",
       fromBlock: 24831748,
     })
-  ).map((log) => log.metaMorpho);
-
-  const allVaultOwners = await api.multiCall({
-    calls: allVaults,
-    abi: "function owner() public view returns (address)",
-  });
-
-  const seamlessMorphoVaults = allVaults.filter(
-    (_, i) =>
-      allVaultOwners[i].toLowerCase() ===
-      SEAMLESS_GOVERNOR_SHORT_TIMELOCK.toLowerCase()
-  );
+  )
+    .filter(
+      (log) =>
+        log.name.startsWith("Seamless") &&
+        SEAMLESS_VAULT_OWNERS.has(log.initialOwner.toLowerCase())
+    )
+    .map((log) => log.metaMorpho);
 
   const underlyingAssets = await api.multiCall({
     calls: seamlessMorphoVaults,
