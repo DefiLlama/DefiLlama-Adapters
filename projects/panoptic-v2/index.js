@@ -3,28 +3,39 @@ const { getLogs2 } = require('../helper/cache/getLogs')
 
 const NULL_ADDRESS = ADDRESSES.null
 
-const methodology = 'Counts assets managed by Panoptic V2 collateral trackers for all PanopticPool contracts deployed by the PanopticFactoryV3 and PanopticFactoryV4 contracts, plus the underlying tokens that Panoptic PLP vaults hold idle before depositing them into a collateral tracker. CollateralTracker.totalAssets() includes tracked deposits, assets deployed into AMM positions, and unrealized interest, so no separate SFPM chunk/subgraph accounting is needed.'
+const methodology = 'Counts assets managed by Panoptic V2 collateral trackers for all PanopticPool contracts deployed by the PanopticFactoryV3 and PanopticFactoryV4 contracts (plus the registered legacy pool on Base), and the underlying tokens that configured Panoptic PLP vaults hold idle before depositing them into a collateral tracker. CollateralTracker.totalAssets() includes tracked deposits, assets deployed into AMM positions, and unrealized interest.'
 
 const abi = {
   PoolDeployedV3: 'event PoolDeployed(address indexed poolAddress, address indexed uniswapPool, address collateralTracker0, address collateralTracker1, address riskEngine)',
   PoolDeployedV4: 'event PoolDeployed(address indexed poolAddress, bytes32 indexed idV4, address collateralTracker0, address collateralTracker1, address riskEngine)',
 }
 
-const factories = [
+const poolFactories = (v3, v4) => [
   {
-    target: '0x0000000000000aDC9A108591e718F2aee963a2a7',
+    target: v3,
     eventAbi: abi.PoolDeployedV3,
     extraKey: 'pool-deployed-v3',
   },
   {
-    target: '0x0000000000000c51d0f8cf4bd9adE7191372a625',
+    target: v4,
     eventAbi: abi.PoolDeployedV4,
     extraKey: 'pool-deployed-v4',
   },
 ]
 
+const factories = poolFactories(
+  '0x0000000000000aDC9A108591e718F2aee963a2a7',
+  '0x0000000000000c51d0f8cf4bd9adE7191372a625',
+)
+const beaconFactories = poolFactories(
+  '0x000000000000010Dd64d8fA43F47dCA1fC566C1d',
+  '0x000000000000012CE154Fcf812A95F5111a6A636',
+)
+
+const baseStartBlock = 70557576
 const config = {
   ethereum: {
+    start: '2026-06-09',
     startBlock: 25276309,
     factories,
     // PLP vaults, with the block each one was deployed at
@@ -36,79 +47,102 @@ const config = {
     ],
   },
   robinhood: {
+    start: '2026-09-14',
     startBlock: 62901925,
     factories,
     vaults: [
       { address: '0x08b24123252bd9c4dd473b6573d4cf67196ffc4b', fromBlock: 63972776 },
     ],
   },
+  arbitrum: {
+    start: '2026-12-15',
+    startBlock: 533410086,
+    factories: beaconFactories,
+  },
+  base: {
+    start: '2026-12-15',
+    startBlock: baseStartBlock,
+    factories: beaconFactories,
+    // The registered legacy Base pool predates the beacon factories.
+    legacyTrackers: [
+      '0x0d82b189c96ebb1f44a7207e6a9cfb1e490f2869',
+      '0x9ba1082ab3cb9edea988697a14bbe543a3dabed2',
+    ],
+    vaults: [
+      { address: '0x41b7d0515d709a4fd2cf27f9d141d0c2f8713d04', fromBlock: baseStartBlock },
+      { address: '0xb452af299c565d04b05e601eff2840e000c922f1', fromBlock: baseStartBlock },
+    ],
+  },
+  bsc: {
+    start: '2026-12-15',
+    startBlock: 139406663,
+    factories: beaconFactories,
+  },
+  ink: {
+    start: '2026-12-15',
+    startBlock: 63803303,
+    factories: beaconFactories,
+  },
+  unichain: {
+    start: '2026-12-15',
+    startBlock: 66550501,
+    factories: beaconFactories,
+  },
 }
 
 async function tvl(api) {
-  const { startBlock, factories, vaults } = config[api.chain]
+  const { startBlock, factories, legacyTrackers = [], vaults = [] } = config[api.chain]
   const block = await api.getBlock()
 
-  const logs = []
-  for (const { target, eventAbi, extraKey } of factories) {
-    const factoryLogs = await getLogs2({
-      api,
-      target,
-      fromBlock: startBlock,
-      eventAbi,
-      extraKey,
-      skipCacheRead: true,
-      onlyArgs: false,
-      transform: (log) => ({
-        blockNumber: log.blockNumber,
-        collateralTracker0: log.args.collateralTracker0,
-        collateralTracker1: log.args.collateralTracker1,
-      }),
-    })
-    logs.push(...factoryLogs.filter((log) => log.blockNumber <= block))
+  const trackers = []
+  if (block >= startBlock) {
+    for (const { target, eventAbi, extraKey } of factories) {
+      const logs = await getLogs2({
+        api,
+        target,
+        fromBlock: startBlock,
+        eventAbi,
+        extraKey,
+        onlyArgs: false,
+        transform: (log) => ({
+          blockNumber: log.blockNumber,
+          collateralTracker0: log.args.collateralTracker0,
+          collateralTracker1: log.args.collateralTracker1,
+        }),
+      })
+      for (const { blockNumber, collateralTracker0, collateralTracker1 } of logs) {
+        if (blockNumber <= block) trackers.push(collateralTracker0, collateralTracker1)
+      }
+    }
+    trackers.push(...legacyTrackers)
   }
 
-  const collateralTrackers = [
-    ...new Set(
-      logs
-        .flatMap(({ collateralTracker0, collateralTracker1 }) => [
-          collateralTracker0,
-          collateralTracker1,
-        ])
-        .map((address) => address.toLowerCase())
-    ),
-  ]
+  const collateralTrackers = [...new Set(trackers.map((address) => address.toLowerCase()))]
+  if (collateralTrackers.length) {
+    const tokens = await api.multiCall({
+      abi: 'function asset() external view returns (address)',
+      calls: collateralTrackers,
+    })
+    // V2 tracks AMM-deployed assets inside each CollateralTracker, unlike V1/V1.1
+    // where the adapter reconstructs SFPM liquidity chunks separately.
+    const balances = await api.multiCall({
+      abi: 'function totalAssets() external view returns (uint256)',
+      calls: collateralTrackers,
+    })
 
-  const tokens = await api.multiCall({
-    abi: 'function asset() external view returns (address)',
-    calls: collateralTrackers,
-  })
-  // V2 tracks AMM-deployed assets inside each CollateralTracker, unlike V1/V1.1
-  // where the adapter reconstructs SFPM liquidity chunks separately.
-  const balances = await api.multiCall({
-    abi: 'function totalAssets() external view returns (uint256)',
-    calls: collateralTrackers,
-  })
-
-  tokens.forEach((token, i) => {
-    if (token.toLowerCase() === NULL_ADDRESS) return api.addGasToken(balances[i])
-    api.add(token, balances[i])
-  })
+    tokens.forEach((token, i) => {
+      if (token.toLowerCase() === NULL_ADDRESS) return api.addGasToken(balances[i])
+      api.add(token, balances[i])
+    })
+  }
 
   // The vaults' collateral tracker shares are already in totalAssets() above; this adds what they have not deposited yet
   const liveVaults = vaults.filter((vault) => vault.fromBlock <= block).map((vault) => vault.address)
+  if (!liveVaults.length) return
   const underlyings = await api.multiCall({ abi: 'address:underlyingToken', calls: liveVaults })
   await api.sumTokens({ tokensAndOwners: liveVaults.map((vault, i) => [underlyings[i], vault]) })
 }
 
-module.exports = {
-  ethereum: {
-    tvl,
-    methodology,
-    start: '2026-06-09',
-  },
-  robinhood: {
-    tvl,
-    methodology,
-    start: '2026-09-14',
-  },
-}
+module.exports = Object.fromEntries(
+  Object.entries(config).map(([chain, { start }]) => [chain, { tvl, methodology, start }]),
+)
