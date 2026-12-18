@@ -6,6 +6,7 @@ const { svm } = require('@defillama/sdk').chains
 
 const V1 = 'AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E'
 const V2 = 'E7t84KhzNoYonT5UmzYKPVvW3WJKazj2Q34A1fhiCDJs'
+const CREATION_HINTS = require('./creationHints.json')
 const LEAN = 'B2HU7PEkoKmhkMhfZa5tFN3YJdwLeLq6Fg85saoo111'
 const TOKEN_PROGRAMS = new Set([
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
@@ -21,27 +22,16 @@ const minBigInt = (a, b) => (a < b ? a : b)
 // The pool is a signer at creation, and there is no ClosePool instruction.
 async function findLaunchSide(connection, address, data) {
   const pool = address.toBase58()
-  const rows = []
-  let before
-  for (;;) {
-    const page = await connection.getSignaturesForAddress(address, { limit: 1000, before }, 'finalized')
-    rows.push(...page.filter((r) => !r.err))
-    if (page.length < 1000) break
-    const last = page[page.length - 1].signature
-    if (before === last) throw Error('Repeated Lean signature page')
-    before = last
-  }
-
-  // Earlier references to the account can precede creation. Require a
-  // successful CreatePool instruction for this exact pair and pool.
-  for (const { signature } of rows.reverse()) {
+  async function checkCreation(signature) {
     // web3.js 1.x rejects v1 in its parsed-transaction response schema.
     // The SDK's raw transport preserves both v1 and legacy instructions.
     const tx = await svm.call({
       method: 'getTransaction',
       params: [signature, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: 1 }],
     })
-    if (!tx?.meta || tx.meta.err) throw Error('Missing finalized Lean creation history')
+    if (tx?.meta?.err !== null || tx.transaction?.signatures?.[0] !== signature) {
+      throw Error('Missing finalized Lean creation history')
+    }
 
     const ixs = [
       ...tx.transaction.message.instructions,
@@ -75,6 +65,36 @@ async function findLaunchSide(connection, address, data) {
       }
       return side
     }
+  }
+
+  // These signatures only shortcut pagination on a cold cache. Verify the
+  // finalized transaction against the live pool, just as for newly found pools.
+  const hint = CREATION_HINTS[pool]
+  if (hint) {
+    try {
+      const side = await checkCreation(hint)
+      if (side !== undefined) return side
+    } catch {
+      // A stale hint or unavailable transaction falls back to normal discovery.
+    }
+  }
+
+  const rows = []
+  let before
+  for (;;) {
+    const page = await connection.getSignaturesForAddress(address, { limit: 1000, before }, 'finalized')
+    rows.push(...page.filter((r) => !r.err))
+    if (page.length < 1000) break
+    const last = page[page.length - 1].signature
+    if (before === last) throw Error('Repeated Lean signature page')
+    before = last
+  }
+
+  // Earlier references to the account can precede creation. Require a
+  // successful CreatePool instruction for this exact pair and pool.
+  for (const { signature } of rows.reverse()) {
+    const side = await checkCreation(signature)
+    if (side !== undefined) return side
   }
   throw Error('Lean pool creation unavailable')
 }
