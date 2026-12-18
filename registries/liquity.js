@@ -4,7 +4,7 @@ const { buildProtocolExports } = require('./utils')
 
 // Chain config forms:
 //   - string: trove manager address
-//   - { troveManager, collateralToken?, nonNativeCollateralToken?, abis? }
+//   - { troveManager, collateralToken?, nonNativeCollateralToken?, nativePriceToken?, abis? }
 //   - { troveManagers: [{ troveManager, collateralToken?, ... }, ...] } : multiple troves summed
 //   - null / {} : empty TVL chain (returns {})
 // staking / pool2 (array params) are handled by buildProtocolExports
@@ -30,12 +30,12 @@ function liquityExportFn(chainConfigs, options = {}) {
       result[chain] = { tvl: getLiquityTvl(config.troveManagers) }
       return
     }
-    const { troveManager, collateralToken, nonNativeCollateralToken, abis } = config
+    const { troveManager, collateralToken, nonNativeCollateralToken, nativePriceToken, abis } = config
     if (!troveManager) {
       result[chain] = { tvl: () => ({}) }
       return
     }
-    result[chain] = { tvl: getLiquityTvl(troveManager, { collateralToken, nonNativeCollateralToken, abis }) }
+    result[chain] = { tvl: getLiquityTvl(troveManager, { collateralToken, nonNativeCollateralToken, nativePriceToken, abis }) }
   })
   return result
 }
@@ -103,6 +103,7 @@ const configs = {
     pulse: {
       troveManager: '0xD79bfb86fA06e8782b401bC0197d92563602D2Ab',
       staking: ['0x853F0CD4B0083eDf7cFf5Ad9A296f02Ffb71C995', '0x9159f1D2a9f51998Fc9Ab03fbd8f265ab14A1b3B'],
+      nativePriceToken: ADDRESSES.pulse.WPLS,
     },
   },
   'liquity': {
