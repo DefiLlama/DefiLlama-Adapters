@@ -42,9 +42,8 @@ const curveBoxName = (launchId) => {
 async function curvesTvl(api) {
   for (const appId of FACTORY_APP_IDS) {
     const { n: launches } = await algorand.getAppGlobalState({ appId })
-    const ids = Array.from({ length: Number(launches) }, (_, i) => i)
-    const boxes = await Promise.all(ids.map((id) => algorand.getApplicationBox({ appId, name: curveBoxName(id) })))
-    for (const box of boxes) {
+    for (let id = 0; id < Number(launches); id++) {
+      const box = await algorand.getApplicationBox({ appId, name: curveBoxName(id) })
       const v = Buffer.from(box.value, 'base64')
       if (v.length !== CURVE_BOX_SIZE) throw new Error(`qwoop: unexpected curve box size ${v.length}`)
       const u64 = (offset) => v.readBigUInt64BE(offset)
@@ -63,7 +62,7 @@ async function curvesTvl(api) {
 // Open limit orders: the ALGO escrowed for buy orders and execution deposits, and the tokens of sell orders
 async function ordersTvl(api) {
   const { e: escrowedAlgo } = await algorand.getAppGlobalState({ appId: ORDERS_APP_ID })
-  api.add(ALGO, String(escrowedAlgo))
+  api.add(ALGO, String(escrowedAlgo || 0))
   const { assets } = await getAccountInfo(algorand.getApplicationAddress(ORDERS_APP_ID))
   const tokens = assets.map((a) => a['asset-id']).filter((id) => id !== ALGO && id !== QWOOP && id !== QWOOP_ALGO_LP)
   if (tokens.length) await sumTokens({ api, owner: algorand.getApplicationAddress(ORDERS_APP_ID), tokens })

@@ -5024,6 +5024,13 @@ const configs = {
       fetchCoValentTokens: false,
     },
   },
+  'treasury/qwoop': {
+    algorand: {
+      tokens: [ADDRESSES.algorand.ALGO],
+      owners: ['RIVA7IW4GABEUIL67JV6HUOZGE72GGUJVNBVFQ2DXRKDLFVLXFZ5ZA5TYQ'],
+      ownTokens: ['3802719869'],
+    },
+  },
   'treasury/raac': {
     ethereum: {
       tokens: [
