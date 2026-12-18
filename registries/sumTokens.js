@@ -15771,6 +15771,37 @@ const configs = {
       ]
     },
   },
+  "gum-bridge": {
+    "methodology": "Counts assets held in GUM Network (Jupnet) banks on each source chain. User deposits are swept from personal deposit addresses into one bank per chain, and withdrawals are paid from it. Bank addresses are read from the ChainConfig accounts of GUM's omnichain program on Jupnet.",
+    "timetravel": false,
+    "ethereum": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.ethereum.USDC, ADDRESSES.ethereum.USDT, ADDRESSES.ethereum.WETH, ADDRESSES.ethereum.WBTC]
+    },
+    "base": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.base.USDC, ADDRESSES.base.WETH, "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"]
+    },
+    "arbitrum": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.arbitrum.USDC_CIRCLE, ADDRESSES.arbitrum.USDT, ADDRESSES.arbitrum.WETH, ADDRESSES.arbitrum.WBTC]
+    },
+    "bsc": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.bsc.USDT, ADDRESSES.bsc.USDC, ADDRESSES.bsc.WBNB, ADDRESSES.bsc.ETH, ADDRESSES.bsc.BTCB]
+    },
+    "hyperliquid": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.hyperliquid.USDC, ADDRESSES.hyperliquid.USDT0]
+    },
+    "robinhood": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.robinhood.USDG, ADDRESSES.robinhood.WETH]
+    },
+    "solana": {
+      "owner": "2sbhRE62pbi3sLo9CtjM7nYzUynEV4oBAPrGmQPrhnfF"
+    },
+  },
   "hakka": {
     "ethereum": {
       "tvl": {
