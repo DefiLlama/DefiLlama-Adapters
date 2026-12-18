@@ -57,7 +57,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: 'Counts sUSDC supply and Spark Savings vault deposits. Liquidity held by a vault is counted as its underlying token, and the part taken by the Spark Liquidity Layer as vault shares.',
+  methodology: 'Counts sUSDC supply and Spark Savings vault deposits. Idle liquidity held in each vault is tracked as the underlying token so it is included in the Spark parent TVL, while funds deployed to the Spark Liquidity Layer (assetsOutstanding) are tracked as vault share tokens so the parent listing can exclude them and avoid double counting.',
   start: '2025-03-03',
   ...Object.fromEntries(
     Object.keys(CONFIG).map((chain) => [
