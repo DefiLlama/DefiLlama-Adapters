@@ -23,6 +23,8 @@ const config = {
   },
   robinhood: {
     baskets: ['0x7fCaB7F732E45eff5A0E85f9cBF035881F19cD8C', '0x7DA8C5b887D616ba526f092906398ba8971e75c5', '0xB234cF17241881766703669d0525Ec934E09C672', '0x35feD17A45990883b507f28822a5735a349577A2'],
+    // ERC-4626 vault shares the coins service has no price for: counted as the asset they redeem for
+    unwrap: ['0xceE31849648C23D1e0Db9Dda29303af0Fa3B9175'], // dsUSDG (Morpho vault of USDG)
   },
   hyperliquid: {
     bonds: ['0xA01e6fB4E402A738275cdc01388C0faf3eC5c59A'], // sHLP
@@ -30,10 +32,19 @@ const config = {
 }
 
 async function tvl(api) {
-  const { baskets = [], bonds = [] } = config[api.chain]
+  const { baskets = [], bonds = [], unwrap = [] } = config[api.chain]
   if (baskets.length) {
     const tokens = await api.multiCall({ abi: 'address[]:tokens', calls: baskets })
-    await api.sumTokens({ ownerTokens: baskets.map((b, i) => [tokens[i], b]) })
+    const skip = new Set(unwrap.map((a) => a.toLowerCase()))
+    await api.sumTokens({ ownerTokens: baskets.map((b, i) => [tokens[i].filter((t) => !skip.has(t.toLowerCase())), b]) })
+    for (const vault of unwrap) {
+      const owners = baskets.filter((_, i) => tokens[i].some((t) => t.toLowerCase() === vault.toLowerCase()))
+      if (!owners.length) continue
+      const shares = await api.multiCall({ abi: 'erc20:balanceOf', target: vault, calls: owners })
+      const assets = await api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', target: vault, calls: shares })
+      const asset = await api.call({ abi: 'address:asset', target: vault })
+      api.add(asset, assets)
+    }
   }
   if (bonds.length) {
     const vaults = await api.multiCall({ abi: 'address:VAULT', calls: bonds })
