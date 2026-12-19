@@ -66,6 +66,11 @@ const configs = {
         "0x2B47c128b35DDDcB66Ce2FA5B33c95314a7de245", //kpk USDC Prime RWA (Euler Earn)
         "0x8BcD746976885b5832bAD07B4921E3f2dD1D3703", //kpk USDC RWA Liquidity (Symbiotic v2 Liquid Lane)
         "0xB6D6D89ad4b4D61C15a293e28b74f77F6817fF48", //kpk ETH Yield Term (Euler Earn)
+      ],
+
+      // Gearbox v3.1 pools lending to the credit accounts below. Counted at availableLiquidity: the part
+      // they lent out sits in those credit accounts, whose collateral is counted in full
+      gearboxPools: [
         "0x9396dcbf78fc526bb003665337c5e73b699571ef", //Gearbox ETH
         "0xA9d17f6D3285208280a1Fd9B94479c62e0AABa64", //Gearbox wstETH
         "0xBd8Ec7444dB271635584Cc38F5d06C72eAB762f5", //Gearbox frxUSD
@@ -163,6 +168,17 @@ async function getGearboxV31Collateral(api, marketConfigurator, fromBlock, pageS
   }
 }
 
+// ---- Gearbox v3.1 pool TVL: idle liquidity only, the borrowed part is in the credit accounts ----
+
+async function getGearboxPoolLiquidity(api, pools) {
+  if (!pools?.length) return
+  const underlyings = await api.multiCall({ abi: "address:asset", calls: pools, permitFailure: true })
+  const liquidity = await api.multiCall({ abi: "uint256:availableLiquidity", calls: pools, permitFailure: true })
+  for (let i = 0; i < pools.length; i++) {
+    if (underlyings[i] && liquidity[i]) api.add(underlyings[i], liquidity[i])
+  }
+}
+
 // ---- Aleph vault TVL (uses underlyingToken() instead of asset()) ----
 
 async function getAlephVaultTvl(api, vaults) {
@@ -250,7 +266,7 @@ async function getZodiacTvlFromCache(api) {
 function getCuratedVaults(chain) {
   const cfg = configs.blockchains[chain]
   if (!cfg) return []
-  return [...(cfg.morpho || []), ...(cfg.erc4626 || []), ...(cfg.alephVaults || []), ...(cfg.upshiftV2 || [])]
+  return [...(cfg.morpho || []), ...(cfg.erc4626 || []), ...(cfg.gearboxPools || []), ...(cfg.alephVaults || []), ...(cfg.upshiftV2 || [])]
 }
 
 async function getDebankTvl(api, safes) {
@@ -269,10 +285,11 @@ for (const chain of allChains) {
       // Curated vault deposits (Morpho, Euler, etc.) via getCuratorExport
       if (curatorTvl) await curatorTvl(api)
 
-      // Gearbox v3.1 credit account collateral + Aleph vault TVL
+      // Gearbox v3.1 pool liquidity + credit account collateral + Aleph vault TVL
       const chainCfg = configs.blockchains[chain]
       const hasGearbox = chainCfg?.gearboxMarketConfigurator
       const hasAleph = chainCfg?.alephVaults
+      if (chainCfg?.gearboxPools) await getGearboxPoolLiquidity(api, chainCfg.gearboxPools)
       if (hasGearbox) await getGearboxV31Collateral(api, hasGearbox, chainCfg.gearboxFromBlock)
       if (hasAleph) await getAlephVaultTvl(api, hasAleph)
 
