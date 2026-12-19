@@ -293,8 +293,18 @@ const config = {
   },
   bitcoincash: { owners: ["18G6Xwo3rD4Rqf1c9QVZKmWfrhPtRhjozX"] }, // add on 09/11/2026
   stellar: { owners: ["GBD6CUO335LQMOIZ53CE3L6QJ3X3DAQVC7F5TWE2BKI7AQWTHDUHFNJ4"] },
-  hedera: { owners: ["0.0.4735544"] },
-  kaspa: { owners: ["kaspa:qqywx2wszmnrsu0mzgav85rdwvzangfpdj9j3ady9jpr7hu4u8c2wl9wqgd6j"] },
+  hedera: {
+    owners: [
+      "0.0.4735544",
+      "0.0.10939123",
+    ],
+  },
+  kaspa: {
+    owners: [
+      "kaspa:qqywx2wszmnrsu0mzgav85rdwvzangfpdj9j3ady9jpr7hu4u8c2wl9wqgd6j",
+      "kaspa:qypl3h6fr7s4ucajp9ufhq9rsf8ncghsu3y6jskdq5puceen52v77yqpwapwtp9",
+    ],
+  },
   polkadot: {
     owners: [
       "1hBczpJHSWrEejKT5hevU3h2oBKNBpY26zPo7jTpVanj3JV",
