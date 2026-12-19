@@ -28,6 +28,10 @@ const caseSensitiveChains = [...ibcChains, ...svmChains, 'canton', 'mina', 'decr
   'kaspa', 'bsv', 'arweave', 'pi', 'zcash', 'flux', 'bitcoincash', 'gnoland', 'kusama', 'filecoin', 'neo3', 'ontology', 'proton',
 ]
 
+// DEPRECATED: Do NOT add new entries to fixBalancesTokens or transformTokens (for chain mappings or unpriced tokens).
+// If a token needs pricing, request it in the PR description if the token is listed on CoinGecko or has an on-chain 
+// pool with at least $30k liquidity (include chain, token address, and CoinGecko ID or pool link).
+
 const transformTokens = {
   // Sample Code
   // cronos: {
