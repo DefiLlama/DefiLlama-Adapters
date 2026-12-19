@@ -23,7 +23,7 @@ const poolFactories = (v3, v4) => [
   },
 ]
 
-const factories = poolFactories(
+const originalFactories = poolFactories(
   '0x0000000000000aDC9A108591e718F2aee963a2a7',
   '0x0000000000000c51d0f8cf4bd9adE7191372a625',
 )
@@ -31,13 +31,17 @@ const beaconFactories = poolFactories(
   '0x000000000000010Dd64d8fA43F47dCA1fC566C1d',
   '0x000000000000012CE154Fcf812A95F5111a6A636',
 )
+const bothGenerations = (beaconStartBlock) => [
+  ...originalFactories,
+  ...beaconFactories.map(factory => ({ ...factory, fromBlock: beaconStartBlock })),
+]
 
 const baseStartBlock = 70557576
 const config = {
   ethereum: {
     start: '2026-06-09',
     startBlock: 25276309,
-    factories,
+    factories: bothGenerations(26636684),
     // PLP vaults, with the block each one was deployed at
     vaults: [
       { address: '0xd4e2c720a760049cc4151bcf61e3a9348db9cd92', fromBlock: 25296736 },
@@ -49,7 +53,7 @@ const config = {
   robinhood: {
     start: '2026-09-14',
     startBlock: 62901925,
-    factories,
+    factories: bothGenerations(138783594),
     vaults: [
       { address: '0x08b24123252bd9c4dd473b6573d4cf67196ffc4b', fromBlock: 63972776 },
     ],
@@ -96,11 +100,12 @@ async function tvl(api) {
 
   const trackers = []
   if (block >= startBlock) {
-    for (const { target, eventAbi, extraKey } of factories) {
+    for (const { target, eventAbi, extraKey, fromBlock = startBlock } of factories) {
+      if (block < fromBlock) continue
       const logs = await getLogs2({
         api,
         target,
-        fromBlock: startBlock,
+        fromBlock,
         eventAbi,
         extraKey,
         onlyArgs: false,
