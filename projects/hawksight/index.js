@@ -2,7 +2,7 @@ const sdk = require('@defillama/sdk')
 const { PublicKey } = require('@solana/web3.js')
 const { bs58 } = require('@project-serum/anchor/dist/cjs/utils/bytes')
 const { getConnection, getMultipleAccounts, decodeAccount, sumTokens2 } = require('../helper/solana')
-const { getCache, setCache } = require('../helper/cache')
+const { sleep } = require('../helper/utils')
 const { POSITION_V2_DISCRIMINATOR } = require('../helper/utils/solana/layouts/meteora-dlmm-layout')
 
 const HAWKFI_PROGRAM = new PublicKey('FqGg2Y1FNxMiGd51Q6UETixQWkF5fB92MysbYogRJb3P')
@@ -12,74 +12,89 @@ const USER_PDA_DISCRIMINATOR = bs58.encode(Buffer.from('9011f207136bad76', 'hex'
 const BINS_PER_ARRAY = 70
 const DLMM_POSITION_BASE_SIZE = 8120 // resized positions append 112 bytes per extra bin, liquidity share first
 const DLMM_EXTRA_BIN_SIZE = 112
-
-const CACHE_PROJECT = 'hawksight'
-const CACHE_KEY = 'solana-dlmm-empty-owners'
-const EMPTY_OWNER_RECHECK_SECONDS = 7 * 24 * 3600
-// Progress is saved by time, not by owner count: under RPC rate limits a run did not reach 500 owner checks before the
-// runner's 20 minute timeout, so nothing was ever saved, every cached entry expired and each run started from zero.
-const CHECKPOINT_INTERVAL_MS = 60 * 1000
+const POSITION_V2_DISC_B58 = bs58.encode(POSITION_V2_DISCRIMINATOR)
+const SCAN_LIMIT = /scan results exceeded|too large|getProgramAccountsV2|Request timed out|fetch failed|429|503/i
 
 const readU128 = (data, offset) => data.readBigUInt64LE(offset) + (data.readBigUInt64LE(offset + 8) << 64n)
 
 async function getUserPdas(connection) {
-  const accounts = await connection.getProgramAccounts(HAWKFI_PROGRAM, {
-    filters: [{ dataSize: 752 }, { memcmp: { offset: 0, bytes: USER_PDA_DISCRIMINATOR } }],
-    dataSlice: { offset: 0, length: 0 },
-  })
-  return accounts.map(({ pubkey }) => pubkey.toBase58())
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const accounts = await connection.getProgramAccounts(HAWKFI_PROGRAM, {
+        filters: [{ dataSize: 752 }, { memcmp: { offset: 0, bytes: USER_PDA_DISCRIMINATOR } }],
+        dataSlice: { offset: 0, length: 0 },
+      })
+      return accounts.map(({ pubkey }) => pubkey.toBase58())
+    } catch (e) {
+      if (attempt >= 5 || !SCAN_LIMIT.test(e.message || '')) throw e
+      await sleep(1500 * (attempt + 1))
+    }
+  }
 }
 
-// Positions are fetched per owner: scanning all DLMM positions exceeds the RPC's scan limit, even sharded by owner byte.
-// ~95% of user PDAs hold no position, so owners found empty are cached and only re-checked once a week;
-// owners with positions and new owners are checked every run.
-async function getPositionAccounts(connection) {
-  const owners = await getUserPdas(connection)
-  const { emptyOwners = {} } = await getCache(CACHE_PROJECT, CACHE_KEY)
-  const now = Math.floor(Date.now() / 1000)
-  const stillEmpty = {}
-  const toCheck = []
-  for (const owner of owners) {
-    if (now - emptyOwners[owner] < EMPTY_OWNER_RECHECK_SECONDS) stillEmpty[owner] = emptyOwners[owner]
-    else toCheck.push(owner)
-  }
-
-  // One owner at a time: parallel scans get rate-limited (429) by the RPC.
-  // With a cold cache this is ~25k calls and will not finish in one run, so the empties found so far are saved
-  // every CHECKPOINT_INTERVAL_MS: a run that is killed still leaves the next one less to check, until one completes.
-  const positionAccounts = []
-  let checked = 0
-  let lastCheckpoint = Date.now()
-  for (const owner of toCheck) {
-    // no dataSize filter: resized positions are larger than the base PositionV2 account
-    const rows = await connection.getProgramAccounts(DLMM_PROGRAM, {
-      filters: [
-        { memcmp: { offset: 0, bytes: bs58.encode(POSITION_V2_DISCRIMINATOR) } },
-        { memcmp: { offset: 40, bytes: owner } },
-      ],
-    })
-    for (const { account } of rows) positionAccounts.push(account)
-    if (!rows.length) {
-      // first-time empties get a random age so the weekly re-checks are spread across runs instead of landing on one
-      const firstSeen = emptyOwners[owner] === undefined
-      stillEmpty[owner] = firstSeen ? now - Math.floor(Math.random() * EMPTY_OWNER_RECHECK_SECONDS) : now
-    }
-    checked++
-    if (Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
-      sdk.log(`hawksight: checked ${checked}/${toCheck.length} owners, ${positionAccounts.length} positions so far`)
-      await setCache(CACHE_PROJECT, CACHE_KEY, { emptyOwners: stillEmpty })
-      lastCheckpoint = Date.now()
+// Per-owner scans are ~25k getProgramAccounts calls and do not finish inside the runner timeout,
+// so TVL stopped updating. Owner-byte shards return a few hundred to ~1.4k PositionV2 accounts each
+// when only the owner pubkey is requested, which is small enough to finish in one run.
+async function scanPositionsByOwnerPrefix(connection, prefix) {
+  const filters = [
+    { memcmp: { offset: 0, bytes: POSITION_V2_DISC_B58 } },
+    { memcmp: { offset: 40, bytes: bs58.encode(Buffer.from(prefix)) } },
+  ]
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await connection.getProgramAccounts(DLMM_PROGRAM, {
+        filters,
+        dataSlice: { offset: 40, length: 32 },
+      })
+    } catch (e) {
+      const message = e.message || ''
+      // A one-byte shard that trips the RPC scan limit is retried as 256 two-byte shards.
+      if (prefix.length === 1 && /scan results exceeded|too large|getProgramAccountsV2/i.test(message)) {
+        const rows = []
+        for (let next = 0; next < 256; next++)
+          rows.push(...await scanPositionsByOwnerPrefix(connection, [...prefix, next]))
+        return rows
+      }
+      if (attempt >= 5 || !SCAN_LIMIT.test(message)) throw e
+      await sleep(1500 * (attempt + 1))
     }
   }
+}
 
-  await setCache(CACHE_PROJECT, CACHE_KEY, { emptyOwners: stillEmpty })
-  return positionAccounts
+async function loadPositionAccounts(positionKeys) {
+  const infos = await getMultipleAccounts(positionKeys)
+  const missing = positionKeys.filter((_, i) => !infos[i])
+  if (!missing.length) return infos
+  // A position can close between the scan and this fetch. Retry once, then skip accounts that are gone.
+  const retried = await getMultipleAccounts(missing)
+  const recovered = new Map(missing.map((key, i) => [key, retried[i]]))
+  return infos.map((info, i) => info || recovered.get(positionKeys[i])).filter(Boolean)
+}
+
+async function getHawkPositionKeys(connection) {
+  const ownerSet = new Set(await getUserPdas(connection))
+  const positionKeys = []
+  // Two shards at a time: fully sequential scans can exceed the runner timeout, and higher concurrency gets rate-limited.
+  await sdk.util.runInPromisePool({
+    concurrency: 2,
+    items: [...Array(256).keys()],
+    processor: async (ownerByte) => {
+      const rows = await scanPositionsByOwnerPrefix(connection, [ownerByte])
+      for (const { pubkey, account } of rows) {
+        if (ownerSet.has(new PublicKey(account.data).toBase58()))
+          positionKeys.push(pubkey.toBase58())
+      }
+    },
+  })
+  sdk.log(`hawksight: ${positionKeys.length} HawkFi DLMM positions`)
+  return positionKeys
 }
 
 async function tvl(api) {
   const connection = getConnection(api.chain)
 
-  const positions = (await getPositionAccounts(connection)).map(info => {
+  const positionKeys = await getHawkPositionKeys(connection)
+  const positions = (await loadPositionAccounts(positionKeys)).map(info => {
     const position = decodeAccount('meteoraPosition', info)
     const shares = position.liquidityShares.map(share => BigInt(share.toString()))
     for (let offset = DLMM_POSITION_BASE_SIZE; offset < info.data.length; offset += DLMM_EXTRA_BIN_SIZE)
