@@ -68,6 +68,21 @@ function p2wpkhAddress(pubKey) {
   return `${hrp}1${[...words, ...checksum].map(i => CHARSET[i]).join('')}`
 }
 
+const COINBASE_POR_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: 'application/json',
+}
+
+const fetchCoinbasePoR = (asset) => getConfig(
+  `coinbase-${asset}-proof-of-reserves`,
+  undefined,
+  {
+    fetcher: () => get(`https://www.coinbase.com/${asset}/proof-of-reserves.json`, {
+      headers: COINBASE_POR_HEADERS,
+    }),
+  }
+)
+
 module.exports = {
   btcfi_cdp: async () => {
     const target = "0x0000000000000000000000000000000000000100";
@@ -473,18 +488,13 @@ module.exports = {
       }
     });
   },
+  fetchCoinbasePoR,
   coinbasebtc: async () => {
-    const { reserveAddresses = [] } = await getConfig(
-      'coinbase-cbbtc-proof-of-reserves',
-      'https://www.coinbase.com/cbbtc/proof-of-reserves.json'
-    )
+    const { reserveAddresses = [] } = await fetchCoinbasePoR('cbbtc')
     return reserveAddresses.map(r => r.address).filter(Boolean)
   },
   coinbaseltc: async () => {
-    const { reserveAddresses = [] } = await getConfig(
-      'coinbase-cbltc-proof-of-reserves',
-      'https://www.coinbase.com/cbltc/proof-of-reserves.json'
-    )
+    const { reserveAddresses = [] } = await fetchCoinbasePoR('cbltc')
     return reserveAddresses.map(r => r.address).filter(Boolean)
   },
   bitsafeCBTC: async () => {

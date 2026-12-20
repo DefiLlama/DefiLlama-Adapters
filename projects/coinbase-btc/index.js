@@ -1,5 +1,4 @@
 const { sumTokensExport } = require('../helper/sumTokens');
-const { getConfig } = require('../helper/cache');
 const bitcoinBook = require('../helper/bitcoin-book');
 const sdk = require("@defillama/sdk");
 
@@ -70,10 +69,7 @@ const STATIC = {
 };
 
 const fetchPoR = (asset) => async () => {
-  const { reserveAddresses = [] } = await getConfig(
-    `coinbase-${asset}-proof-of-reserves`,
-    `https://www.coinbase.com/${asset}/proof-of-reserves.json`
-  );
+  const { reserveAddresses = [] } = await bitcoinBook.fetchCoinbasePoR(asset);
   return reserveAddresses.map(r => r.address).filter(Boolean);
 };
 
