@@ -43,6 +43,7 @@ module.exports = {
     ethereum: {
       factory, fromBlock: 16950685, blacklistedTokens: [
         '0xb4357054c3da8d46ed642383f03139ac7f090343', // PORT3 - hack, value higher than the token mcap
+        '0x4206931337dc273a630d328da6441786bfad668f', // DOGE - supply inflated to 6e24 by mints on 2026-12-20, value far above the token mcap
       ]
     },
     polygon_zkevm: { factory, fromBlock: 750148, },
