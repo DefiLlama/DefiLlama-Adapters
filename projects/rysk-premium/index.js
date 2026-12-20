@@ -27,9 +27,10 @@ async function tvl(api) {
   const { vaultRegistry, marginPools, marginTokens } = config[api.chain]
   const allVaults = await api.call({ abi: 'function getAllVaults() view returns (address[])', target: vaultRegistry })
   // Physical vaults expose primaryAsset and secondaryAsset instead of collateralAsset.
-  const assets = await Promise.all(['address:collateralAsset', 'address:primaryAsset', 'address:secondaryAsset'].map(abi =>
-    api.multiCall({ abi, calls: allVaults, permitFailure: true })
-  ))
+  const collateralAsset = await api.multiCall({ abi: 'address:collateralAsset', calls: allVaults, permitFailure: true })
+  const primaryAsset = await api.multiCall({ abi: 'address:primaryAsset', calls: allVaults, permitFailure: true })
+  const secondaryAsset = await api.multiCall({ abi: 'address:secondaryAsset', calls: allVaults, permitFailure: true })
+  const assets = [collateralAsset, primaryAsset, secondaryAsset]
   const ownerTokens = allVaults.map((vault, i) => [assets.map(tokens => tokens[i]).filter(Boolean), vault])
 
   await api.sumTokens({
