@@ -164,12 +164,16 @@ async function baseTvl(api) {
   // V1 vault: Uniswap V3 only, vault owns NFTs directly
   await sumTokens2({ api, owners: [VAULT_V1], resolveUniV3: true })
 
-  // V2 vaults: enumerate positions from each vault (isolated so one failure doesn't discard the other)
+  // V2 vaults: enumerate positions from each vault; fail the run if any vault fails
   const chainConfig = { pcsNft: PCS_NFT_BASE, aeroNft: AERO_NFT }
-  const results = await Promise.allSettled(BASE_VAULTS.map(({ vault, viewHelper }) => resolveVaultPositions(api, vault, viewHelper, BASE_ADAPTER_DEX, chainConfig)))
-  results.forEach((r, i) => {
-    if (r.status === 'rejected') console.warn(`[snuggle] vault ${BASE_VAULTS[i].vault} failed:`, r.reason?.message ?? r.reason)
-  })
+  await Promise.all(BASE_VAULTS.map(async ({ vault, viewHelper }) => {
+    try {
+      await resolveVaultPositions(api, vault, viewHelper, BASE_ADAPTER_DEX, chainConfig)
+    } catch (e) {
+      console.warn(`[snuggle] vault ${vault} failed:`, e?.message ?? e)
+      throw e
+    }
+  }))
 }
 
 async function arbitrumTvl(api) {
