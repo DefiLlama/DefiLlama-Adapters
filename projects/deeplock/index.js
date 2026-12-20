@@ -66,7 +66,7 @@ const LPS_PER_GROUP = 5000
 // (locker balance / total supply) of the pool's core side, twice, so that is what is stored for such an LP when it is
 // worth under $100: it is then counted from the store and read again once a week. Every other LP (worth more, paired
 // with no core asset, or with a failed read) still goes through the vesting helper on every run.
-async function addLockedLPs(api, cache, vault, tokens) {
+async function addLockedLPs(api, cache, vault, tokens, permitFailure = false) {
   const coreAssets = new Set(getCoreAssets(api.chain))
   tokens = getUniqueAddresses(tokens).filter(token => !blacklist.includes(token))
   // the helper counts only LP tokens (judged by symbol, stored in `cache`), so the same list is used here
@@ -114,10 +114,12 @@ async function addLockedLPs(api, cache, vault, tokens) {
   }
   await lowValue.save()
 
-  if (rest.length) await vestingHelper({ api, cache, useDefaultCoreAssets: true, blacklist, owner: vault, tokens: rest, })
+  if (rest.length) await vestingHelper({ api, cache, useDefaultCoreAssets: true, blacklist, owner: vault, tokens: rest, permitFailure, })
 }
 
 async function tvl(api) {
+  const now = Math.floor(Date.now() / 1000)
+  const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
   const cache = (await getCache(project, api.chain)) || {}
   if (!cache.vaults) cache.vaults = {}
 
@@ -127,21 +129,31 @@ async function tvl(api) {
     if (!cache.vaults[vault]) cache.vaults[vault] = { lastTotalId: 1, tokens: [] }
     const cCache = cache.vaults[vault]
     const length = +lengths[i]
+    let tokens = cCache.tokens || []
 
-    // deposit ids are 1-based; only pull the ones we haven't seen yet
-    const calls = []
-    for (let id = cCache.lastTotalId; id <= length; id++) calls.push({ target: vault, params: id })
-    cCache.lastTotalId = length + 1
+    if (isCurrentRun) {
+      // deposit ids are 1-based; only pull the ones we haven't seen yet
+      const calls = []
+      for (let id = cCache.lastTotalId; id <= length; id++) calls.push({ target: vault, params: id })
+      cCache.lastTotalId = length + 1
 
-    const locks = await api.multiCall({ abi: abi.lockedToken, calls, permitFailure: true })
-    // a failed read is tried again next run: the ids are only marked as seen when all of them were read
-    if (locks.some(lock => !lock)) cCache.lastTotalId -= calls.length
-    cCache.tokens = getUniqueAddresses([...cCache.tokens, ...locks.filter(Boolean).map(i => i.tokenAddress)])
+      const locks = await api.multiCall({ abi: abi.lockedToken, calls, permitFailure: true })
+      // a failed read is tried again next run: the ids are only marked as seen when all of them were read
+      if (locks.some(lock => !lock)) cCache.lastTotalId -= calls.length
+      cCache.tokens = getUniqueAddresses([...tokens, ...locks.filter(Boolean).map(i => i.tokenAddress)])
+      tokens = cCache.tokens
+    } else if (!tokens.length) {
+      // the incremental cache is not timestamp-aware, read the deposits at the requested block
+      const calls = []
+      for (let id = 1; id <= length; id++) calls.push({ target: vault, params: id })
+      const locks = await api.multiCall({ abi: abi.lockedToken, calls, permitFailure: true })
+      tokens = getUniqueAddresses(locks.filter(Boolean).map(i => i.tokenAddress))
+    }
 
-    await addLockedLPs(api, cache, vault, cCache.tokens)
+    await addLockedLPs(api, cache, vault, tokens, !isCurrentRun)
   }
 
-  await setCache(project, api.chain, cache)
+  if (isCurrentRun) await setCache(project, api.chain, cache)
 
   api.removeTokenBalance('0x60de5f9386b637fe97af1cc05f25548e9baaee19') // deeplock token
   api.removeTokenBalance('0x64f36701138f0e85cc10c34ea535fdbadcb54147') // Anon INU - incorrect price

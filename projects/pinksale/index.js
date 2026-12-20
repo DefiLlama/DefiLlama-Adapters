@@ -76,6 +76,8 @@ const { vestingHelper, } = require("../helper/unknownTokens")
 const project = 'bulky/pinksale'
 
 const tvl = async (api) => {
+  const now = Math.floor(Date.now() / 1000)
+  const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
   const cache = (await getCache(project, api.chain)) || {}
   if (!cache.vaults) cache.vaults = {}
   const { vaults, blacklist, log_coreAssetPrices, log_minTokenValue, } = config[api.chain]
@@ -87,18 +89,28 @@ const tvl = async (api) => {
     // the second vault on each chain is the newer locker with the getLockAt() shape
     const lockAbi = idx === vaults.length - 1 ? abi.getLockAt : abi.getLock
 
-    // only pull lock indices added since last run
     const size = +await api.call({ target: vault, abi: abi.getTotalLockCount })
-    const calls = Array.from({ length: Math.max(0, size - cCache.lastTotalId) }, (_, i) => ({ target: vault, params: i + cCache.lastTotalId }))
-    cCache.lastTotalId = size
+    let tokens = cCache.tokens || []
 
-    const locks = await api.multiCall({ abi: lockAbi, calls, permitFailure: true })
-    cCache.tokens = getUniqueAddresses([...cCache.tokens, ...locks.map(lock => lock?.token).filter(Boolean)])
+    if (isCurrentRun) {
+      // only pull lock indices added since last run
+      const calls = Array.from({ length: Math.max(0, size - cCache.lastTotalId) }, (_, i) => ({ target: vault, params: i + cCache.lastTotalId }))
+      cCache.lastTotalId = size
 
-    await vestingHelper({ api, cache, useDefaultCoreAssets: true, blacklist, owner: vault, tokens: cCache.tokens, log_coreAssetPrices, log_minTokenValue, })
+      const locks = await api.multiCall({ abi: lockAbi, calls, permitFailure: true })
+      cCache.tokens = getUniqueAddresses([...tokens, ...locks.map(lock => lock?.token).filter(Boolean)])
+      tokens = cCache.tokens
+    } else if (!tokens.length) {
+      // the incremental cache is not timestamp-aware, read the locks at the requested block
+      const calls = Array.from({ length: size }, (_, i) => ({ target: vault, params: i }))
+      const locks = await api.multiCall({ abi: lockAbi, calls, permitFailure: true })
+      tokens = getUniqueAddresses(locks.map(lock => lock?.token).filter(Boolean))
+    }
+
+    await vestingHelper({ api, cache, useDefaultCoreAssets: true, blacklist, owner: vault, tokens, log_coreAssetPrices, log_minTokenValue, permitFailure: !isCurrentRun, })
   }
 
-  await setCache(project, api.chain, cache)
+  if (isCurrentRun) await setCache(project, api.chain, cache)
 }
 
 module.exports = {
