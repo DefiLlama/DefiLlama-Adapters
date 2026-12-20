@@ -55,7 +55,11 @@ const CONFIG = {
     poolDatas: ['0x487c5c669D9eee6057C44973207101276cf73b68'],
     blacklist_lenders: ETHENA_BLACKLIST
   },
-  xlayer: ['0x6C505C31714f14e8af2A03633EB2Cdfb4959138F'],
+  xlayer: {
+    poolDatas: ['0x6C505C31714f14e8af2A03633EB2Cdfb4959138F'],
+    // Ethena supplies USDT0 here that is borrowed against USDe (USDe loop)
+    blacklist_lenders: ETHENA_BLACKLIST,
+  },
   monad: ['0xB65A68B98274ef7D9a60E0C0747dD1BEc3D32fad']
 };
 
