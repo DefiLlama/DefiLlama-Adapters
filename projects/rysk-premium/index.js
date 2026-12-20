@@ -26,15 +26,17 @@ const config = {
 async function tvl(api) {
   const { vaultRegistry, marginPools, marginTokens } = config[api.chain]
   const allVaults = await api.call({ abi: 'function getAllVaults() view returns (address[])', target: vaultRegistry })
-  // some registered vaults are proxies without a working implementation and do not answer collateralAsset()
-  const allCollaterals = await api.multiCall({ abi: 'function collateralAsset() view returns (address)', calls: allVaults, permitFailure: true })
-  const vaults = allVaults.filter((_, i) => allCollaterals[i])
-  const collaterals = allCollaterals.filter(Boolean)
+  // Physical vaults expose primaryAsset and secondaryAsset instead of collateralAsset.
+  const collateralAsset = await api.multiCall({ abi: 'address:collateralAsset', calls: allVaults, permitFailure: true })
+  const primaryAsset = await api.multiCall({ abi: 'address:primaryAsset', calls: allVaults, permitFailure: true })
+  const secondaryAsset = await api.multiCall({ abi: 'address:secondaryAsset', calls: allVaults, permitFailure: true })
+  const assets = [collateralAsset, primaryAsset, secondaryAsset]
+  const ownerTokens = allVaults.map((vault, i) => [assets.map(tokens => tokens[i]).filter(Boolean), vault])
 
   await api.sumTokens({
-    tokensAndOwners: vaults.map((vault, i) => [collaterals[i], vault]),
+    ownerTokens,
     owners: marginPools,
-    tokens: [...collaterals, ...marginTokens],
+    tokens: [...marginTokens, ...assets.flat().filter(Boolean)],
   })
 }
 
