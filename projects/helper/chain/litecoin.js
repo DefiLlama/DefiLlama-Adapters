@@ -4,6 +4,7 @@ const { PromisePool } = require('@supercharge/promise-pool')
 const { utxo, rpc } = sdk.chains
 const CHAIN = 'litecoin'
 const TIMEOUT_MS = 15_000
+const CURRENT_WINDOW_SECONDS = 3 * 60 * 60
 // keyless blockbook v2 explorers, read when the sdk's litecoinspace and blockchair both fail
 const BLOCKBOOK_APIS = ['https://litecoinblockexplorer.net/api/v2', 'https://blockbook.ltc.zelcore.io/api/v2']
 
@@ -39,14 +40,22 @@ async function getBalance(addr) {
   }
 }
 
-async function sumTokens({ balances = {}, owners = [] }) {
+async function getHistoricalBalance(addr, timestamp) {
+  return BigInt(await utxo.getBitcoinBalanceAt({ chain: CHAIN, address: addr, timestamp }))
+}
+
+async function sumTokens({ balances = {}, owners = [], timestamp }) {
+  if (timestamp && typeof timestamp === 'object' && timestamp.timestamp) timestamp = timestamp.timestamp
+  const useHistorical = timestamp && (Date.now() / 1e3 - timestamp) > CURRENT_WINDOW_SECONDS
   let total = 0n
 
   const { errors } = await PromisePool
   .withConcurrency(5)
   .for(owners)
   .process(async owner => {
-    const balance = await getBalance(owner)
+    const balance = useHistorical
+      ? await getHistoricalBalance(owner, timestamp)
+      : await getBalance(owner)
     total += balance
   })
   if (errors && errors.length) throw errors[0]
