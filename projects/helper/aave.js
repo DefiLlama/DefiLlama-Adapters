@@ -388,16 +388,28 @@ function aaveV3Export(config) {
 
         if (blCalls.length > 0) {
           const userData = await api.multiCall({ abi: abi.getUserReserveData, calls: blCalls })
+          const blacklistedBalances = {}
           userData.forEach((data, i) => {
             const token = blCalls[i].params[0]
             if (isBorrowed) {
               const debt = +data.currentStableDebt + +data.currentVariableDebt
               if (debt > 0) api.add(token, -debt)
             } else {
-              if (+data.currentATokenBalance > 0)
-                api.add(token, -data.currentATokenBalance)
+              const balance = BigInt(data.currentATokenBalance ?? 0)
+              if (balance > 0n) blacklistedBalances[token] = (blacklistedBalances[token] ?? 0n) + balance
             }
           })
+          if (!isBorrowed) {
+            const availableBalances = {}
+            Object.entries(api.getBalances()).forEach(([key, value]) => {
+              availableBalances[key.toLowerCase()] = BigInt(value)
+            })
+            Object.entries(blacklistedBalances).forEach(([token, balance]) => {
+              const available = availableBalances[`${api.chain}:${token}`.toLowerCase()] ?? 0n
+              const deduction = balance > available ? available : balance
+              if (deduction > 0n) api.add(token, (-deduction).toString())
+            })
+          }
         }
       }
 
