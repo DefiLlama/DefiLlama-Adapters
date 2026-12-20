@@ -1649,7 +1649,8 @@ const configs = {
     },
     solana: {
       owners: [
-        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m"
+        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m",
+        "B1UaEBdMwDqRzRJV1KqoqhKAUzYUteHoZmiVn6FPjVQr"
       ]
     },
     methodology: "We have collect this wallets from https://levex.com/en/assets/proof-of-reserve."
