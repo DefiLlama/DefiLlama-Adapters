@@ -10,9 +10,14 @@ const problematicChainSet = new Set([
   'cronos_zkevm', // deprecated
 ])
 
+// RPCs on these chains reject eth_getLogs ranges wider than the limit
+const chainMaxBlockRange = {
+  cronos: 2000, // "maximum [from, to] blocks distance: 2000"
+}
+
 async function getLogs({ target,
   topic, keys = [], fromBlock, toBlock, topics,
-  api, eventAbi, onlyArgs = false, extraKey, skipCache = false, onlyUseExistingCache = false, customCacheFunction, skipCacheRead = false, compressType, useIndexer = true, }) {
+  api, eventAbi, onlyArgs = false, extraKey, skipCache = false, onlyUseExistingCache = false, customCacheFunction, skipCacheRead = false, compressType, useIndexer = true, maxBlockRange, }) {
   if (!api) throw new Error('Missing sdk api object!')
   if (!target) throw new Error('Missing target!')
   if (!fromBlock) throw new Error('Missing fromBlock!')
@@ -93,8 +98,11 @@ async function getLogs({ target,
     } else {
       // if use indexer flag is enabled, we use the new getLogs method that tries to pull from indexer if it is configured, else from chain rpcs
 
+      const chainLimit = chainMaxBlockRange[chain]
+      const maxRange = chainLimit ? Math.min(maxBlockRange ?? chainLimit, chainLimit) : maxBlockRange
       logs = await sdk.getEventLogs({
         chain, target, topic, keys, topics, fromBlock, toBlock, skipIndexer: !useIndexer, entireLog: true,
+        maxBlockRange: maxRange,
       })
 
     }
