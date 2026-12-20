@@ -1099,7 +1099,7 @@ module.exports = {
     }
   },
   "wrappedBNB": {
-    // deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
+    deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
     "timetravel": false,
     "methodology": "Counts the BNB held by the Kava BEP3 \"bnb\" deputy on BNB Beacon Chain, which backs the wrapped BNB minted on Kava.",
     "bsc": { "owners": ["bnb1jh7uv2rm6339yue8k4mj9406k3509kr4wt5nxn"] }
