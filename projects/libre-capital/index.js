@@ -7,9 +7,11 @@ const { getResource } = require("../helper/chain/aptos");
 const { getHederaTokenSupply } = require("../helper/chain/hedera/hederaTokenSupply");
 const { getTokenSupplies } = require("../helper/solana");
 
-// KAIO's own API enumerates the live receipt tokens per chain and publishes the
-// current NAV of every fund (the on-chain NAVPublisher stopped updating in 2025).
-// The TVL amount stays on-chain: supply is read from each receipt token contract.
+// KAIO's own API enumerates the live receipt tokens per chain and the fund each
+// receipt belongs to (the on-chain NAVPublisher stopped updating in 2025).
+// The TVL amount stays on-chain: supply is read from each receipt token contract,
+// and the balance is reported under the fund's Ethereum token so DefiLlama's coins
+// KAIO price adapter prices it at the fund's current NAV.
 const RECEIPTS_API = "https://api.kaio.xyz/api/v1/tvl/receipts";
 const ASSETS_API = "https://api.kaio.xyz/api/v1/tvl";
 
@@ -64,16 +66,16 @@ const getReceipts = async () => {
   return receiptsPromise;
 };
 
-let navPromise;
-const getNavByInstrumentId = async () => {
-  if (!navPromise) {
-    navPromise = fetchURL(ASSETS_API).then(({ data }) =>
+let assetsPromise;
+const getAssetsByInstrumentId = async () => {
+  if (!assetsPromise) {
+    assetsPromise = fetchURL(ASSETS_API).then(({ data }) =>
       Object.fromEntries(
-        data.assets.map((asset) => [asset.instrumentId, asset.latestNav])
+        data.assets.map((asset) => [asset.instrumentId, asset])
       )
     );
   }
-  return navPromise;
+  return assetsPromise;
 };
 
 const instrumentIdToApiId = (instrumentId) =>
@@ -115,48 +117,51 @@ async function getRawSupply(chain, asset) {
   return output;
 }
 
-async function assetUsd(chain, asset, navByInstrumentId) {
-  // the fund NAV from the assets endpoint is authoritative; the per-chain copies can be stale
-  const nav = navByInstrumentId[asset.instrumentId] ?? asset.latestNav;
-  if (!nav) return 0;
+async function getHumanSupply(chain, asset) {
   if (chain === "hedera") {
     // helper already returns the decimal-adjusted supply
-    return (await getHederaTokenSupply(asset.address)) * nav;
+    return getHederaTokenSupply(asset.address);
   }
   const rawSupply = await getRawSupply(chain, asset);
-  return (Number(rawSupply) / 10 ** asset.decimals) * nav;
+  return Number(rawSupply) / 10 ** asset.decimals;
 }
 
 async function receiptChainTvl(apiChain) {
-  const [{ chains }, navByInstrumentId] = await Promise.all([
+  const [{ chains }, assetsByInstrumentId] = await Promise.all([
     getReceipts(),
-    getNavByInstrumentId(),
+    getAssetsByInstrumentId(),
   ]);
   const entry = chains.find((chain) => chain.chain === apiChain);
   if (!entry) return {};
   const chain = API_CHAIN_TO_DEFILLAMA[apiChain];
-  let totalTvl = 0;
+  const balances = {};
   for (const asset of entry.assets) {
     if (!asset.address) continue;
-    const usd = await assetUsd(chain, asset, navByInstrumentId);
-    if (Number.isFinite(usd) && usd > 0) totalTvl += usd;
+    // report the fund's Ethereum token; the coins KAIO adapter prices it at the fund NAV
+    const fund = assetsByInstrumentId[asset.instrumentId];
+    if (!fund?.address) continue;
+    const supply = await getHumanSupply(chain, asset);
+    if (!Number.isFinite(supply) || supply <= 0) continue;
+    const balance = supply * 10 ** fund.decimals;
+    balances[fund.address] = (balances[fund.address] ?? 0) + balance;
   }
-  return { "usd-coin": totalTvl };
+  return balances;
 }
 
 async function seiTvl() {
-  const navByInstrumentId = await getNavByInstrumentId();
-  let totalTvl = 0;
+  const assetsByInstrumentId = await getAssetsByInstrumentId();
+  const balances = {};
   for (const token of SEI_BRIDGED_TOKENS) {
     const { output } = await sdk.api.erc20.totalSupply({
       target: token.address,
       chain: "sei",
     });
-    const nav = navByInstrumentId[instrumentIdToApiId(token.instrumentId)];
-    if (!output || !nav) continue;
-    totalTvl += (Number(output) / 10 ** token.decimals) * nav;
+    const fund = assetsByInstrumentId[instrumentIdToApiId(token.instrumentId)];
+    if (!output || !fund?.address) continue;
+    const balance = (Number(output) / 10 ** token.decimals) * 10 ** fund.decimals;
+    balances[fund.address] = (balances[fund.address] ?? 0) + balance;
   }
-  return { "usd-coin": totalTvl };
+  return balances;
 }
 
 const chainModules = Object.fromEntries(
@@ -168,7 +173,7 @@ const chainModules = Object.fromEntries(
 
 module.exports = {
   methodology:
-    "TVL is the on-chain supply of KAIO receipt and bridged tokens multiplied by the fund's latest NAV. Receipt token addresses and NAVs come from KAIO's public API because KAIO's on-chain NAVPublisher stopped updating in 2025.",
+    "TVL is the on-chain supply of KAIO receipt and bridged tokens, valued at each fund's current NAV through DefiLlama's coins KAIO price adapter (the fund token's price). Receipt token addresses come from KAIO's public API because KAIO's on-chain NAVPublisher stopped updating in 2025.",
   ethereum: { tvl: async () => ({}) },
   cardano: { tvl: async () => ({}) },
   ...chainModules,
