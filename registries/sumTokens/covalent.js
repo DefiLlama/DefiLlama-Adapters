@@ -801,6 +801,44 @@ module.exports = {
   "pulsechain-bridge": {
     "ethereum": {
       "owner": "0x1715a3E4A142d8b698131108995174F37aEBA10D",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.ethereum.DAI,
+        ADDRESSES.ethereum.WETH,
+        ADDRESSES.ethereum.USDC,
+        ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.WBTC,
+        ADDRESSES.ethereum.LINK,
+        ADDRESSES.ethereum.LUSD,
+        ADDRESSES.ethereum.UNI,
+        ADDRESSES.ethereum.STETH,
+        ADDRESSES.ethereum.SUSHI,
+        ADDRESSES.ethereum.FRAX,
+        ADDRESSES.ethereum.MATIC,
+        ADDRESSES.ethereum.SNX,
+        "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39", // HEX
+        "0xfc4913214444af5c715cc9f7b52655e788a569ed", // ICSA
+        "0x0d86eb9f43c57f6ff3bc9e23d8f9d82503f0e84b", // MAXI
+        "0x6982508145454ce325ddbe47a25d4ec3d2311933", // PEPE
+        "0x3819f64f282bf135d62168c1e513280daf905e06", // HDRN
+        "0x6b32022693210cd2cfc466b9ac0085de8fc34ea6", // DECI
+        "0xd31a59c85ae9d8edefec411d448f90841571b89c", // SOL
+        "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce", // SHIB
+        "0x6b0956258ff7bd7645aa35369b55b61b8e6d6140", // LUCKY
+        "0xcfcffe432a48db53f59c301422d2edd77b2a88d7", // TEXAN
+        "0x12970e6868f88f6557b76120662c1b3e50a646bf", // LADYS
+        "0xf55cd1e399e1cc3d95303048897a680be3313308", // TRIO
+        "0xb369daca21ee035312176eb8cf9d88ce97e0aa95", // SKOL
+        "0xcfeb09c3c5f0f78ad72166d55f9e6e9a60e96eec", // VEMP
+        "0xcf0c122c6b73ff809c693db761e7baebe62b6a2e", // FLOKI
+        "0x767fe9edc9e0df98e07454847909b5e959d7ca0e", // ILV
+        "0xe9f84d418b008888a992ff8c6d22389c2c3504e0", // BASE
+        "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2", // MKR
+        "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9", // AAVE
+        "0xa0b73e1ff0b80914ab6fe0444e65848c4c34450b", // CRO
+        "0x68749665ff8d2d112fa859aa293f07a622782f38", // XAUt
+        "0x45804880de22913dafe09f4980848ece6ecbaf78", // PAXG
+      ],
       "fetchCoValentTokens": true
     },
   },
