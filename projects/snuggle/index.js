@@ -166,34 +166,38 @@ async function baseTvl(api) {
 
   // V2 vaults: enumerate positions from each vault; fail the run if any vault fails
   const chainConfig = { pcsNft: PCS_NFT_BASE, aeroNft: AERO_NFT }
-  await Promise.all(BASE_VAULTS.map(async ({ vault, viewHelper }) => {
+  for (const { vault, viewHelper } of BASE_VAULTS) {
     try {
       await resolveVaultPositions(api, vault, viewHelper, BASE_ADAPTER_DEX, chainConfig)
     } catch (e) {
       console.warn(`[snuggle] vault ${vault} failed:`, e?.message ?? e)
       throw e
     }
-  }))
+  }
 }
 
 async function arbitrumTvl(api) {
   const chainConfig = { pcsNft: PCS_NFT_ARB, sushiNft: SUSHI_NFT_ARB, camelotNft: CAMELOT_NFT_ARB }
-  const results = await Promise.allSettled(ARB_VAULTS.map(({ vault, viewHelper }) => resolveVaultPositions(api, vault, viewHelper, ARB_ADAPTER_DEX, chainConfig)))
-  results.forEach((r, i) => {
-    if (r.status === 'rejected') console.warn(`[snuggle] vault ${ARB_VAULTS[i].vault} failed:`, r.reason?.message ?? r.reason)
-  })
+  for (const { vault, viewHelper } of ARB_VAULTS) {
+    try {
+      await resolveVaultPositions(api, vault, viewHelper, ARB_ADAPTER_DEX, chainConfig)
+    } catch (e) {
+      console.warn(`[snuggle] vault ${vault} failed:`, e?.message ?? e)
+      throw e
+    }
+  }
 }
 
 async function robinhoodTvl(api) {
   const chainConfig = { uniNft: UNI_NFT_ROBINHOOD }
-  const results = await Promise.allSettled(ROBINHOOD_VAULTS.map(({ vault, viewHelper }) => resolveVaultPositions(api, vault, viewHelper, ROBINHOOD_ADAPTER_DEX, chainConfig)))
-  results.forEach((r, i) => {
-    if (r.status === 'rejected') console.warn(`[snuggle] vault ${ROBINHOOD_VAULTS[i].vault} failed:`, r.reason?.message ?? r.reason)
-  })
-  // If EVERY vault failed, rethrow so DefiLlama keeps the last known-good TVL
-  // instead of publishing an incomplete/zero value. allSettled still isolates a
-  // single vault's failure once there is more than one vault on the chain.
-  if (results.length && results.every(r => r.status === 'rejected')) throw results[0].reason
+  for (const { vault, viewHelper } of ROBINHOOD_VAULTS) {
+    try {
+      await resolveVaultPositions(api, vault, viewHelper, ROBINHOOD_ADAPTER_DEX, chainConfig)
+    } catch (e) {
+      console.warn(`[snuggle] vault ${vault} failed:`, e?.message ?? e)
+      throw e
+    }
+  }
 }
 
 module.exports = {
