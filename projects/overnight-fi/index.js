@@ -95,9 +95,23 @@ const CONFIG = {
   },
 }
 
+const abi = {
+  strategyAssets: "function strategyAssets() view returns ((address strategy, uint256 netAssetValue, uint256 liquidationValue)[])"
+}
+
 const tvl = async (api) => {
   const { m2ms, assets } = CONFIG[api.chain]
-  return api.sumTokens({ owners: m2ms, tokens: assets, })
+  const strategyAssetss = await api.multiCall({ calls: m2ms, abi: abi.strategyAssets })
+
+  m2ms.forEach((_, i) => {
+    const strategyAssets = strategyAssetss[i]
+    strategyAssets.forEach(({ strategy, netAssetValue }) => {
+      // we exclude the aerodrome position which is 99% USDC+
+      if (api.chain === 'base' && m2ms[i] === '0x96aa0bBe4D0dea7C4AF4739c53dBFA0300262253')
+        if (strategy.toLowerCase() !== '0x744a222750A0681FB2f7167bDD00E2Ba611F89A9'.toLowerCase()) return;
+      api.add(assets[i], netAssetValue)
+    })
+  })
 }
 
 Object.keys(CONFIG).forEach((chain) => {
