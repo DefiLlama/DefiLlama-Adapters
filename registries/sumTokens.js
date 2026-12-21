@@ -3465,7 +3465,10 @@ const configs = {
     "hallmarks": [],
     "methodology": "Buzz Farming collaborates with well-known BTCFi projects such as Babylon, Lombard, and Bedrock, as well as prominent blockchains, offering users a variety of multifaceted profit strategies. Users can conveniently select and operate investment strategies through Buzz Farming.",
     "bsquared": {
-      "owner": "0xe677F4B6104726D76DeBc681d7a862CE269aA8F3",
+      "owners": [
+        "0xe677F4B6104726D76DeBc681d7a862CE269aA8F3",
+        "0xd5b5f1ca0fa5636ac54b0a0007ba374a1513346e"
+      ],
       "tokens": [
         ADDRESSES.null,
         ADDRESSES.bsquared.USDT,
