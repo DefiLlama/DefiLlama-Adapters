@@ -14860,6 +14860,13 @@ const configs = {
       "owners": [
         "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
       ],
+      "tokens": [
+        ADDRESSES.null,
+        "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c",
+        "0x205812cdbed920aff76c6580abd681a46d11efc7",
+        "0x7138b48df7d98d7e3cc221bfe7192d0a178182d8",
+        "0x02fca66c1d1afb4e2a7884261eb00f63598a7436"
+      ],
       "fetchCoValentTokens": true
     },
     "base": {
