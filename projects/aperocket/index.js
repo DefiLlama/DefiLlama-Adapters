@@ -1,7 +1,10 @@
 const { staking } = require("../helper/staking");
 const { sumTokens2 } = require("../helper/unwrapLPs");
 
-const V2_VAULTS_START_TIMESTAMP = 1642377600;
+// V2 vaults were deployed at BSC block 11317154 (2021-09-28 20:24 UTC)
+const V2_VAULTS_START_TIMESTAMP = 1632860676;
+// The adapter switched to V2 vaults only on 2022-01-17; before that the V1 vaults still held deposits
+const V1_VAULTS_END_TIMESTAMP = 1642377600;
 
 const V1_VAULTS_CONTRACTS_BSC = [
   "0x5f7faeFC9606FfE8B519DDC2Acf3A12e5767a7EE",
@@ -49,13 +52,18 @@ const V2_VAULTS_CONTRACTS_BSC = [
 ];
 
 const bscTvl = async (api) => {
-  const isV2 = !api.timestamp || Number(api.timestamp) >= V2_VAULTS_START_TIMESTAMP
-  const vaults = isV2 ? V2_VAULTS_CONTRACTS_BSC : V1_VAULTS_CONTRACTS_BSC
-  const tokenAbi = isV2 ? 'address:STAKING_TOKEN' : 'address:stakingToken'
-  const tokens = await api.multiCall({ abi: tokenAbi, calls: vaults })
-  const bals = await api.multiCall({ abi: 'uint256:balance', calls: vaults })
-  api.add(tokens, bals)
-  return sumTokens2({ api, resolveLP: true})
+  const timestamp = api.timestamp ? Number(api.timestamp) : Date.now() / 1000;
+  if (timestamp < V1_VAULTS_END_TIMESTAMP) {
+    const tokens = await api.multiCall({ abi: 'address:stakingToken', calls: V1_VAULTS_CONTRACTS_BSC });
+    const bals = await api.multiCall({ abi: 'uint256:balance', calls: V1_VAULTS_CONTRACTS_BSC });
+    api.add(tokens, bals);
+  }
+  if (timestamp >= V2_VAULTS_START_TIMESTAMP) {
+    const tokens = await api.multiCall({ abi: 'address:STAKING_TOKEN', calls: V2_VAULTS_CONTRACTS_BSC });
+    const bals = await api.multiCall({ abi: 'uint256:balance', calls: V2_VAULTS_CONTRACTS_BSC });
+    api.add(tokens, bals);
+  }
+  return sumTokens2({ api, resolveLP: true });
 };
 
 module.exports = {
