@@ -28729,11 +28729,10 @@ const configs = {
     },
   },
   "tribe-run": {
+    "deadFrom": "2026-12-19",
     "solana": {
-      // 23fDbk9H... is the new SOL vault of the Tribe.run program HVdfohHjp1kZwxn123Cxv3GDeXeXnLM1RAXaF8dPYBdS; on 2026-12-19 the program moved the old vault GwXEz... funds there and closed it
       "solOwners": [
         "GwXEzAYMQkZJr2VgiPfp5BtJoh7tBuFhM7djkMNzAiTT",
-        "23fDbk9HNCGvTjdjFWiThUTE61pRwbGh756CJppAy5y2"
       ]
     },
   },
