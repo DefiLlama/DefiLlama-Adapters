@@ -28,6 +28,6 @@ module.exports = {
     start: '2026-10-27',
 }
 
-;['ethereum', 'bsc', 'base'].forEach(chain => {
+;['ethereum', 'bsc', 'base', 'polygon', 'robinhood'].forEach(chain => {
     module.exports[chain] = { tvl }
 })
