@@ -42,8 +42,7 @@ Object.keys(chains).map((chain) => {
         api,
         tokens,
         owners,
-        // fetchCoValentTokens: true,
-        permitFailure: true,
+        fetchCoValentTokens: true,
         blacklistedTokens
       });
     },
