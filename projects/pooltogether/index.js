@@ -19,15 +19,19 @@ const GRAPH_QUERY = `
 `
 async function tvl(api) {
   const graphUrls = GRAPH_URLS[api.chain] ?? []
-  const pools = []
-  if (api.chain === 'polygon') pools.push('0x887E17D791Dcb44BfdDa3023D26F7a04Ca9C7EF4', '0xee06abe9e2af61cabcb13170e01266af2defa946')
+  const pools = new Set()
+  if (api.chain === 'polygon') pools.add('0x887E17D791Dcb44BfdDa3023D26F7a04Ca9C7EF4'), pools.add('0xee06abe9e2af61cabcb13170e01266af2defa946')
   for (const endpoint of graphUrls) {
-    const key = `pooltogether/${api.chain}/${endpoint.split('pooltogether/')[1]}`
+    // subgraphs on a chain have different pool lists, so each endpoint needs its own cache entry.
+    // chains with a single subgraph keep the previous cache key so their cached pool list stays valid.
+    const suffix = graphUrls.length > 1 ? endpoint.split('/').pop() : endpoint.split('pooltogether/')[1]
+    const key = `pooltogether/${api.chain}/${suffix}`
     const { prizePools } = await cachedGraphQuery(key, endpoint, GRAPH_QUERY,)
-    pools.push(...prizePools.map(i => i.id))
+    prizePools.forEach(i => pools.add(i.id))
   }
-  const tokens = await api.multiCall({  abi: 'address:token', calls: pools})  
-  const bals = await api.multiCall({  abi: abi.accountedBalance, calls: pools})
+  const calls = [...pools]
+  const tokens = await api.multiCall({  abi: 'address:token', calls})
+  const bals = await api.multiCall({  abi: abi.accountedBalance, calls})
   api.addTokens(tokens, bals)
   return api.getBalances()
 }
