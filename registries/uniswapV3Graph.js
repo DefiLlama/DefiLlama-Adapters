@@ -61,7 +61,12 @@ const configs = {
     hela: { graphURL: 'https://subgraph.snapresearch.xyz/subgraphs/name/cytoswap-mainnet', name: 'cytoswap-hela' },
   },
   'shido-dex-v3': {
-    shido: { graphURL: 'https://prod-v2-graph-node.shidoscan.com/subgraphs/name/shido/mainnet', name: 'shido-dex-v3-shido' },
+    shido: {
+      graphURL: 'https://prod-v2-graph-node.shidoscan.com/subgraphs/name/shido/mainnet',
+      name: 'shido-dex-v3-shido',
+      token0Field: 'token_0',
+      token1Field: 'token_1',
+    },
   },
 }
 
