@@ -1,8 +1,7 @@
-const { GraphQLClient } = require("graphql-request");
 const { getConfig } = require("../helper/cache");
 const { sliceIntoChunks } = require("../helper/utils");
+const { indexerQuery } = require("../helper/chain/aptos");
 
-const graphQLClient = new GraphQLClient("https://api.mainnet.aptoslabs.com/v1/graphql");
 const FA_BALANCES_QUERY = `query ThalaswapV2PoolBalances($addresses: [String!]!, $limit: Int!, $offset: Int!) {
   current_fungible_asset_balances(where: { owner_address: { _in: $addresses } }, order_by: { storage_id: asc }, limit: $limit, offset: $offset) {
     amount
@@ -20,7 +19,7 @@ const tvl = async (api) => {
   const limit = 100
   for (const chunk of sliceIntoChunks(pools, 50)) {
     for (let offset = 0; ; offset += limit) {
-      const { current_fungible_asset_balances: rows } = await graphQLClient.request(FA_BALANCES_QUERY, { addresses: chunk, limit, offset })
+      const { current_fungible_asset_balances: rows } = await indexerQuery(FA_BALANCES_QUERY, { addresses: chunk, limit, offset })
       rows.forEach(({ amount, asset_type }) => {
         if (!lpTokens.has(asset_type)) api.add(asset_type, amount)
       })

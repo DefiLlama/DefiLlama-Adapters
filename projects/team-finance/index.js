@@ -78,7 +78,8 @@ async function tvl(api) {
       cCache.nfts[nft].push(String(_tokenId))
     }
 
-    await vestingHelper({ api, cache, useDefaultCoreAssets: true, owner: contract, tokens: cCache.tokens, blacklist, })
+    // locks worth under $100 are counted from the low-value store and read again once a week
+    await vestingHelper({ api, cache, project, useDefaultCoreAssets: true, owner: contract, tokens: cCache.tokens, blacklist, })
 
     for (const [nft, ids] of Object.entries(cCache.nfts)) {
       if (!positionManagers[chain]?.[nft]) continue

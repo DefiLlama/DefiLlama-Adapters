@@ -104,6 +104,29 @@ async function addJettonBalances({ api, jettonAddress, addresses, chunkSize = 39
   }
 }
 
+// toncenter sometimes answers a full 1200-address accountStates query with 422 "context deadline exceeded" (its own
+// timeout). One such answer used to fail the whole run, so a failed query is retried as two halves, down to
+// MIN_ACCOUNT_STATES_CHUNK addresses, before the error is passed on.
+const MIN_ACCOUNT_STATES_CHUNK = 150
+
+async function getAccountStates(addresses) {
+  try {
+    const { accounts } = await ton.toncenterGet({ path: 'accountStates', params: { address: addresses.join(','), include_boc: false } })
+    return accounts
+  } catch (e) {
+    const status = e?.response?.status ?? e?.status
+    const msg = String(e?.message ?? e)
+    const isSplittable = status === 422 || status === 414 || status === 408 || status === 504
+      || /422|414|deadline exceeded|timeout|uri too long/i.test(msg)
+    if (!isSplittable || addresses.length <= MIN_ACCOUNT_STATES_CHUNK) throw e
+    await sleep(2000)
+    const half = Math.ceil(addresses.length / 2)
+    const first = await getAccountStates(addresses.slice(0, half))
+    const second = await getAccountStates(addresses.slice(half))
+    return [...first, ...second]
+  }
+}
+
 // toncenter v3 accountStates is GET-only and 414s past ~64k url chars: friendly addresses are 48 chars vs 66 raw,
 // so 1200 per request fits (raw form caps out around 600). There is no on-chain multicall on TON.
 // sleepMs: extra pause between chunks on top of the sdk's per-service pacing; pass 0 for large lists
@@ -117,7 +140,7 @@ async function addTonBalances({ api, addresses, sleepMs = 3000, chunkSize = 1200
   for (const chunk of chunks) {
     if (i % 50 === 0) api.log('Fetching TON balances', { chunk: i, chunks: chunks.length })
     i++
-    const { accounts } = await ton.toncenterGet({ path: 'accountStates', params: { address: chunk.join(','), include_boc: false } })
+    const accounts = await getAccountStates(chunk)
     accounts.forEach(({ balance }) => {
       api.add(ADDRESSES.null, balance)
     })

@@ -2,7 +2,6 @@
 // this file keeps the TVL helpers (token blacklist, address transform, sumTokens, LP resolution).
 const ADDRESSES = require('../coreAssets.json')
 const sdk = require('@defillama/sdk')
-const { PromisePool } = require('@supercharge/promise-pool')
 
 const tezos = sdk.chains.tezos
 
@@ -85,15 +84,32 @@ async function resolveLPPosition({ balances = {}, owner, lpToken, transformAddre
   return balances
 }
 
+// TzKT filters by a list of accounts (`account.in` / `address.in`), so owners are read 100 per request
+// instead of one token request plus one tez balance request each
+const OWNERS_PER_REQUEST = 100
+
 async function sumTokens({ owners = [], balances = {}, includeTezos = false }) {
-  const { errors } = await PromisePool.withConcurrency(5)
-    .for(owners)
-    .process(async item => {
-      await getTokenBalances(item, includeTezos, { balances })
+  const times = {} // an owner listed twice is counted twice, as it was when each owner was its own request
+  owners.forEach(owner => { times[owner] = (times[owner] ?? 0) + 1 })
+  const uniqueOwners = Object.keys(times)
+
+  for (let i = 0; i < uniqueOwners.length; i += OWNERS_PER_REQUEST) {
+    const group = uniqueOwners.slice(i, i + OWNERS_PER_REQUEST).join(',')
+    const rows = await tezos.tzktAll({ path: '/v1/tokens/balances', params: { 'account.in': group, 'balance.ne': '0' } })
+    rows.forEach(({ account, token = {}, balance }) => {
+      let tokenKey = token.contract?.address ?? token.contract
+      if (String(token.tokenId ?? '0') !== '0') tokenKey += '-' + token.tokenId
+      if (tokenBlacklist.includes(tokenKey)) return
+      for (let n = 0; n < times[account.address]; n++)
+        sdk.util.sumSingleBalance(balances, transformAddressDefault(tokenKey), String(balance ?? '0'))
     })
 
-  if (errors && errors.length)
-    throw errors[0]
+    if (!includeTezos) continue
+    const accounts = await tezos.tzktAll({ path: '/v1/accounts', params: { 'address.in': group, select: 'address,balance' } })
+    accounts.forEach(({ address, balance }) => {
+      sdk.util.sumSingleBalance(balances, transformAddressDefault('tezos'), times[address] * balance / 10 ** 6)
+    })
+  }
 
   return balances
 }

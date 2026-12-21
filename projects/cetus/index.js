@@ -5,6 +5,9 @@ const { transformDexBalances } = require('../helper/portedTokens')
 const { PromisePool } = require('@supercharge/promise-pool')
 const sdk = require('@defillama/sdk')
 const { getEnv } = require('../helper/env')
+const { getCache, setCache } = require('../helper/cache')
+const { getLowValueCache } = require('../helper/cache/lowValue')
+const { sliceIntoChunks } = require('../helper/utils')
 
 async function tvl() {
   let data = await getResources('0xa7f01413d33ba919441888637ca1607ca0ddcbfa3c0a9ddea64743aaa560e498')
@@ -35,34 +38,57 @@ async function suiTVL(api) {
 
   const poolObjectID = '0xf699e7f2276f5c9a75944b37a0c5b5d9ddfd2471bf6242483b03ab2887d198d0'
   const { fields: { list: { fields: listObject } } } = await sui.getObject(poolObjectID)
+  const poolIds = await getPoolIds(listObject)
 
-  // ~44k pools: page the pool registry without the layout blob and read pool objects while paging continues
-  let poolIds = []
-  let pendingRead = Promise.resolve()
-  await sui.getDynamicFieldObjects({
-    parent: listObject.id.id,
-    skipLayout: true,
-    onPage: async (items) => {
-      poolIds.push(...items.map(i => i.fields.value.fields.value.fields.pool_id))
-      if (poolIds.length < 1000) return
-      const batch = poolIds
-      poolIds = []
-      await pendingRead
-      pendingRead = addPools(batch)
-    },
-  })
-  await pendingRead
-  await addPools(poolIds)
-
-  async function addPools(ids) {
-    if (!ids.length) return
+  // ~45k pools, most of them a launch token nobody trades: a pool worth under $100 is stored with its priced
+  // balances, counted from the store, and read again once a week (helper/cache/lowValue.js)
+  const lowValue = await getLowValueCache({ api, project: 'cetus', key: 'sui-pools', priceKey: token => `sui:${token}`, ignoreUnpriced: true, checkpointEvery: 5000 })
+  const pending = lowValue.filter(poolIds)
+  sdk.log(`cetus: ${poolIds.length} pools, ${poolIds.length - pending.length} counted from the low-value store, ${pending.length} to read`)
+  for (const ids of sliceIntoChunks(pending, 1000)) {
     const pools = await sui.getObjects(ids, { skipLayout: true })
-    pools.forEach(({ type: typeStr, fields }) => {
-      const [coinA, coinB] = typeStr.replace('>', '').split('<')[1].split(', ')
-      api.add(coinA, fields.coin_a)
-      api.add(coinB, fields.coin_b)
+    const results = []
+    pools.forEach((pool) => {
+      if (!pool?.fields) return
+      const [coinA, coinB] = pool.type.replace('>', '').split('<')[1].split(', ')
+      results.push([pool.fields.id.id, { [coinA]: pool.fields.coin_a, [coinB]: pool.fields.coin_b }])
     })
+    await lowValue.record(results)
   }
+  await lowValue.save()
+}
+
+// The registry is a linked table that only grows at its tail, and paging all of it is ~950 requests of 48 entries.
+// The pool ids are stored with the tail they were read up to, and a run walks back from the current tail to that one:
+// one request per new pool. Anything unexpected (no store, a long gap, a size that does not add up) pages it all again.
+const MAX_WALK = 300
+async function getPoolIds(listObject) {
+  const parent = listObject.id.id
+  const { tail, poolIds = [] } = await getCache('cetus', 'sui-pool-ids')
+  if (tail && poolIds.length) {
+    const fresh = []
+    let key = listObject.tail
+    while (key && key !== tail && fresh.length < MAX_WALK) {
+      const node = (await sui.getDynamicFieldObject(parent, key)).fields.value.fields
+      fresh.push(node.value.fields.pool_id)
+      key = node.prev
+    }
+    if (key === tail && poolIds.length + fresh.length === +listObject.size) {
+      if (!fresh.length) return poolIds
+      const all = poolIds.concat(fresh.reverse())
+      await setCache('cetus', 'sui-pool-ids', { tail: listObject.tail, poolIds: all })
+      return all
+    }
+  }
+
+  const all = []
+  await sui.getDynamicFieldObjects({
+    parent,
+    skipLayout: true,
+    onPage: async (items) => { all.push(...items.map(i => i.fields.value.fields.value.fields.pool_id)) },
+  })
+  if (all.length === +listObject.size) await setCache('cetus', 'sui-pool-ids', { tail: listObject.tail, poolIds: all })
+  return all
 }
 
 async function staking(api) {

@@ -27,7 +27,8 @@ module.exports = {
   solana: { tvl: solTvl },
   ...uniV3Export({
     bsc: {
-      factory, fromBlock: 26956207, blacklistedTokens: [
+      // ~50k pools holding ~100k tokens, of which a few thousand have a price: pools under $100 are read once a week
+      factory, fromBlock: 26956207, useLowValueCache: true, blacklistedTokens: [
         '0x860368babf32129c18306a70ce7db10c5b437072',
         '0xc476d3961f77645464acccce404eb17815a80878',
         '0xf8c7f403829cc0f9a37f126a3da41358c232acdf',

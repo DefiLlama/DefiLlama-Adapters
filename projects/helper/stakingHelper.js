@@ -108,15 +108,10 @@ async function nearStaked(api, delegators) {
   }
 }
 
+// rpc.mainnet.near.org is deprecated and rate limited; the sdk rotates over the working NEAR endpoints
+// (NEAR_RPC env or its defaults) and retries
 async function nearCall(contract, method, args) {
-  const { result } = await post('https://rpc.mainnet.near.org', {
-    jsonrpc: '2.0', id: 1, method: 'query',
-    params: {
-      request_type: 'call_function', finality: 'final', account_id: contract,
-      method_name: method, args_base64: Buffer.from(JSON.stringify(args)).toString('base64'),
-    },
-  })
-  return JSON.parse(Buffer.from(result.result).toString())
+  return sdk.chains.near.call({ contract, method, args })
 }
 
 // ------------------------------------------------------------------- neo3

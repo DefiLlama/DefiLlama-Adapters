@@ -1,7 +1,7 @@
 const { sumTokens2 } = require('./unwrapLPs')
 const { getLogs } = require('./cache/getLogs')
 const { cachedGraphQuery } = require('./cache')
-const { getLowValueCache } = require('./cache/lowValue')
+const { getLowValueCache, sumOwnerTokensLowValue } = require('./cache/lowValue')
 const { sliceIntoChunks } = require('./utils')
 const sdk = require('@defillama/sdk')
 const { getCoreAssets } = require('./tokenMapping')
@@ -165,6 +165,16 @@ function uniV3Export(config) {
 
         if (minQuoteBalances)
           return sumAboveQuoteMinimum({ api, target, logs, minQuoteBalances, useLowValueCache, blacklistedTokens, blacklistedOwners, permitFailure: permitFailure ?? logs.length > 2000, sumChunkSize, sumChunkSleep, })
+
+        // useLowValueCache alone: for factories with tens of thousands of pools of which most hold next to nothing.
+        // A pool worth under $100 is stored with its priced balances and read again once a week, the rest is read as usual
+        if (useLowValueCache) {
+          const lvOpts = typeof useLowValueCache === 'object' ? useLowValueCache : {}
+          return sumOwnerTokensLowValue({
+            api, project: 'univ3', key: `${api.chain}-${target.toLowerCase()}-pools`, ownerTokens: logs.map(i => [[i.token0, i.token1], i.pool]),
+            blacklistedTokens, blacklistedOwners, freshCount: lvOpts.freshCount ?? 2000, groupSize: lvOpts.groupSize, thresholdUSD: lvOpts.thresholdUSD, recheckSeconds: lvOpts.recheckSeconds,
+          })
+        }
 
         return sumTokens2({ api, ownerTokens: logs.map(i => [[i.token0, i.token1], i.pool]), blacklistedTokens, blacklistedOwners, permitFailure: permitFailure ?? logs.length > 2000, sumChunkSize, sumChunkSleep, })
       }

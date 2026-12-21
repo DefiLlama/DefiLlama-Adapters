@@ -10546,6 +10546,8 @@ const configs = {
   "compx-streaming": {
     "algorand": {
       "tvl": {
+        // one escrow account per stream, one indexer request each: those under $100 are read once a week
+        "lowValue": { "project": "compx-streaming", "key": "tvl" },
         "owners": [
           "727EOCPKYGDGNEQ34CU7FTLGBAFUCYCO57JPMBLVCD53QVTOWKXZ75F2ZE",
           "42XXQUT4HIQAOTTA7UMSRRLMYIJCZG7O5V4DGBH3BX7SYWWT5J5PDOPRWM",
@@ -10696,6 +10698,7 @@ const configs = {
         ]
       },
       "vesting": {
+        "lowValue": { "project": "compx-streaming", "key": "vesting" },
         "owners": [
           "6NZHVSQWCXKGXTZG7UGXU4MKL43LMHYHMR3ZQWSV7P7VQVLZCHKEVXMPW4",
           "JBV23ATJIL4MWXIJXZ6L2EJSJZOMP7YENNGUNQZAUTEN7QYSPC5ZHPR6SY",

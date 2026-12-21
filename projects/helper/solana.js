@@ -222,6 +222,10 @@ const getUniqStartOfTodayTimestamp = (date = new Date()) => {
   return Math.floor(timestamp / 86400) * 86400;
 };
 
+// most getTokenAccountsByOwner calls a chain's RPC accepts in one JSON-RPC batch (default: 99 per chunk).
+// mainnetbeta-rpc.eclipse.xyz answers 403 Forbidden to a batch of 8, a batch of 6 goes through
+const OWNER_QUERY_BATCH_LIMIT = { eclipse: 6 }
+
 async function sumTokens2({
   api,
   balances,
@@ -304,7 +308,7 @@ async function sumTokens2({
     await runInChunks(tokensAndOwners, async (chunk) => {
       const tokenBalances = await getTokenBalances(chunk)
       transformBalances({ tokenBalances, balances, chain, })
-    }, { sleepTime: 400 })
+    }, { sleepTime: 400, chunkSize: OWNER_QUERY_BATCH_LIMIT[chain] })
   }
 
   if (tokenAccounts.length) {
@@ -335,6 +339,8 @@ async function sumTokens2({
   // (USDTb and other newer tokens use Token-2022)
   async function getOwnerAllAccounts(owners) {
     sdk.log('fetching sol token balances for', owners.length, 'owners', chain,)
+    // two calls per owner, so half the batch limit
+    const chunkSize = OWNER_QUERY_BATCH_LIMIT[chain] && Math.floor(OWNER_QUERY_BATCH_LIMIT[chain] / 2)
     return runInChunks(owners, async (chunk) => {
       const calls = chunk.flatMap(owner => [
         formOwnerBalanceQuery(owner, svm.TOKEN_PROGRAM_ID),
@@ -348,7 +354,7 @@ async function sumTokens2({
         uiAmount: i.account.data.parsed.info.tokenAmount.uiAmount,
         decimals: i.account.data.parsed.info.tokenAmount.decimals,
       }))
-    })
+    }, { chunkSize })
   }
 
   function formOwnerBalanceQuery(owner, programId) {

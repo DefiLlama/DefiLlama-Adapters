@@ -22,17 +22,30 @@ const getTokens = () => getConfig('dexalot/tokens', `${dexalotAPI}/privapi/tradi
 const getCoingeckoIds = () => getConfig('dexalot-omnivaults/coingeckoids', `${dexalotAPI}/api/stats/coingeckoids`)
 
 // Vaults from the OmniVaultManager on the Dexalot chain. A vault's executor and DexalotRFQ have the same address on
-// every chain it runs on
-async function getVaults(api) {
+// every chain it runs on.
+// All five chains need the same list, so it is read once per run: the Dexalot chain has a single public rpc, and reading
+// the list once per chain meant one slow answer from it failed every chain of the adapter.
+const vaultsByRun = {}
+function getVaults(api) {
+  const key = api.timestamp ?? 'latest'
+  if (!vaultsByRun[key])
+    vaultsByRun[key] = readVaults(api).catch((e) => {
+      delete vaultsByRun[key]
+      throw e
+    })
+  return vaultsByRun[key]
+}
+
+async function readVaults(api) {
   let dexalotApi = api
   if (api.chain !== 'dexalot') {
     dexalotApi = new sdk.ChainApi({ chain: 'dexalot', timestamp: api.timestamp })
     await dexalotApi.getBlock()
   }
   const count = await dexalotApi.call({ target: OMNIVAULT_MANAGER, abi: 'uint256:vaultIndex' })
-  const vaults = await dexalotApi.multiCall({ target: OMNIVAULT_MANAGER, abi: VAULT_DETAILS_ABI, calls: [...Array(Number(count)).keys()] })
+  const vaults = await dexalotApi.multiCall({ target: OMNIVAULT_MANAGER, abi: VAULT_DETAILS_ABI, calls: [...Array(Number(count)).keys()], permitFailure: true })
   // status 0 is an unused id, paused and deprecated vaults can still hold funds
-  return vaults.filter((v) => Number(v.status) !== 0)
+  return vaults.filter((v) => v && Number(v.status) !== 0)
 }
 
 // Mainnets: each vault holds its inventory in its DexalotRFQ contract, deposits land on its executor
@@ -53,11 +66,14 @@ async function dexalotTvl(api) {
     target: PORTFOLIO_SUB,
     abi: 'function getBalances(address _owner, uint256 _pageNo) view returns (bytes32[] symbols, uint256[] total, uint256[] available)',
     calls: executors.map((executor) => ({ params: [executor, 0] })),
+    permitFailure: true,
   })
   const decimalsBySymbol = Object.fromEntries(tokens.map((t) => [t.subnet_symbol, t.l1_decimals]))
   const cgIdBySymbol = Object.fromEntries(coingeckoIds.map((c) => [c.symbol, c.coingecko_id]))
 
-  for (const { symbols, total } of balances) {
+  for (const balance of balances) {
+    if (!balance) continue
+    const { symbols, total } = balance
     symbols.forEach((s, i) => {
       const symbol = ethers.decodeBytes32String(s)
       const cgId = cgIdBySymbol[symbol]

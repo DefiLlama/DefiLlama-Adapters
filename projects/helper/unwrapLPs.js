@@ -735,7 +735,9 @@ tokensAndOwners [
     [token, owner] - eg ["0xaaa", "0xbbb"]
 ]
 */
-async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereum", transformAddress, { resolveLP = false, unwrapAll = false, blacklistedLPs = [], skipFixBalances = false, abis = {}, permitFailure = false, sumChunkSize = undefined, sumChunkSleep = 3000 } = {}) {
+// multiCallChunkSize: balanceOf calls per multicall request, when the chain default (300) is too small for a long
+// owners x tokens list. A batch that turns out too heavy is split by the SDK and retried.
+async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereum", transformAddress, { resolveLP = false, unwrapAll = false, blacklistedLPs = [], skipFixBalances = false, abis = {}, permitFailure = false, sumChunkSize = undefined, sumChunkSleep = 3000, multiCallChunkSize = undefined } = {}) {
   if (!transformAddress)
     transformAddress = getChainTransform(chain)
 
@@ -778,6 +780,7 @@ async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereu
       abi: 'erc20:balanceOf',
       block,
       chain,
+      chunkSize: multiCallChunkSize,
     })
 
     let balanceOfTokens
@@ -1021,6 +1024,7 @@ async function sumTokens2({
     // onlyUseExistingCache
   },
   sumChunkSize = undefined,
+  multiCallChunkSize = undefined,
   uniV3ExtraConfig = {
     // positionIds
     // nftAddress
@@ -1178,7 +1182,7 @@ group by
   log(chain, 'summing tokens', tokensAndOwners.length)
 
 
-  await sumTokens(balances, tokensAndOwners, block, chain, transformAddress, { resolveLP, unwrapAll, blacklistedLPs, skipFixBalances: true, abis, permitFailure, sumChunkSize, sumChunkSleep, })
+  await sumTokens(balances, tokensAndOwners, block, chain, transformAddress, { resolveLP, unwrapAll, blacklistedLPs, skipFixBalances: true, abis, permitFailure, sumChunkSize, sumChunkSleep, multiCallChunkSize, })
 
 
   if (resolveIchiVault)

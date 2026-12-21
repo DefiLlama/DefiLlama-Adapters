@@ -1,5 +1,6 @@
 const { getConfig, getCache, setCache } = require('../helper/cache');
 const { sumUnknownTokens, getLPList } = require('../helper/cache/sumUnknownTokens');
+const { get } = require('../helper/http');
 
 const project = 'flokifi-locker';
 
@@ -21,10 +22,20 @@ const chains = {
   blast: 81457,
 };
 
+// On a database error the API still answers HTTP 200, with an empty list and the error object in `message`
+const isErrorReply = (response) => !response?.tokensAndVaults?.length && response?.message instanceof Object
+
 const fetch = async (chainId) => {
-  const response = await getConfig(`${project}/${chainId}`, 'https://api.flokifi.com/tokens/vault-pairs-tvl?chainId=' + chainId);
-  // On a database error the API still answers HTTP 200, with an empty list and the error object in `message`
-  if (!response.tokensAndVaults?.length && response.message instanceof Object) throw new Error(`FlokiFi API error reply for chainId ${chainId}`);
+  const response = await getConfig(`${project}/${chainId}`, undefined, {
+    fetcher: async () => {
+      const reply = await get('https://api.flokifi.com/tokens/vault-pairs-tvl?chainId=' + chainId)
+      // thrown inside the fetcher, so the error reply does not replace the stored list of the last good answer
+      if (isErrorReply(reply)) throw new Error(`FlokiFi API error reply for chainId ${chainId}`)
+      return reply
+    },
+  });
+  // the stored copy can itself be an error reply, written before the check above existed
+  if (isErrorReply(response) || !response?.tokensAndVaults) throw new Error(`FlokiFi API error reply for chainId ${chainId}, and no list stored from an earlier run`);
   return response.tokensAndVaults;
 }
 
