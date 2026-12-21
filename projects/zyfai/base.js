@@ -43,6 +43,7 @@ const MORPHO_POOL_ADDRESSES = {
     'Noon Ecosystem Vault': '0x8B12106a70FE2F8bB255F691f1CF9a9ccfB278AF',
     'Yearn OG USDC V2': '0xe7D0DBE3493830e2Ab62619211A2BfF0Fc60dB42',
     'Steakhouse Prime ETH': '0xbeef00f0A818894a2Cf111644A5098421611100E',
+    'Re7 Venice Ecosystem USDC': '0xcC4e96a59599A121014CB3351eaAc44020ACeD29',
 };
 const SPARK_POOL_ADDRESSES = {
     'USDC': '0x3128a0F7f0ea68E7B7c9B00AFa7E41045828e858'
@@ -111,6 +112,7 @@ const UNPRICED_VAULTS = [
     '0xaf0edf09ec7f9357292f6bc6445a09aa84a31fa7', // Superform TSLAC
     '0x7778192c7e2c22a27c63d63485699888148d5919', // Superform MSFTC
     '0x02b12a394f0a98b80e53d85f6831041932f1b621', // Superform SPCXC
+    '0xde09e16675b667b6abb6d7910d6e009f630bcb96', // IPOR Nvidia Carry Trade Tezos
 ];
 
 // Wallet holds the share token. convertToAssets lives on the Machine, not the share.
