@@ -1,5 +1,3 @@
-// 3F wrapper tokens, from grunt-deployer script/<chain>/deployment.json (W*_PROXY).
-// Add new wrappers here when they are deployed.
 const wrappers = {
     ethereum: [
         "0x4614F7A56A3Eb83b2Ff9fA4B4b9575B28Fb68644", // wFalconX
