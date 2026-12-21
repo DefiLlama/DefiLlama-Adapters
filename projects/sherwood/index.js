@@ -1,34 +1,63 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { getLogs } = require('../helper/cache/getLogs')
+const { PublicKey } = require('@solana/web3.js')
+const { getConnection, getAssociatedTokenAddress, getMultipleAccounts, sumTokens2 } = require('../helper/solana')
 
-// Sherwood (sherwood.cash) — a privacy mixer + shielded DEX on Robinhood chain.
-// Every deposited / shielded balance is custodied by a single vault contract, so
-// TVL is simply the vault's holdings of every asset that has ever been registered
-// in it. The asset set is discovered on-chain from the vault's TokenRegistered
-// events (native ETH is assetId 1 / the zero address; everything else is an ERC20
-// swapped into the pool), so new tokens are picked up automatically.
-const VAULT = '0xf54013b8BE8fdFcF0CD1fD727c803F16c2450736'
-const DEPLOY_BLOCK = 21248162
+// Each EVM vault registers new assets as they enter the shielded pool.
+function vaultTvl(owner, fromBlock, quotes) {
+  return async (api) => {
+    if (await api.getBlock() < fromBlock) return {}
+    const logs = await getLogs({
+      api,
+      target: owner,
+      fromBlock,
+      eventAbi: 'event TokenRegistered(uint256 indexed assetId, address indexed token)',
+      onlyArgs: true,
+    })
 
-async function tvl(api) {
-  const logs = await getLogs({
-    api,
-    target: VAULT,
-    fromBlock: DEPLOY_BLOCK,
-    eventAbi: 'event TokenRegistered(uint256 indexed assetId, address indexed token)',
-    onlyArgs: true,
+    const tokens = new Set([ADDRESSES.null, ...quotes, ...logs.map(l => l.token)].map(t => t.toLowerCase()))
+    return api.sumTokens({ owner, tokens: [...tokens], permitFailure: true })
+  }
+}
+
+const program = new PublicKey('GiZYK8HpC75FGAAamAiJryMrykGQAJ91gEGGtxzgtCmJ')
+const pda = seed => PublicKey.findProgramAddressSync([Buffer.from(seed)], program)[0].toBase58()
+const solPool = pda('sol_pool')
+const config = pda('global_config')
+
+async function solanaTvl(api) {
+  const connection = getConnection()
+  // Anchor Asset discriminator followed by the mint. Native SOL uses the wSOL
+  // registry entry but lives in sol_pool, never in the config's wSOL account.
+  const assets = await connection.getProgramAccounts(program, {
+    filters: [{ memcmp: { offset: 0, bytes: 'gFx7FgR7gdM' } }],
+    dataSlice: { offset: 8, length: 32 },
   })
+  const mints = assets.map(({ account }) => new PublicKey(account.data).toBase58())
+    .filter(mint => mint !== ADDRESSES.solana.SOL)
+  // The mint's owner determines whether the custody ATA uses Token or Token-2022.
+  const infos = await getMultipleAccounts(mints, { api })
+  const tokenAccounts = mints.map((mint, i) => getAssociatedTokenAddress(mint, config, infos[i].owner))
+  const balances = await sumTokens2({ api, tokenAccounts, solOwners: [solPool] })
 
-  const tokens = new Set(logs.map((l) => l.token.toLowerCase()))
-  // Always price the two quote assets, even before their registration log is indexed.
-  tokens.add(ADDRESSES.null) // native ETH
-  tokens.add(ADDRESSES.robinhood.USDG.toLowerCase())
-
-  return api.sumTokens({ owner: VAULT, tokens: [...tokens], permitFailure: true })
+  // SolPool stores only its 8-byte discriminator and a one-byte bump.
+  const sol = 'solana:' + ADDRESSES.solana.SOL
+  const rent = await connection.getMinimumBalanceForRentExemption(9)
+  if (balances[sol]) balances[sol] = Math.max(0, balances[sol] - rent)
+  return balances
 }
 
 module.exports = {
-  methodology:
-    'TVL is the balance of every asset (native ETH, USDG and any token registered through a shielded swap) held by the Sherwood vault on Robinhood chain. The asset list is discovered from the vault\'s TokenRegistered events.',
-  robinhood: { tvl },
+  methodology: 'TVL sums native ETH and registered ERC-20 balances in the Robinhood Chain and Ethereum vaults, plus SOL above rent in the Solana pool and registered tokens in the program’s associated token accounts.',
+  robinhood: {
+    tvl: vaultTvl('0xf54013b8BE8fdFcF0CD1fD727c803F16c2450736', 21248162, [ADDRESSES.robinhood.USDG]),
+  },
+  ethereum: {
+    start: '2026-12-18',
+    tvl: vaultTvl('0xF5Ba889964ffC6a90797F1fDdA0c8df713281D23', 26657428, [ADDRESSES.ethereum.USDG, ADDRESSES.ethereum.USDC]),
+  },
+  solana: {
+    start: '2026-10-20',
+    tvl: solanaTvl,
+  },
 }
