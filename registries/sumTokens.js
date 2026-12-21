@@ -28733,9 +28733,10 @@ const configs = {
     },
   },
   "tribe-run": {
+    "deadFrom": "2026-12-19",
     "solana": {
       "solOwners": [
-        "GwXEzAYMQkZJr2VgiPfp5BtJoh7tBuFhM7djkMNzAiTT"
+        "GwXEzAYMQkZJr2VgiPfp5BtJoh7tBuFhM7djkMNzAiTT",
       ]
     },
   },
