@@ -1062,6 +1062,8 @@ async function sumTokens2({
 
   const useCurrentBalances = !api?.timestamp || api?.timestamp > (Date.now() / 1e3 - 3600)  // if timestamp field is missing or within the last hour, we use current balances
 
+  if (owner) owners.push(owner)
+
   if (fetchCoValentTokens && !useCurrentBalances) {
     const chainMap = {
       avax: 'avalanche',
@@ -1080,7 +1082,6 @@ group by
     tokens = tokens.concat(alltokens.map(t => t.token_address)).concat([ADDRESSES.null])
   }
 
-  if (owner) owners.push(owner)
   if (token) tokens.push(token)
   tokens = getUniqueAddresses(tokens, chain)
   owners = getUniqueAddresses(owners, chain)
