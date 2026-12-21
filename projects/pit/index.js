@@ -3,12 +3,16 @@ const { getConfig } = require('../helper/cache')
 
 async function tvl(api) {
   let data = await getConfig('pit/' + api.chain, `https://ydaemon.pit.finance/vaults/all?chainids=${api.chainId}&limit=100000`)
+  if (!Array.isArray(data))
+    throw new Error('Pit: ydaemon returned an invalid vault list')
   let strategies = data.map(v => v.strategies ?? []).flat().map(v => v.address.toLowerCase())
-  let vaults = data.filter(i => i.tvl.tvl > 0).map(v => v.address.toLowerCase()).filter(i => !strategies.includes(i))
-  const bals = await api.multiCall({ abi: 'uint256:totalAssets', calls: vaults })
+  let vaults = data.map(v => v.address.toLowerCase()).filter(i => !strategies.includes(i))
+  if (!vaults.length)
+    throw new Error('Pit: ydaemon returned no vaults')
+  const bals = await api.multiCall({ abi: 'uint256:totalAssets', calls: vaults, permitFailure: true })
   const calls = [...vaults]
   bals.forEach((bal, i) => {
-    if (+bal === 0)
+    if (bal === undefined || bal === null || +bal === 0)
       calls[i] = nullAddress // skip empty vaults
   })
   const tokens = await api.multiCall({ abi: 'address:token', calls, permitFailure: true })
@@ -19,6 +23,7 @@ async function tvl(api) {
   })
   const tokensAlt = await api.multiCall({ abi: 'address:asset', calls, permitFailure: true })
   bals.forEach((bal, i) => {
+    if (bal === undefined || bal === null) return
     const token = tokens[i] || tokensAlt[i]
     if (token) api.add(token, bal)
   })
