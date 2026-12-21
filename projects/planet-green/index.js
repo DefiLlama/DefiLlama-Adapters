@@ -16,7 +16,9 @@ module.exports = mergeExports([
 { bsc: {
   tvl: compoundTVL1.tvl
 }, },
-{ bsc: compoundTVL2, },
+{ bsc: {
+  tvl: compoundTVL2.tvl
+}, },
 ]);
 
 module.exports.methodology = methodology;
