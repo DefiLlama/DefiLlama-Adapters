@@ -1,6 +1,23 @@
 const { staking } = require("../helper/staking");
 const { sumTokens2 } = require("../helper/unwrapLPs");
 
+const V2_VAULTS_START_TIMESTAMP = 1642377600;
+
+const V1_VAULTS_CONTRACTS_BSC = [
+  "0x5f7faeFC9606FfE8B519DDC2Acf3A12e5767a7EE",
+  "0x858CD232B2236da873f8F72518a6deD3eBa7F1aF",
+  "0xd0177E5Bde32765d1493D80f9b343a4E52010F5D",
+  "0xdc8b4ABB0053e8443b964fb4c0680b55E21ca87d",
+  "0x542618f90F2CA668D12d53b50B5008C2b3Acece7",
+  "0x6708b15e3b845768712bc78a182c76fdc30b8421",
+  "0x9d82Bb1983409bf79E599019F948EC36A3Bb05aD",
+  "0xAd1E51D935D6d25B6483F6846b5bbBc1e20df3ef",
+  "0xe927c82E2Ec5C2e045D58145854B8Fad48a3283A",
+  "0xEAbbE6225F82655032ff049dfA461785a1965543",
+  "0x9a9d0374E05589C3F0b5C27B32119800a2e295cA",
+  "0xB8FDa49A709E9D00274053D9Ed34CCa1B4BB21f8",
+];
+
 const V2_VAULTS_CONTRACTS_BSC = [
   "0xa13eF34F11cD905A1aACe891e3Fd1b355D770e7F", // BANANA
   "0x41b726444CcD5137A7Ec1Fbb870b9eFF57F89E89", // CAKE
@@ -32,8 +49,11 @@ const V2_VAULTS_CONTRACTS_BSC = [
 ];
 
 const bscTvl = async (api) => {
-  const tokens = await api.multiCall({  abi: 'address:STAKING_TOKEN', calls: V2_VAULTS_CONTRACTS_BSC})
-  const bals = await api.multiCall({  abi: 'uint256:balance', calls: V2_VAULTS_CONTRACTS_BSC})
+  const isV2 = !api.timestamp || Number(api.timestamp) >= V2_VAULTS_START_TIMESTAMP
+  const vaults = isV2 ? V2_VAULTS_CONTRACTS_BSC : V1_VAULTS_CONTRACTS_BSC
+  const tokenAbi = isV2 ? 'address:STAKING_TOKEN' : 'address:stakingToken'
+  const tokens = await api.multiCall({ abi: tokenAbi, calls: vaults })
+  const bals = await api.multiCall({ abi: 'uint256:balance', calls: vaults })
   api.add(tokens, bals)
   return sumTokens2({ api, resolveLP: true})
 };
