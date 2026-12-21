@@ -1032,6 +1032,25 @@ const configs = {
       ]
     },
   },
+  "alphagrowth-structures": {
+    "doublecounted": true,
+    "methodology": "Assets of the two Uniswap v4 hook pools' treasuries, which lend the pools' USDC, USDrf and sUSDrf to Aave (waCoreUSDC) and Euler v2 (eUSDrf-1, eUSDrf-2, esUSDrf-1) between swaps.",
+    "start": "2026-11-26",
+    "ethereum": {
+      "tokensAndOwners": [
+        // USDrf / USDC pool treasury (hook 0x78D792eA0c1e125839ce12163c4D1FDf0158fAc8)
+        ["0x531E90a2376902DE8915789Fcc1075e3B0c153E7", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // waCoreUSDC
+        ["0xEf240d6f1f2373bE393153F3125a3B514b204775", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // eUSDrf-2
+        [ADDRESSES.ethereum.USDC, "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"],
+        ["0xD75647217206052F6090678905026AA374431563", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // USDrf
+        // sUSDrf / USDrf pool treasury (hook 0xFd1A7b704f5283Cc187Cd408fb57Da630B3a3AC8)
+        ["0x0F4E2AF3042FdECC3A10707252e8d617DB3B35c3", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // eUSDrf-1
+        ["0x0Ee3807A399BFC5F58ed88faEf1a4A40F0EA0601", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // esUSDrf-1
+        ["0xD75647217206052F6090678905026AA374431563", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // USDrf
+        ["0x8f4507d315acf966Fe21F9f4feE4F7e1A6d4c400", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // sUSDrf
+      ]
+    },
+  },
   "alphaX-protocol": {
     "hallmarks": [
       [
