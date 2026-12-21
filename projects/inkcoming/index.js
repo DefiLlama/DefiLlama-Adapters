@@ -114,7 +114,6 @@ async function tvl(api) {
 module.exports = {
   methodology: 'Quote-token side (ETH, USDG and the wrapped xStocks) of the Uniswap v3 and v4 liquidity locked forever by the inkcoming.fun launchpad lockers, computed from each locked position\'s liquidity, range and the pool price. Launched coins, markets quoted in other launched coins and uncollected fees are not counted. Uniswap also counts these pools.',
   doublecounted: true,
-  timetravel: false,
   start: '2026-08-23',
   ink: { tvl },
 }
