@@ -1,5 +1,7 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 
+const ETH_SENTINEL = '0xefefefefefefefefefefefefefefefefefefefef'
+
 const CONFIG = {
   ethereum: {
     eigenConfig: "0x20b70E4A1883b81429533FeD944d7957121c7CAB",
@@ -17,17 +19,21 @@ const abis = {
 }
 
 const tvl = async (api) => {
-  const { eigenConfig, eigenStaking, eigenBuffer, ethereum } = CONFIG[api.chain]
+  const { eigenConfig, eigenStaking, eigenBuffer, egETH, ethereum } = CONFIG[api.chain]
   const getSupportedAssetLists = await api.call({ abi: abis.getSupportedAssetList, target: eigenConfig })
   const assetsDistributions = await api.multiCall({ target: eigenStaking, calls: getSupportedAssetLists, abi: abis.getAssetDistributionData })
-  await api.sumTokens({ owner: eigenBuffer, tokens: getSupportedAssetLists.map(t => t.toLowerCase() === '0xefefefefefefefefefefefefefefefefefefefef' ? ethereum : t) })
+  const nonNativeAssets = getSupportedAssetLists.filter(t => t.toLowerCase() !== ETH_SENTINEL)
+  await api.sumTokens({ owner: eigenBuffer, tokens: nonNativeAssets })
   assetsDistributions.forEach(({ assetLyingInDepositPool, assetStakedInEigenLayer, assetLyingInNDCs, assetLyingInEWD }, i) => {
     const token = getSupportedAssetLists[i]
+    if (token.toLowerCase() === ETH_SENTINEL) return
     api.add(token, assetLyingInDepositPool)
     api.add(token, assetStakedInEigenLayer)
     api.add(token, assetLyingInNDCs)
     api.add(token, assetLyingInEWD)
   })
+  const egEthSupply = await api.call({ abi: 'uint256:totalSupply', target: egETH })
+  api.add(ethereum, egEthSupply)
 }
 
 module.exports = {
