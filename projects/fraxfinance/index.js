@@ -10,6 +10,10 @@ const T_3CRV = '0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490'
 
 const veFXS_StakingContract = "0xc8418aF6358FFddA74e09Ca9CC3Fe03Ca6aDC5b0";
 const INVESTOR_AMO = '0xb1748c79709f4ba2dd82834b8c82d4a505003f27'
+const WTGXX = '0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179'
+const USTB = '0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e'
+const WTGXX_START_BLOCK = 20750716
+const USTB_START_BLOCK = 18725909
 
 const POOL_STAKING_CONTRACTS = [
   "0xD875628B942f8970De3CcEaf6417005F68540d4f",
@@ -154,10 +158,13 @@ const ethereumTvl = async (api) => {
     addInvestorAMO(api, balances),
     addCvxFXSFRAX_BP(api, balances),
   ])
-  await sumTokens2({ balances, api, tokensAndOwners: [
-    ['0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179', '0x860cc723935fc9a15ff8b1a94237a711dfef7857'],  // WTGXX
-    ['0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e', '0x5fbAa3A3B489199338fbD85F7E3D444dc0504F33'], // USTB
-  ], })
+  const tokensAndOwners = []
+  if (api.block === undefined || api.block >= WTGXX_START_BLOCK)
+    tokensAndOwners.push([WTGXX, '0x860cc723935fc9a15ff8b1a94237a711dfef7857'])
+  if (api.block === undefined || api.block >= USTB_START_BLOCK)
+    tokensAndOwners.push([USTB, '0x5fbAa3A3B489199338fbD85F7E3D444dc0504F33'])
+  if (tokensAndOwners.length)
+    await sumTokens2({ balances, api, tokensAndOwners })
   return balances
 };
 
