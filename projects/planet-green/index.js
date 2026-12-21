@@ -9,6 +9,8 @@ const compoundTVL1 = compoundExports(
 const compoundTVL2 = compoundExports(
   '0x1e0C9D09F9995B95Ec4175aaA18b49f49f6165A3',
   '0x190354707Ad8221bE30bF5f097fa51C9b1EbdB29',
+  undefined,
+  { isInsolvent: true },
 )
 
 // node test.js projects/planet-green/index.js
@@ -16,9 +18,7 @@ module.exports = mergeExports([
 { bsc: {
   tvl: compoundTVL1.tvl
 }, },
-{ bsc: {
-  tvl: compoundTVL2.tvl
-}, },
+{ bsc: compoundTVL2, },
 ]);
 
 module.exports.methodology = methodology;
