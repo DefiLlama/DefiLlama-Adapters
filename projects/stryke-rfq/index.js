@@ -7,6 +7,10 @@ const sharedOwners = [
   '0x6f1285fd060259e535c8e7526009d5c6ae247024',
   '0x04fab9f0d0f18a8b88bc69b94fdd3d9132318bb9',
   '0x2913ba15456e0fc2007e565b33096ca083ed92e3',
+  // December 14, 2026 deployment: settlement, option positions and payouts.
+  '0xe0245376b4e172F65299914Bd004f0B3B0Da2878',
+  '0x1c1Fb93F285e356Ca51e194AD07aBAcb108b6020',
+  '0x0acd54994484a1f299D9df68f9DFD7b9783C7433',
 ]
 const robinhoodOwners = [
   ...sharedOwners,
