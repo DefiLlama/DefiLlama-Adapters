@@ -17,19 +17,13 @@ const btcOwnersOfCedefi = bitcoinAddressBook.avalonCedefi
 const getMetrics = async (api, borrowed) => {
   const { poolAddress, lfbtcAddress, usdtAddress } = config[api.chain]
   const marketData = await api.call({ abi: abi.getPoolManagerReserveInformation, target: poolAddress, });
-  // @note: no more count collateral on Ethereum, count collateral on Bitcoin instead
-  // const balanceOfCollateral = marketData.collateral;
-  const balanceOfDebt = marketData.debt;
   if (!borrowed) {
-    // pool balance of lfbtc
-    const balance = await api.call({  abi: 'erc20:balanceOf', target: config[api.chain].lfbtcAddress, params: poolAddress})
-    api.add(config[api.chain].lfbtcAddress, balance)
+    // pool collateral in lfbtc, tracked on the pool contract even when the tokens are bridged to another chain
+    api.add(lfbtcAddress, marketData.collateral)
   }
 
   if (borrowed)
-    api.add(usdtAddress, balanceOfDebt);
-  // else
-  //   api.add(lfbtcAddress, balanceOfCollateral);
+    api.add(usdtAddress, marketData.debt);
 }
 
 // Sui: the same CeDeFi pool in Move. Supplied FBTC goes straight to the treasury multisig and loans are sent from
