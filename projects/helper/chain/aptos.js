@@ -1,4 +1,5 @@
 const sdk = require('@defillama/sdk')
+const { PromisePool } = require('@supercharge/promise-pool')
 
 const coreTokensAll = require('../coreAssets.json')
 const { transformBalances } = require('../portedTokens')
@@ -133,10 +134,50 @@ const FA_BALANCES_QUERY = `query SumTokensFaBalances($owners: [String!]!, $token
   }
 }`
 
+const startOfTodayUtc = () => Math.floor(Date.now() / 86400000) * 86400
+
+// a coin type whose module does not exist at the requested ledger version (not deployed yet, or an
+// invalid entry) holds no balance there; the indexer returns no row for it, so treat it as zero
+const MISSING_COIN_MODULE = /\[400\].*Linker Error: Module .* doesn't exist/
+
+async function getBalanceAtVersion({ chain, account, coinType, ledgerVersion }) {
+  try {
+    return await aptos.getBalance({ chain, account, coinType, ledgerVersion })
+  } catch (e) {
+    if (MISSING_COIN_MODULE.test(String(e?.message))) return '0'
+    throw e
+  }
+}
+
+async function sumTokensAtTimestamp({ balances, owners, tokens, timestamp, chain }) {
+  const ledgerVersion = await aptos.getVersionAtTimestamp({ chain, timestamp })
+  const { errors } = await PromisePool
+    .withConcurrency(5)
+    .for(owners)
+    .process(async owner => {
+      for (const token of tokens) {
+        const amount = await getBalanceAtVersion({ chain, account: owner, coinType: token, ledgerVersion })
+        sdk.util.sumSingleBalance(balances, token, amount)
+      }
+    })
+  if (errors && errors.length) throw errors[0]
+}
+
 async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], tokens = [], api, chain = 'aptos' }) {
   if (api) chain = api.chain
   const uniqueOwners = getUniqueAddresses(owners, true)
   const validTokens = tokens.filter(token => !blacklistedTokens.includes(token));
+
+  // The indexer's `current_fungible_asset_balances` view only returns the latest state, so a run for
+  // a past timestamp reads every owner's balances at the ledger version of that timestamp instead.
+  let timestamp = api?.timestamp
+  if (timestamp instanceof Date) timestamp = Math.floor(timestamp.getTime() / 1000)
+  if (typeof timestamp === 'number' && timestamp > 1e12) timestamp = Math.floor(timestamp / 1000)
+  if (chain === 'aptos' && timestamp && timestamp < startOfTodayUtc()) {
+    if (!validTokens.length) return transformBalances(chain, balances)
+    await sumTokensAtTimestamp({ balances, owners: uniqueOwners, tokens: validTokens, timestamp, chain })
+    return transformBalances(chain, balances)
+  }
 
   // On aptos the indexer's `current_fungible_asset_balances` view returns balances for many owners in
   // a single query (asset_type is the coin type for coin-standard assets, matching the REST /balance result),
