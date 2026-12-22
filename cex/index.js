@@ -558,7 +558,8 @@ const configs = {
         "bc1q4pykf62w0qarhekwtj6kguwgt0a34dcwnmnjkg",
         "bc1qksqpyzu95ht96ldgyamrhghrfq4uz764hz4dqq",
         "bc1qzz6wf3x8ekphaq9dncw0z69qz4mzmmwfxvqlrq",
-        "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7"
+        "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7",
+        "bc1qm78vqumq0k6dmxy6ed0nwt0pmhpwpywpaly9s7",
       ]
     },
     bsc: {
