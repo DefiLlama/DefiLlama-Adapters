@@ -4522,6 +4522,18 @@ const configs = {
       owners: ['0xe0a9B8DeF6d85eb7D828f706635402334D564b0f', '0x8B059bF6cE7c279a5BfEc006F439Db1E5c4A924c'],
     },
   },
+  'treasury/octopad': {
+    ink: {
+      owners: [
+        '0x5FF3C207A5c1514c9738Cfc8f31c2b60dc8C3591', // OctopadTreasury2: Octopad's fee revenue
+        '0xf6B575Fa9562eA06B3D50133D1f1DF2E98941e9c', // OctopadTreasury (v1)
+        '0x9351b741f7A3E7C8b2cFc3838D36F81501734516', // OctoStockDrop: tokenized stocks for OCTO holders
+        '0xACd69c337D00446cAd3414E4D039683E96B0f162', // Octopad's airdrop vault (labelled on octopad.trade): treasury buys of OCTO for the airdrop
+      ],
+      tokens: [nullAddress, ADDRESSES.ink.WETH],
+      ownTokens: ['0x367bfCdB81580D338da4460c2E4C8A67E388A722'], // OCTO
+    },
+  },
   'treasury/omnipair': {
     solana: {
       owners: ["8s6Jdoh7tgUqmU3D2EmpNJHSvuN5U4NybpLAdsiMitwB"],
