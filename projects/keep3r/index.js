@@ -86,15 +86,37 @@ const registry = {
 const { staking } = require('../helper/staking');
 const { sumTokens2 } = require("../helper/unwrapLPs.js");
 
+const IB_TOKENS = Object.values(registry.ibTokens)
+
+async function getIbTokenPrices(api) {
+  return api.multiCall({
+    calls: IB_TOKENS.map((token) => ({ target: registry.FF_REGISTRY, params: [token] })),
+    abi: abis.priceRegistry,
+  })
+}
+
+function getIbTokenUSD(rawBalance, price) {
+  return (BigInt(rawBalance) * BigInt(price)) / (10n ** 30n)
+}
+
+function getRawIbTokenBalance(balances, token) {
+  const suffix = token.toLowerCase()
+  return Object.entries(balances)
+    .filter(([key]) => key.toLowerCase().endsWith(suffix))
+    .reduce((sum, [, value]) => sum + BigInt(value), 0n)
+}
+
 async function borrowed(api) {
-
   const cyTokens = Object.values(registry.cTokens);
-  const borrowed = await api.multiCall({ calls: cyTokens, abi: abis.totalBorrows, });
+  const borrowed = await api.multiCall({ calls: cyTokens, abi: abis.totalBorrows })
+  const prices = await getIbTokenPrices(api)
 
-  const ib = Object.values(registry.ibTokens);
-  for (const idx in borrowed) {
-    api.add(ib[idx], borrowed[idx])
+  let totalUSD = 0n
+  for (let i = 0; i < IB_TOKENS.length; i++) {
+    totalUSD += getIbTokenUSD(borrowed[i], prices[i])
   }
+  api.addUSDValue(Number(totalUSD) / 1e6)
+  return api.getBalances()
 }
 
 async function tvl(api) {
@@ -114,7 +136,7 @@ async function tvl(api) {
     registry.USDC_ibJPY_POOl,
     registry.USDC_ibGBP_POOL,
     registry.USDC_ibCHF_POOL,
-  ].concat(Object.values(registry.ibTokens))
+  ].concat(IB_TOKENS)
 
   await api.sumTokens({
     tokens, owners: [registry.YEARN_DEPLOYER, registry.BOND_TREASURY].concat(
@@ -124,7 +146,15 @@ async function tvl(api) {
   })
   await api.sumTokens({ tokens: Object.values(registry.Kp3rV2Klps), owner: registry.KP3RV2, })
   await api.sumTokens({ tokens: Object.values(registry.Kp3rV1Slps), owner: registry.KP3R, })
-  return sumTokens2({ api, resolveLP: true, })
+  const balances = await sumTokens2({ api, resolveLP: true, })
+  const prices = await getIbTokenPrices(api)
+  let totalUSD = 0n
+  for (let i = 0; i < IB_TOKENS.length; i++) {
+    totalUSD += getIbTokenUSD(getRawIbTokenBalance(balances, IB_TOKENS[i]), prices[i])
+  }
+  api.deleteTokens(IB_TOKENS)
+  api.addUSDValue(Number(totalUSD) / 1e6)
+  return api.getBalances()
 }
 
 module.exports = {
