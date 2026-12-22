@@ -1,6 +1,6 @@
 const { PublicKey } = require('@solana/web3.js');
 const { Program } = require("@project-serum/anchor");
-const { getConnection, getProvider, getTokenSupplies } = require('../helper/solana')
+const { getConnection, getProvider, getTokenSupplies, getTokenAccountBalances } = require('../helper/solana')
 
 async function tvl(api) {
 
@@ -26,6 +26,7 @@ async function tvl(api) {
   const idl = await Program.fetchIdl(programId, provider)
   const program = new Program(idl, programId, provider)
 
+  const vaultAtas = new Set()
   programAccounts.forEach(({ account, pubkey }, i) => {
     if(pubkey.toBase58() !== testVaultExclusion) {
       const { assets, strategies } = program.coder.accounts.decode(
@@ -33,19 +34,29 @@ async function tvl(api) {
         account.data
       );
       const assetMap = {}
-      assets.forEach(({assetId, mint }) => assetMap[assetId] = mint.toString())
+      assets.forEach(({assetId, mint, ata }) => {
+        assetMap[assetId] = mint.toString()
+        vaultAtas.add(ata.toString())
+      })
 
       strategies.forEach(i => {
         api.add(assetMap[i.assetId], i.balance.toString())
       })
     }
   })
+
+  if (vaultAtas.size) {
+    const idleBalances = await getTokenAccountBalances([...vaultAtas], { chain: api.chain })
+    for (const [mint, amount] of Object.entries(idleBalances)) {
+      api.add(mint, amount)
+    }
+  }
 }
 
 module.exports = {
   doublecounted: true,
   hallmarks: [["2026-04-01", "Drift hack"]],
   timetravel: false,
-  methodology: 'TVL calculated by calling the onchain state of the CRT Vault accounts, and tallying the balance of each strategy.',
+  methodology: 'TVL calculated by calling the onchain state of the CRT Vault accounts, and tallying the balance of each strategy plus idle token balances held in each vault ATA.',
   solana: { tvl },
 }
