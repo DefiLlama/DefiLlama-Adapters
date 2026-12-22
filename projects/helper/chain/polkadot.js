@@ -5,6 +5,9 @@ const { getEnv } = require('../env')
 
 const { substrate } = sdk.chains
 
+// Runs requested for a timestamp older than this are historical (backfill/refill) runs
+const HISTORICAL_THRESHOLD = 2 * 60 * 60
+
 // Polkadot moved account balances off the relay chain onto Asset Hub, so the relay
 // chain now reports 0 for accounts that still hold DOT. Query both and take the sum
 // so this keeps working either side of the migration. Kusama did the same migration.
@@ -15,6 +18,8 @@ const { substrate } = sdk.chains
 //   2. Parity's public Sidecar - keyless, but the relay-chain instance 429s under ~5 concurrent calls
 //   3. Subscan - 2 req/s per key and the key is shared by every CEX adapter in the run, so it 429s under load
 // RPC and Sidecar are shuffled per call so load alternates between them; Subscan is always last.
+// Historical runs (timestamp older than HISTORICAL_THRESHOLD) only use archived JSON-RPC state,
+// since Sidecar and Subscan report current balances.
 
 const configs = {
   polkadot: {
@@ -80,12 +85,27 @@ async function subscanPost(host, key) {
 
 function makeHelper(name) {
   const { decimals, geckoId, rpcChains, sidecarHosts, subscanHosts } = configs[name]
+  const blockHashCache = new Map()
+
+  // Block hash for `timestamp` on `chain`; cached for the life of the process so a
+  // historical run pays for the binary search once instead of once per owner.
+  async function getBlockHashAt(chain, timestamp) {
+    const key = `${chain}:${timestamp}`
+    if (!blockHashCache.has(key)) {
+      blockHashCache.set(
+        key,
+        substrate.getBlockAtTimestamp({ chain, timestamp }).then(({ hash }) => hash)
+      )
+    }
+    return blockHashCache.get(key)
+  }
 
   // ---- 1. raw storage read: System.Account free + reserved on both chains, in whole coins
-  async function getBalanceRpc(account) {
+  async function getBalanceRpc(account, timestamp) {
     let total = 0
     for (const chain of rpcChains) {
-      const { free, reserved } = await substrate.getSystemAccount({ chain, address: account })
+      const at = timestamp ? await getBlockHashAt(chain, timestamp) : undefined
+      const { free, reserved } = await substrate.getSystemAccount({ chain, address: account, at })
       total += Number(BigInt(free) + BigInt(reserved)) / decimals
     }
     return total
@@ -111,7 +131,9 @@ function makeHelper(name) {
     return total
   }
 
-  async function getBalance(account) {
+  async function getBalance(account, timestamp) {
+    if (timestamp) return getBalanceRpc(account, timestamp)
+
     const sources = [...shuffle([getBalanceRpc, getBalanceSidecar]), getBalanceSubscan]
     let lastError
     for (const source of sources) {
@@ -125,10 +147,13 @@ function makeHelper(name) {
     throw lastError
   }
 
-  async function sumTokens({ balances = {}, owners = [] }) {
+  async function sumTokens({ balances = {}, owners = [], api }) {
+    const timestamp = api?.timestamp && api.timestamp < Date.now() / 1000 - HISTORICAL_THRESHOLD
+      ? api.timestamp
+      : undefined
     let total = 0
     for (const owner of owners) {
-      const balance = await getBalance(owner)
+      const balance = await getBalance(owner, timestamp)
       total += balance
     }
     sdk.util.sumSingleBalance(balances, geckoId, total)
