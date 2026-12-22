@@ -941,6 +941,7 @@ module.exports = {
     "19EgVpboqNjortWyhJSDAGRvHDtduqiSfr",
     "19AtrEvJv7UY75tvWkXMxLUAYibxpZhFfN",
     "17PpCEuQUT7xxP1ocfhvFdwQyrB5dG1dQP",
+    "bc1qauuwm79lmmhyddqe0j5y3dd3t65k50ge003ssw",
   ],
   robinhood: [
     "bc1qprdf80adfz7aekh5nejjfrp3jksc8r929svpxk",
