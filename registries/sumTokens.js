@@ -2555,7 +2555,8 @@ const configs = {
       "owners": [
         "0x29469395eAf6f95920E59F858042f0e28D98a20B"
       ],
-      "resolveNFTs": true
+      "resolveNFTs": true,
+      "permitFailure": true
     },
   },
   "bob-fusion": {
