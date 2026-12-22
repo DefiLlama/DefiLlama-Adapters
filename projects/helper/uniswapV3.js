@@ -185,7 +185,7 @@ function uniV3Export(config) {
   return exports
 }
 
-function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 0, poolName = 'pools'}) {
+function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 0, poolName = 'pools', token0Field = 'token0', token1Field = 'token1' }) {
   return async (api) => {
     if (!name) throw new Error('name is required for uniV3GraphExport')
     const size = 1000
@@ -198,8 +198,8 @@ function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 
     query poolQuery($lastId: String, $block: Int) {
       pools(block: { number: $block } first:${size} where: {id_gt: $lastId totalValueLockedUSD_gt: ${minTVLUSD}}) {
         id
-        token0 { id }
-        token1 { id }
+        ${token0Field} { id }
+        ${token1Field} { id }
       }
     }
   `
@@ -207,14 +207,14 @@ function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 
     query poolQuery($lastId: String) {
       ${poolName}(first:${size} where: {id_gt: $lastId ${minTvlFilter}}) {
         id
-        token0 { id }
-        token1 { id }
+        ${token0Field} { id }
+        ${token1Field} { id }
       }
     }
   `
     // const graphQueryPaged = api.block ? graphQueryPagedWithBlock : graphQueryPagedWithoutBlock
     const pools  = await cachedGraphQuery(name, graphURL, graphQueryPagedWithoutBlock, { api, useBlock: false, fetchById: true, })
-    const ownerTokens = pools.map(i => [[i.token0.id, i.token1.id], i.id])
+    const ownerTokens = pools.map(i => [[i[token0Field].id, i[token1Field].id], i.id])
     await sumTokens2({ api, ownerTokens, blacklistedTokens })
   }
 }
