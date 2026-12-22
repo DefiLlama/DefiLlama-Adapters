@@ -28799,11 +28799,143 @@ const configs = {
     },
   },
   "txflow": {
-    "methodology": "Counts tokens held in the TxFlow system wallet on Arbitrum.",
-    "arbitrum": {
-      "owner": "0xcde3f99bcb4c91e19124e41730489eaefec24565",
+    "methodology": "Counts tokens held in the TxFlow system wallets across supported chains and USDC in the Arbitrum Bridge2 deposit contract.",
+    "ethereum": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
       "tokens": [
-        ADDRESSES.arbitrum.USDC_CIRCLE
+        ADDRESSES.null,
+        ADDRESSES.ethereum.USDC,
+        ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.WETH,
+        ADDRESSES.ethereum.WBTC
+      ]
+    },
+    "arbitrum": {
+      "owners": [
+        "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C"
+      ],
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.arbitrum.USDC_CIRCLE,
+        ADDRESSES.arbitrum.USDC,
+        ADDRESSES.arbitrum.USDT,
+        ADDRESSES.arbitrum.ARB,
+        ADDRESSES.arbitrum.WETH,
+        ADDRESSES.arbitrum.WBTC
+      ],
+      "tokensAndOwners": [
+        [
+          ADDRESSES.arbitrum.USDC_CIRCLE,
+          "0xcDE3F99bCB4c91e19124e41730489EAeFEc24565"
+        ]
+      ]
+    },
+    "base": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.base.USDC,
+        ADDRESSES.base.USDT,
+        ADDRESSES.base.WETH,
+        ADDRESSES.base.cbBTC
+      ]
+    },
+    "optimism": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.optimism.OP,
+        ADDRESSES.optimism.USDC_CIRCLE,
+        ADDRESSES.optimism.USDC,
+        ADDRESSES.optimism.USDT,
+        ADDRESSES.optimism.WETH,
+        ADDRESSES.optimism.WBTC
+      ]
+    },
+    "polygon": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.polygon.USDC_CIRCLE,
+        ADDRESSES.polygon.USDC,
+        ADDRESSES.polygon.USDT,
+        ADDRESSES.polygon.WETH,
+        ADDRESSES.polygon.WBTC
+      ]
+    },
+    "avax": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.avax.USDC,
+        ADDRESSES.avax.USDt,
+        ADDRESSES.avax.WAVAX,
+        ADDRESSES.avax.BTC_b,
+        ADDRESSES.avax.WBTC_e
+      ]
+    },
+    "bsc": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.bsc.USDC,
+        ADDRESSES.bsc.USDT,
+        ADDRESSES.bsc.WBNB,
+        ADDRESSES.bsc.ETH,
+        ADDRESSES.bsc.BTCB
+      ]
+    },
+    "hyperliquid": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.hyperliquid.USDC,
+        ADDRESSES.hyperliquid.USDT0,
+        ADDRESSES.hyperliquid.WHYPE
+      ]
+    },
+    "solana": {
+      "owner": "2uHDYBQHwSPAUKYNDViVhaeAfBjtjB6HNAh4nUU6LfGB"
+    },
+    "bitcoin": {
+      "owners": [
+        "bc1qnmqfwvem40lf7fzcyqgh0km6863hex9583q82n"
+      ]
+    },
+    "doge": {
+      "owners": [
+        "D7Mg9qeBVVb8xmv2xodWrN79no5ofk3dZN"
+      ]
+    },
+    "ripple": {
+      "owners": [
+        "rKo5afM8nfeUZo5wrymx2koxEUgSJh5CoB"
+      ]
+    },
+    "sui": {
+      "owners": [
+        "0xd226f479b02cb6655363d4673a38f574ed89038d1ffdbe42e399e2c0b2749e72"
+      ]
+    },
+    "aptos": {
+      "owners": [
+        "0x1a7d459b5e13c3000ff5e575b217ebd4c6a5a2e90ce574e26a8ed79b216708bf"
+      ],
+      "tokens": [
+        ADDRESSES.aptos.APT,
+        ADDRESSES.aptos.USDC_3,
+        ADDRESSES.aptos.USDC,
+        ADDRESSES.aptos.USDT,
+        ADDRESSES.aptos.USDt
+      ]
+    },
+    "tron": {
+      "owner": "TN7nPo2AZLceG2tTKTP5tm4BcgQ7GrdWiK",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.tron.USDT,
+        ADDRESSES.tron.USDC,
+        ADDRESSES.tron.WTRX
       ]
     },
   },
