@@ -547,7 +547,18 @@ const configs = {
       owners: [
         "bc1qfpeps3wcmzk422hvm5jeq5lelnqlzznjwyfy69",
         "37biYvTEcBVMoR1NGkPTGvHUuLTrzcLpiv",
-        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7"
+        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7",
+        "bc1qyna5zfcvdptuz69jylpdprslu2cv8hlwgaz9d3",
+        "bc1qdwtwp2mqjzrqhjz836eeuksj4t7m3kh3lt5qhj",
+        "bc1q4w2krmj2hdy0lvd4s7am28uc9m07xe4k09ssz2",
+        "bc1q2mxgw09mcc6ypupkmlgk3jtkwfye6vlq7da5v2",
+        "bc1q9hsph3w7ttjfatp2pnqjqrzxqdtna5pdu57pd2",
+        "bc1q50yfyplglam9830u4yk2tm6fq236fwfls5eu2z",
+        "bc1q7h3zhfqa64zm06f3xplaw8ul6389gkhksf8nnj",
+        "bc1q4pykf62w0qarhekwtj6kguwgt0a34dcwnmnjkg",
+        "bc1qksqpyzu95ht96ldgyamrhghrfq4uz764hz4dqq",
+        "bc1qzz6wf3x8ekphaq9dncw0z69qz4mzmmwfxvqlrq",
+        "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7"
       ]
     },
     bsc: {
