@@ -18,15 +18,14 @@
  */
 
 const axios = require("axios");
-const { getApplicationAddress } = require("../helper/chain/algorandUtils/address");
+const { getApplicationAddress, lookupAccountByID } = require("../helper/chain/algorand");
 
 const SCALE    = BigInt("1000000000000000000"); // 1e18
 const API_BASE = "https://dorkfi-api.nautilus.sh";
 const NETWORK  = { algorand: "algorand-mainnet", voi: "voi-mainnet" };
 
 const INDEXER_URL = {
-  algorand: "https://mainnet-idx.algonode.cloud",
-  voi:      "https://mainnet-idx.voi.nodely.dev",
+  voi: "https://mainnet-idx.voi.nodely.dev",
 };
 
 // ARC-200 market IDs on Voi: underlying tokens are not visible in account.assets.
@@ -63,21 +62,42 @@ function isTransientReadError(e) {
   return !status || status === 429 || status >= 500;
 }
 
+const accountCache = new Map();
+
 async function lookupAccount(chain, address) {
-  const url = `${INDEXER_URL[chain]}/v2/accounts/${address}`;
-  let lastError;
-  for (let attempt = 1; attempt <= INDEXER_MAX_ATTEMPTS; attempt++) {
-    try {
-      const { data } = await axios.get(url, { timeout: 45000 });
-      if (!data?.account) throw new Error(`DorkFi indexer returned no account for ${address}`);
-      return data.account;
-    } catch (e) {
-      lastError = e;
-      if (attempt === INDEXER_MAX_ATTEMPTS || !isTransientReadError(e)) throw e;
-      await new Promise((resolve) => setTimeout(resolve, INDEXER_RETRY_DELAY_MS * attempt));
+  const cacheKey = `${chain}:${address}`;
+  if (accountCache.has(cacheKey)) return accountCache.get(cacheKey);
+
+  const promise = (async () => {
+    if (chain === "algorand") {
+      const { account } = await lookupAccountByID(address);
+      if (!account) throw new Error(`DorkFi indexer returned no account for ${address}`);
+      return account;
     }
+
+    const url = `${INDEXER_URL[chain]}/v2/accounts/${address}`;
+    let lastError;
+    for (let attempt = 1; attempt <= INDEXER_MAX_ATTEMPTS; attempt++) {
+      try {
+        const { data } = await axios.get(url, { timeout: 45000 });
+        if (!data?.account) throw new Error(`DorkFi indexer returned no account for ${address}`);
+        return data.account;
+      } catch (e) {
+        lastError = e;
+        if (attempt === INDEXER_MAX_ATTEMPTS || !isTransientReadError(e)) throw e;
+        await new Promise((resolve) => setTimeout(resolve, INDEXER_RETRY_DELAY_MS * attempt));
+      }
+    }
+    throw lastError;
+  })();
+
+  accountCache.set(cacheKey, promise);
+  try {
+    return await promise;
+  } catch (e) {
+    accountCache.delete(cacheKey);
+    throw e;
   }
-  throw lastError;
 }
 
 // ── Token identification ──────────────────────────────────────────────────────
@@ -160,28 +180,26 @@ function makeTvl(chain) {
       fetchAnalyticsTVL(chain),
     ]);
 
-    await Promise.all(
-      dedup(markets).map(async (market) => {
-        const addr = getApplicationAddress(market.marketId);
-        let account;
-        try {
-          account = await lookupAccount(chain, addr);
-        } catch (e) {
-          throw new Error(`dorkfi: failed to read market ${market.appId}:${market.marketId} on ${chain}: ${e.message}`, { cause: e });
-        }
-        const token = identifyUnderlying(market, account);
+    for (const market of dedup(markets)) {
+      const addr = getApplicationAddress(market.marketId);
+      let account;
+      try {
+        account = await lookupAccount(chain, addr);
+      } catch (e) {
+        throw new Error(`dorkfi: failed to read market ${market.appId}:${market.marketId} on ${chain}: ${e.message}`, { cause: e });
+      }
+      const token = identifyUnderlying(market, account);
 
-        if (token.kind === "native") {
-          api.add("1", token.nativeNet);
-        } else if (token.kind === "asa") {
-          api.add(String(token.asaId), token.asaAmount);
-        } else {
-          // ARC-200 fallback — use DorkFi API's pre-computed USD value
-          const usd = tvlMap[`${market.appId}:${market.marketId}`] || 0;
-          if (usd > 0) api.addUSDValue(usd);
-        }
-      })
-    );
+      if (token.kind === "native") {
+        api.add("1", token.nativeNet);
+      } else if (token.kind === "asa") {
+        api.add(String(token.asaId), token.asaAmount);
+      } else {
+        // ARC-200 fallback — use DorkFi API's pre-computed USD value
+        const usd = tvlMap[`${market.appId}:${market.marketId}`] || 0;
+        if (usd > 0) api.addUSDValue(usd);
+      }
+    }
   };
 }
 
@@ -198,35 +216,29 @@ function makeBorrowed(chain) {
       return Number(borrowAmt) * Number(priceRaw) / 1e30;
     }
 
-    await Promise.all(
-      dedup(markets).map(async (market) => {
-        const borrowAmt = actualAmount(market.totalScaledBorrows, market.borrowIndex);
-        if (borrowAmt === 0n) return;
+    for (const market of dedup(markets)) {
+      const borrowAmt = actualAmount(market.totalScaledBorrows, market.borrowIndex);
+      if (borrowAmt === 0n) continue;
 
-        try {
-          const addr    = getApplicationAddress(market.marketId);
-          const account = await lookupAccount(chain, addr);
-          const token   = identifyUnderlying(market, account);
+      const addr = getApplicationAddress(market.marketId);
+      let account;
+      try {
+        account = await lookupAccount(chain, addr);
+      } catch (e) {
+        throw new Error(`dorkfi: failed to read borrow market ${market.appId}:${market.marketId} on ${chain}: ${e.message}`, { cause: e });
+      }
+      const token = identifyUnderlying(market, account);
 
-          if (token.kind === "native") {
-            api.add("1", borrowAmt.toString());
-          } else if (token.kind === "asa") {
-            api.add(String(token.asaId), borrowAmt.toString());
-          } else {
-            // ARC-200 fallback — compute borrow USD from API price oracle
-            const usd = borrowUsdFromPrice(borrowAmt, market.price);
-            if (usd > 0) api.addUSDValue(usd);
-          }
-        } catch (e) {
-          const status = e?.response?.status;
-          if (!status || status >= 500 || status === 404 || status === 429) {
-            console.error(`dorkfi: skipping borrow for market ${market.appId}:${market.marketId} — ${e.message}`);
-          } else {
-            throw e;
-          }
-        }
-      })
-    );
+      if (token.kind === "native") {
+        api.add("1", borrowAmt.toString());
+      } else if (token.kind === "asa") {
+        api.add(String(token.asaId), borrowAmt.toString());
+      } else {
+        // ARC-200 fallback — compute borrow USD from API price oracle
+        const usd = borrowUsdFromPrice(borrowAmt, market.price);
+        if (usd > 0) api.addUSDValue(usd);
+      }
+    }
   };
 }
 
