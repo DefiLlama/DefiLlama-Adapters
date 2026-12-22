@@ -13,50 +13,79 @@ const OWN_ADDRESS_OFFSET = 13
 const BASE_MINT_OFFSET = 53
 const DEPOSITS_OFFSET = 149
 const RESCAN_INTERVAL = 24 * 3600
+const SHARD_COUNT = 256
+// The runner kills the adapter after 20 minutes, so a run stops starting new scans well before that.
+const SCAN_BUDGET_MS = 13 * 60 * 1000
+const CHECKPOINT_INTERVAL_MS = 60 * 1000
 
 // The program has 750k markets and only ~1k of them hold deposits. Pulling all of them in one getProgramAccounts
 // call is a ~120MB response that the rpc cannot produce within the 300s fetch timeout ("fetch failed" on every run).
-// So the scan is split by the first byte of the market address (256 small responses), done once a day, and only
-// keeps the markets that hold something: those are then read by address on every run.
-async function findMarketsWithDeposits() {
+// So the scan is split by the first byte of the market address (256 small responses) and only keeps the markets that
+// hold something: those are then read by address on every run.
+// One shard takes ~15s on the production rpc, so the 256 of them do not fit in a run (it was killed at 20 minutes with
+// 74 requests done, and nothing kept). Each shard's result is therefore stored as soon as it is known, and a run scans
+// as many shards as fit in its budget: the ones never scanned first, then the ones scanned longest ago, each at most
+// once a day. A shard that fails is simply scanned again by a later run.
+async function scanShards(shards, save) {
   const connection = getConnection()
   const programId = new PublicKey(PROGRAM_ID)
-  const markets = []
+  const now = Math.floor(Date.now() / 1000)
+  const due = [...Array(SHARD_COUNT).keys()]
+    .filter(shard => !shards[shard] || now - shards[shard].scannedAt > RESCAN_INTERVAL)
+    .sort((a, b) => (shards[a]?.scannedAt ?? 0) - (shards[b]?.scannedAt ?? 0))
+  const start = Date.now()
+  let lastCheckpoint = start
+  let scanned = 0
+  let lastError
+
   await sdk.util.runInPromisePool({
-    items: [...Array(256).keys()],
+    items: due,
     concurrency: 3,
-    processor: async (firstByte) => {
-      const accounts = await connection.getProgramAccounts(programId, {
-        filters: [
-          { dataSize: MARKET_SIZE },
-          { memcmp: { offset: OWN_ADDRESS_OFFSET, bytes: sdk.chains.svm.base58Encode(Uint8Array.from([firstByte])) } },
-        ],
-        dataSlice: { offset: DEPOSITS_OFFSET, length: 64 },
-      })
+    processor: async (shard) => {
+      if (Date.now() - start > SCAN_BUDGET_MS) return
+      let accounts
+      try {
+        accounts = await connection.getProgramAccounts(programId, {
+          filters: [
+            { dataSize: MARKET_SIZE },
+            { memcmp: { offset: OWN_ADDRESS_OFFSET, bytes: sdk.chains.svm.base58Encode(Uint8Array.from([shard])) } },
+          ],
+          dataSlice: { offset: DEPOSITS_OFFSET, length: 64 },
+        })
+      } catch (e) {
+        lastError = e
+        return
+      }
+      const markets = []
       for (const { pubkey, account: { data } } of accounts) {
         const total = data.readBigUInt64LE(0) + data.readBigUInt64LE(8) + data.readBigUInt64LE(48) + data.readBigUInt64LE(56)
         if (total > 0n) markets.push(pubkey.toBase58())
       }
+      shards[shard] = { scannedAt: Math.floor(Date.now() / 1000), markets }
+      scanned++
+      if (Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
+        lastCheckpoint = Date.now()
+        await save()
+      }
     },
   })
-  return markets
+  if (scanned) await save()
+  sdk.log(`openbook: scanned ${scanned} of ${due.length} due shards`)
+  return { scanned, lastError }
 }
 
 async function tvl(api) {
   const cache = await getCache(CACHE_NAME, api.chain)
-  const now = Math.floor(Date.now() / 1000)
-  let markets = cache.markets ?? []
+  const shards = cache.shards ?? {}
+  const { scanned, lastError } = await scanShards(shards, () => setCache(CACHE_NAME, api.chain, { shards }))
 
-  if (!markets.length || !cache.lastScan || now - cache.lastScan > RESCAN_INTERVAL) {
-    try {
-      markets = await findMarketsWithDeposits()
-      await setCache(CACHE_NAME, api.chain, { lastScan: now, markets })
-    } catch (e) {
-      // a failed rescan only delays picking up newly funded markets, the known ones are still read below
-      if (!markets.length) throw e
-      sdk.log('openbook: market rescan failed, using the cached market list', e?.message ?? e)
-    }
+  // a market list with shards missing would report part of the tvl as if it were all of it
+  const known = Object.keys(shards).length
+  if (known < SHARD_COUNT) {
+    if (!scanned && lastError) throw lastError
+    throw new Error(`openbook: first scan of the markets is still in progress (${known}/${SHARD_COUNT} shards done), tvl is reported once it completes`)
   }
+  const markets = Object.values(shards).flatMap(shard => shard.markets)
   sdk.log('#markets with deposits', markets.length)
 
   const infos = await sdk.chains.svm.getAccounts({ chain: api.chain, accounts: markets, dataSlice: { offset: BASE_MINT_OFFSET, length: 160 }, chunkSize: 99, concurrency: 1 })
