@@ -753,6 +753,13 @@ const uniV3Configs = {
       permitFailure: true, // pools with hyperliquid pseudo-token addresses (0x333..., 0xccc...) revert balanceOf
     },
   },
+  'hyperswap-v3': {
+    methodology: 'Counts the token balances held by every HyperSwap V3 concentrated-liquidity pool on Hyperliquid. Pools are discovered from PoolCreated events emitted by the HyperSwap V3 factory',
+    hyperliquid: {
+      factory: '0xB1c0fa0B789320044A6F623cFe5eBda9562602E3',
+      fromBlock: 15337,
+    },
+  },
   'icecreamswap-v3': {
     core: {
       factory: '0xa8a3AAD4f592b7f30d6514ee9A863A4cEFF6531D',
