@@ -1,6 +1,9 @@
 {
   "null": "0x0000000000000000000000000000000000000000",
   "GAS_TOKEN_2": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "0g": {
+    "W0G": "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c"
+  },
   "ethereum": {
     "BTC_b": "0xB0F70C0bD6FD87dbEb7C10dC692a2a6106817072",
     "WETH": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
