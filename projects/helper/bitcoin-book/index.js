@@ -976,6 +976,8 @@ module.exports = {
     "bc1qqdme8aca3xrpuy6y5nn2rxpyqwsm52sy89pup5",
     "bc1q6ln9rpknwmvaur2qrfeqztz7kjz003kzr3h30n",
     "bc1qzzr6f2yh649nytecxt8z9nlex0nxrkxletelf0eqdf56tfuzn3wshthqg9",
+    "bc1q6qy9na6gqx44kpfdhn586hdecuzxa53snyurq4",
+    "bc1quvvgsuyky3lccuhdwte0jyq7d0d7lvmkrv7p7u",
   ],
   indiaCovid: ["bc1q220k2449fau0pxu9hfn28q3w4k99ep9hwsa5fa"],
   wooCEX: [
