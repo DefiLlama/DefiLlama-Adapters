@@ -90,6 +90,51 @@ async function call({ target, abi, params = [], rawStack = false, }) {
   return stack
 }
 
+// Historical state at a masterchain block (Toncenter v2 `seqno` queries)
+async function getBlockAtTimestamp({ timestamp }) {
+  const { number } = await ton.getBlockAtTimestamp({ timestamp })
+  return number
+}
+
+async function getTonBalanceAt({ address, block }) {
+  const res = await ton.toncenterGet({
+    path: 'getAddressBalance',
+    params: { address, seqno: block, archival: true },
+    version: 2,
+  })
+  if (!res?.ok || res?.result === undefined)
+    throw new Error(`toncenter getAddressBalance failed for ${address} at block ${block}`)
+  return String(res.result)
+}
+
+async function getJettonBalanceAt({ wallet, block }) {
+  const res = await ton.toncenterPost({
+    path: 'runGetMethod',
+    body: { address: wallet, method: 'get_wallet_data', stack: [], seqno: block },
+    version: 2,
+  })
+  if (!res?.ok || res?.result?.exit_code !== 0)
+    return '0'
+  const stack = res.result.stack
+  if (!stack?.length || stack[0][0] !== 'num')
+    return '0'
+  return ton.decodeStackItem(stack[0]).toString()
+}
+
+async function callAtBlock({ target, abi, params = [], block }) {
+  const res = await ton.toncenterPost({
+    path: 'runGetMethod',
+    body: { address: target, method: abi, stack: params, seqno: block },
+    version: 2,
+  })
+  if (!res?.ok || res?.result?.exit_code !== 0) {
+    const err = new Error(`Expected a zero exit code, but got ${res?.result?.exit_code} (${abi} on ${target})`)
+    err.exitCode = res?.result?.exit_code ?? 'not_ok'
+    throw err
+  }
+  return res.result.stack.map(ton.decodeStackItem)
+}
+
 async function addJettonBalances({ api, jettonAddress, addresses, chunkSize = 399, sleepMs = 3000, forceSleep = false }) {
   api.log('Fetching Jetton balances', { jettonAddress, addresses: addresses.length })
   const chunks = sliceIntoChunks(addresses, chunkSize)
@@ -163,6 +208,10 @@ module.exports = {
   sumTokens,
   sumTokensExport,
   call,
+  callAtBlock,
+  getBlockAtTimestamp,
+  getJettonBalanceAt,
+  getTonBalanceAt,
   getJettonBalances,
   getJettonsInfo,
   rateLimited,
