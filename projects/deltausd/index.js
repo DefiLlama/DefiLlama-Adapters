@@ -3,7 +3,7 @@ const { sumTokens2 } = require('../helper/unwrapLPs')
 
 // DeltaUSD strategy/reserve wallet (receives USDT from the dUSD owner on BSC)
 const owner = '0x12edd10a11fd9c94f9ac1b085a627f3745730899'
-// Additional X Layer Aave account identified by the operator as dUSD backing
+// Additional X Layer reserve account identified by the operator as dUSD backing
 const xlayerAaveOwner = '0xacc5b404eb5b31728e225040830162a9482a81f9'
 const dUSD = '0x1851302297e318d658829fd94b89d5ae6528cb9e' // dUSD token, also the mint/redeem contract
 const operator = '0x929c98a6e23721f379b5e27cc694744a2b6d46c2' // dUSD owner
@@ -24,6 +24,7 @@ const aaveDataProviders = {
 const MORPHO = '0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb'
 const morphoMarket = '0x2ea32f6f734f87db12a3b72cfe2b7381837f115411eb57171f672e2d03ed7cf7' // SOL loan / JitoSOL collateral
 const morphoUsdcVault = '0x36cfe1568461e499391ef0a555300f1ae2da2439' // Api3 dCOMP USDC vault shares on Ethereum
+const xlayerMorphoUsdcVault = '0x11e6541c8dc39a35d3be13d8a13bb72c654468f7' // Saturn USDC vault on X Layer
 
 const aeroPool = '0xf634058dc94e6bf8e828e27621320c423bc8b18e'
 const aeroGauge = '0xd424ba8ca9d4e278753de76651a0095451e65cd1'
@@ -92,6 +93,13 @@ async function base(api) {
 async function xlayer(api) {
   const tokens = await addAave(api)
   await addAave(api, xlayerAaveOwner)
+
+  // Saturn USDC (Morpho Vault V2): convert the reserve account's shares into underlying assets.
+  const shares = await api.call({ target: xlayerMorphoUsdcVault, abi: 'erc20:balanceOf', params: xlayerAaveOwner })
+  const asset = await api.call({ target: xlayerMorphoUsdcVault, abi: 'address:asset' })
+  const assets = await api.call({ target: xlayerMorphoUsdcVault, abi: 'function convertToAssets(uint256) view returns (uint256)', params: shares })
+  api.add(asset, assets)
+
   return sumTokens2({ api, owner, tokens: [...tokens, ADDRESSES.null] })
 }
 
