@@ -1,6 +1,6 @@
 const { trySumTokens } = require("../helper/chain/cardano");
 const { getConfig } = require("../helper/cache");
-const { get } = require("../helper/http");
+const { get, post } = require("../helper/http");
 const poolAddressesURL = "https://surflending.org/api/getPoolAddresses";
 
 // --- minimal bech32 encoder (BIP173) ---
@@ -73,9 +73,48 @@ async function tvl() {
   return trySumTokens({ owners });
 }
 
+// Active pool NFTs from the Surf fee adapter. Refresh on market creation or retirement.
+// Read principal from the Cardano pool datum, excluding reserves and accrued interest.
+const markets = require("./markets.json");
+
+async function borrowed(api) {
+  const rows = await post("https://api.koios.rest/api/v1/address_utxos", {
+    _addresses: markets.map(m => m.address),
+    _extended: true,
+  });
+  for (const { unit, borrowed } of readBalances(rows)) {
+    if (borrowed) api.add(unit, borrowed);
+  }
+}
+
+function readBalances(rows) {
+  return markets.map(({ poolId, address, nft, unit }) => {
+    const matches = rows.filter(row => row.address === address &&
+      row.asset_list?.some(a => a.policy_id + a.asset_name === nft && a.quantity === "1"));
+    if (matches.length !== 1) throw new Error("Surf Lending: missing or duplicate pool " + poolId);
+    const row = matches[0];
+    const datum = row.inline_datum.value;
+    const [ref, supply, debt, reserve, shares] = datum.fields;
+    const [hash, index] = ref.fields;
+    if (datum.constructor !== 0 || datum.fields.length !== 5 || ref.constructor !== 0 ||
+        ref.fields.length !== 2 || hash.bytes + ":" + index.int !== poolId ||
+        ![supply, debt, reserve, shares].every(x => Number.isSafeInteger(x.int) && x.int >= 0) ||
+        debt.int > supply.int)
+      throw new Error("Surf Lending: invalid pool datum " + poolId);
+
+    // ADA pools carry an extra 2 ADA in the script output.
+    const held = unit === "lovelace" ? BigInt(row.value) - 2000000n :
+      BigInt(row.asset_list.find(a => a.policy_id + a.asset_name === unit)?.quantity ?? "0");
+    if (held !== BigInt(supply.int) - BigInt(debt.int) + BigInt(reserve.int))
+      throw new Error("Surf Lending: inconsistent pool balance " + poolId);
+    return { poolId, unit, supplied: supply.int, borrowed: debt.int };
+  });
+}
+
 module.exports = {
   timetravel: false,
   cardano: {
     tvl,
+    borrowed,
   },
 };
