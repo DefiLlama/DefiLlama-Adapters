@@ -34,16 +34,18 @@ const getMetrics = async (api, borrowed) => {
 
 // Sui: the same CeDeFi pool in Move. Supplied FBTC goes straight to the treasury multisig and loans are sent from
 // the admin's own USDT, so the pool contract itself holds no coins.
+// Collateral bridged out of the Ethereum pool lands at bridgeRecipient, which funds the treasury when supplied.
 const suiConfig = {
   accessConfig: '0x366a6d8763663b4db63e83bedd047676edac4476f7b47ba795df1cba3975177f', // names the treasury
   reserve: '0x2683a2f662d6d7416e19eb24eca2dd23fe79c36c076a3374fe9f6ca1b670739e', // PoolManagerReserveInformation
   fbtc: '0xb3bf4bf56eec2d32e31fabc7547357002305e4244cc9a81f8f56ae6e6b431ee4::locked_fbtc::LOCKED_FBTC',
   usdt: ADDRESSES.sui.suiUSDT,
+  bridgeRecipient: '0xe02cf78a3dadd12acca826be3413db04812399f647784a7d440b5eee7b9de3ff',
 }
 
 const suiTvl = async (api) => {
   const accessConfig = await sui.getObject(suiConfig.accessConfig)
-  return sui.sumTokens({ owners: [accessConfig.fields.treasury], tokens: [suiConfig.fbtc], api })
+  return sui.sumTokens({ owners: [accessConfig.fields.treasury, suiConfig.bridgeRecipient], tokens: [suiConfig.fbtc], api })
 }
 
 const suiBorrowed = async (api) => {
