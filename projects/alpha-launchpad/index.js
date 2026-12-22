@@ -17,6 +17,10 @@ const config = {
   polygon: { factory: '0xB2Aa70bF167AEc63DBC49f14F12d4301E5a3c2A8', fromBlock: 97230966 },
   optimism: { factory: '0xB2Aa70bF167AEc63DBC49f14F12d4301E5a3c2A8', fromBlock: 159550833 },
   unichain: { factory: '0xB2Aa70bF167AEc63DBC49f14F12d4301E5a3c2A8', fromBlock: 63952253 },
+  ink: { factory: '0x486dF81e026826455fD783C56AaAceD86CD4CC50', fromBlock: 64101293 },
+  hyperliquid: { factory: '0x2b55caaee5975d448EF2BfcCCD742c4a4cD160F2', fromBlock: 54244620 },
+  elysium: { factory: '0xB2Aa70bF167AEc63DBC49f14F12d4301E5a3c2A8', fromBlock: 27042702 },
+  xlayer: { factory: '0xB2Aa70bF167AEc63DBC49f14F12d4301E5a3c2A8', fromBlock: 78987991 },
 }
 
 async function tvl(api) {
