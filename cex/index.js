@@ -909,7 +909,8 @@ const configs = {
         "0xbf2d58698a8a215f868cf24baba360c77266b466",
         "0x3864d8f360ba98212a2eddf05a357599f25196c1",
         "0xb840fe2b3fd8f75275240c671d6ec659e4c9a500",
-        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011"
+        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011",
+        "0xfb30ed3485b30303965fcbac84d6e7bf239e75f7"
       ]
     },
     bitcoin: "coinw",
