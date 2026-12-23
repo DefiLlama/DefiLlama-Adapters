@@ -57,7 +57,7 @@ const loopLenders = {
     ],
     loopCollaterals: [
       '0xf90E63079D97a0A1f479b2b168457F420CAFf6ba', // spUSDC (Spark Savings USDC)
-      '0x79fa5824C20a769639d5F80A0B16ad29fF226Dfc', // spUSDG (Spark Savings USDG)
+      // '0x79fa5824C20a769639d5F80A0B16ad29fF226Dfc', // spUSDG (Spark Savings USDG)
     ],
   }],
 }
