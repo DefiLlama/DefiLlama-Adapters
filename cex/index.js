@@ -910,7 +910,16 @@ const configs = {
         "0x3864d8f360ba98212a2eddf05a357599f25196c1",
         "0xb840fe2b3fd8f75275240c671d6ec659e4c9a500",
         "0xe48a4e20be4ea888748c56bdcb632d960cbfb011",
-        "0xfb30ed3485b30303965fcbac84d6e7bf239e75f7"
+        "0xfb30ed3485b30303965fcbac84d6e7bf239e75f7",
+        // added on 2026-12-23, listed on https://coinmarketcap.com/exchanges/coinw/
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
+      ]
+    },
+    bsc: {
+      owners: [
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
       ]
     },
     bitcoin: "coinw",
@@ -919,7 +928,14 @@ const configs = {
         "TEdzoWmVaKnSjvbY33FNjkGogo5xKUkSRD",
         "TXWmdMZkLA45WPiKqTMeLvcHPeZSj1npdp",
         "TRg92o9H1T7m5beDvTzqGYJ1CLoyEnjUpB",
-        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3"
+        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3",
+        "TTJSNyNUDEfxksaEGjN5hgQsvXSeHvK8Re",
+        "TYiKHAkjs2PR91aRcTVmSKT4orzVt4KZvV"
+      ]
+    },
+    doge: {
+      owners: [
+        "DK4ov8uQFQDKfU8vFTz8FWiEFRg38vkVYP"
       ]
     }
   },
