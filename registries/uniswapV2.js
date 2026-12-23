@@ -1872,6 +1872,9 @@ const uniV2Configs = {
   'silkswap': {
     ftn: '0xd0c5d23290d63e06a0c4b87f14bd2f7aa551a895',
   },
+  'signoswap': {
+    polygon: '0x0a7F2c973A3d4f26abE9375F4dCDd862ff33e0EE',
+  },
   'skullswap': {
     fantom: '0x67BDF64a26A6B08f003580873448346c1C8bA93c',
   },
