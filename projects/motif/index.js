@@ -17,6 +17,7 @@ async function tvl(api) {
 }
 
 module.exports = {
+  doublecounted: true,
   methodology: 'Pair asset (ETH or an approved ERC-20) held in the Uniswap v4 pools of tokens launched on Motif. The launched tokens themselves are not counted.',
   start: '2026-12-22',
   ink: { tvl },
