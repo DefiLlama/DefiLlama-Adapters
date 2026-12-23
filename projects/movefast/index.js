@@ -1,8 +1,5 @@
 const ADDRESSES = require('../helper/coreAssets.json')
-const { GraphQLClient } = require("graphql-request");
-const { getResources } = require("../helper/chain/aptos");
-
-const graphQLClient = new GraphQLClient("https://api.mainnet.aptoslabs.com/v1/graphql");
+const { getResources, indexerQuery } = require("../helper/chain/aptos");
 
 // every MoveFast launch is a sticky object created under 0xdead, so the creator
 // address is what identifies the set of pools without a hardcoded token list
@@ -31,7 +28,7 @@ async function launchedTokens() {
   const limit = 100;
   const tokens = [];
   for (let offset = 0; ; offset += limit) {
-    const { fungible_asset_metadata: rows } = await graphQLClient.request(TOKENS_QUERY, {
+    const { fungible_asset_metadata: rows } = await indexerQuery(TOKENS_QUERY, {
       creator: POOL_OWNER,
       limit,
       offset,

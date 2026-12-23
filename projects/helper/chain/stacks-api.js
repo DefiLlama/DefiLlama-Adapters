@@ -6,9 +6,24 @@ const BASE_URL = 'https://api.mainnet.hiro.so'
 const k = getEnv('HIRO_API_KEY') ?? '260ff2d24e32b02'
 +'e69c516779e3ddbf5'
 
+// hiro answers the odd request with a gateway error (504 "Gateway time-out", 502, 503) or a 429. There was no retry,
+// so one such answer in a run of a few hundred calls failed the whole adapter. Transient answers and dropped
+// connections are retried; every other status is returned to the caller as before.
+const TRANSIENT_STATUSES = new Set([408, 429, 502, 503, 504])
+const RETRY_DELAYS = [1_000, 3_000, 6_000]
+
 async function apiFetch(url, options = {}) {
   const headers = { 'x-api-key': k, ...(options.headers || {}) }
-  return fetch(url, { ...options, headers })
+  for (let attempt = 0; ; attempt++) {
+    const isLastAttempt = attempt >= RETRY_DELAYS.length
+    try {
+      const response = await fetch(url, { ...options, headers })
+      if (isLastAttempt || !TRANSIENT_STATUSES.has(response.status)) return response
+    } catch (e) {
+      if (isLastAttempt) throw e
+    }
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt]))
+  }
 }
 
 // ---------------------------------------------------------------------------

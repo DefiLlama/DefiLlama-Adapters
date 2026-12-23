@@ -95,7 +95,8 @@ const tvl = async (api) => {
     const locks = await api.multiCall({ abi: lockAbi, calls, permitFailure: true })
     cCache.tokens = getUniqueAddresses([...cCache.tokens, ...locks.map(lock => lock?.token).filter(Boolean)])
 
-    await vestingHelper({ api, cache, useDefaultCoreAssets: true, blacklist, owner: vault, tokens: cCache.tokens, log_coreAssetPrices, log_minTokenValue, })
+    // locks worth under $100 are counted from the low-value store and read again once a week
+    await vestingHelper({ api, cache, project, useDefaultCoreAssets: true, blacklist, owner: vault, tokens: cCache.tokens, log_coreAssetPrices, log_minTokenValue, })
   }
 
   await setCache(project, api.chain, cache)

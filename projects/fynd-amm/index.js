@@ -1,8 +1,9 @@
 const sdk = require('@defillama/sdk')
 const { getLogs } = require('../helper/cache/getLogs')
 
-// Fynd AMM pools are Ekubo v3 pools that use Fynd's SignedExclusiveSwap extension.
-// Ekubo Core holds the tokens of every pool, so TVL is rebuilt per pool from the liquidity stored at its ticks.
+// Fynd AMM pools are Ekubo v3 pools that use Fynd's SignedExclusiveSwap extension, and Curve twocrypto-ng
+// pools that use Fynd's swap policy.
+// Ekubo Core holds the tokens of every Ekubo pool, so TVL is rebuilt per pool from the liquidity stored at its ticks.
 const CORE = '0x00000000000014aA86C5d3c41765bb24e11bd701'
 
 const EXTENSION_V1 = '0x55b703eED01b35641963da2FB2E14885993605A3'
@@ -22,6 +23,14 @@ const excludedPools = new Set([
   '0x29936f43df20cce7583ff081144b26fc8984cd38d3f413f04695640928729524', // robinhood USDG/UBIK
   '0xf893e7a59d7645501877e680332860a61f784332e7e722a5e9bb9a8cbad38656', // robinhood SPY/USDG
 ])
+
+// Curve twocrypto-ng pools with the Fynd policy. Each pool holds its own tokens.
+// FyndPolicy emits FyndPolicyCreated(pool, version) in its constructor; this is the only such pool so far.
+const curvePools = {
+  ethereum: [
+    { pool: '0x30059CF667721b6738938c7AFdAfe097511eFeBa', fromBlock: 26484876 }, // USDC/WETH pilot pool
+  ],
+}
 
 const eventAbis = {
   poolInitialized: 'event PoolInitialized(bytes32 poolId, (address token0, address token1, bytes32 config) poolKey, int32 tick, uint96 sqrtRatio)',
@@ -49,7 +58,7 @@ async function sload(api, slots) {
   return words
 }
 
-async function tvl(api) {
+async function ekuboTvl(api) {
   const { fromBlock } = config[api.chain]
   const extensions = new Set(config[api.chain].extensions.map((extension) => BigInt(extension)))
 
@@ -106,8 +115,26 @@ async function tvl(api) {
   })
 }
 
+async function curveTvl(api) {
+  const chainPools = curvePools[api.chain]
+  if (!chainPools?.length) return
+  const block = await api.getBlock()
+  const pools = chainPools.filter((p) => block >= p.fromBlock).map((p) => p.pool)
+  if (!pools.length) return
+  // balances(i) is the LP liquidity. The pool's token balance also holds unclaimed Curve admin fees, so it is not used.
+  const calls = pools.flatMap((target) => [{ target, params: [0] }, { target, params: [1] }])
+  const coins = await api.multiCall({ abi: 'function coins(uint256) view returns (address)', calls })
+  const balances = await api.multiCall({ abi: 'function balances(uint256) view returns (uint256)', calls })
+  api.add(coins, balances)
+}
+
+async function tvl(api) {
+  await ekuboTvl(api)
+  await curveTvl(api)
+}
+
 module.exports = {
-  methodology: 'TVL is the value of the liquidity deposited in Fynd AMM pools. Fynd AMM pools are Ekubo v3 pools that use the Fynd SignedExclusiveSwap extension. The adapter finds these pools from Ekubo Core PoolInitialized events, collects the position ticks from PositionUpdated events, reads the current liquidity at each tick from Ekubo Core storage, and converts it to token amounts at the current pool price. Three test pools that are not listed in the Fynd app are excluded. Uncollected fees are not counted.',
+  methodology: 'TVL is the value of the liquidity deposited in Fynd AMM pools. Fynd AMM pools are Ekubo v3 pools that use the Fynd SignedExclusiveSwap extension, and Curve twocrypto-ng pools that use the Fynd swap policy. For Ekubo, the adapter finds these pools from Ekubo Core PoolInitialized events, collects the position ticks from PositionUpdated events, reads the current liquidity at each tick from Ekubo Core storage, and converts it to token amounts at the current pool price. Three test pools that are not listed in the Fynd app are excluded. Uncollected fees are not counted. For Curve, TVL is the LP balances of each listed pool, read with balances(i), which leave out unclaimed Curve admin fees.',
   doublecounted: true,
   start: '2026-08-05', // first Fynd AMM pool initialized on Ethereum, block 25689059
 }

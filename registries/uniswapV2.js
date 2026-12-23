@@ -26,6 +26,18 @@ function uniV2ExportFn(chainConfigs, options = {}) {
 }
 
 const uniV2Configs = {
+  'gerbami-v2': {
+    start: '2026-11-25',
+    // Return both reserve balances; leave any unpriced token unvalued.
+    _options: { useDefaultCoreAssets: false },
+    methodology: 'Sum of token0 and token1 reserves in every Gerbami V2 factory pool on HyperEVM. LP receipts, wallet balances, bridge custody and external DEX pools are excluded. Tokens without DefiLlama prices remain unvalued; no quote-side doubling is used.',
+    hyperliquid: '0xdf26F34f6908d534fBFD5933167adf538Db5087B',
+  },
+  'mayaswap': {
+    start: '2026-11-14',
+    methodology: 'Value of the reserves in MayaSwap pools on MAYA CHAIN, discovered from the factory. Uses the standard core-asset reserve valuation.',
+    maya_l2: '0xcCf53469b5e4D83C057565661ACA919618F29EF6',
+  },
   'peddleswap-v2': {
     start: '2026-09-12',
     methodology: 'Value of reserves in PeddleSwap V2 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from each factory. Uses the standard core-asset reserve valuation.',
@@ -1947,6 +1959,11 @@ const uniV2Configs = {
   'spacefi-zksync': {
     era: '0x0700Fb51560CfC8F896B2c812499D17c5B0bF6A7',
   },
+  'spaceswap': {
+    methodology: 'TVL is the sum of getReserves() for every pair created by the SpaceSwap Uniswap V2 factory on Flare (0xa920d30743393Ea820f7fdB0399e57dB43B7B19B). FTSO LP rewards are held in a separate rewardReserve and are not included in trading reserves or TVL. The previous custom factory is retired and is not counted.',
+    misrepresentedTokens: true,
+    flare: '0xa920d30743393Ea820f7fdB0399e57dB43B7B19B',
+  },
   'sparkdex-v2': {
     flare: '0x16b619B04c961E8f4F06C10B42FDAbb328980A89',
   },
@@ -3246,6 +3263,7 @@ const uniV2Configs = {
     robinhood: '0xDCed5445409398dc609C2f87849B44bc9479664A'
   },
   'trenchdex-v2': {
+    methodology: 'TVL is the liquidity in the Trench V2 (constant-product) pools, read from the Trench factory on PulseChain.',
     start: '2026-06-01',
     pulse: '0xA024e4574406BEf89e624c75758c700B5bED27C7',
   },
@@ -3382,7 +3400,7 @@ const uniV2Configs = {
     sonic: '0xd8863d794520285185197F97215c8B8AD04E8815',
     soneium: '0x4f0c1b4c6FdF983f2d385Cf24DcbC8c68f345E40',
     unichain: '0x6c86ab200661512fDBd27Da4Bb87dF15609A2806',
-    plasma: '0xA9F2c3E18E22F19E6c2ceF49A88c79bcE5b482Ac',
+    plasma: { factory: '0xA9F2c3E18E22F19E6c2ceF49A88c79bcE5b482Ac', skipUnknownTokens: true, useLowValueCache: true },
     stable: { factory: '0x61a425ab7e1f6b3fa1eb6af6162cf471fa0e7c62', coreAssets: [...Object.values(ADDRESSES.stable), '0x817997Ca8394E26CCE3dE3A076a4889b27DbF9dE'] },
     arc: '0x942Bd5BFdc5317C5507e326f8EB4BB6058AB5C10',
   },
@@ -3563,6 +3581,9 @@ const uniV2Configs = {
       factory: ['0xEF45d134b73241eDa7703fa787148D9C9F4950b0', '0x9d3591719038752db0c8bEEe2040FfcC3B2c6B9c'],
       staking: ['0x2fbff41a9efaeae77538bd63f1ea489494acdc08', '0x5cc61a78f164885776aa610fb0fe1257df78e59b'],
     },
+  },
+  'qomswap-qomx': {
+    qom_chain: { factory: '0x35e759b084d97919138ac8cbc8182fe68dcf69c3'}
   },
 }
 

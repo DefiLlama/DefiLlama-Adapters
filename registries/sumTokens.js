@@ -992,32 +992,6 @@ const configs = {
       ]
     },
   },
-  "alcor-bridge": {
-    "methodology": "Assets locked in the AlcorVault contract on each EVM chain (Ethereum, BNB Chain, Polygon): native ETH/BNB/POL, USDC and USDT backing the tokens minted on Telos and WAX.",
-    "ethereum": {
-      "owner": "0x3e447d533321ad6a8412f97034ac295a9ff8d858",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.ethereum.USDC,
-        ADDRESSES.ethereum.USDT
-      ]
-    },
-    "bsc": {
-      "owner": "0x53F18eaa8Bf8099b5bA21Bb7E11ed311b677690e",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.bsc.USDT,
-        ADDRESSES.bsc.USDC
-      ]
-    },
-    "polygon": {
-      "owner": "0x15bbd21148f98c4daeb30450eb05666f7859993d",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.polygon.USDC_CIRCLE
-      ]
-    },
-  },
   "alkemi": {
     "methodology": "TVL consists of Assets (ETH, WBTC, Stablecoins) deposited in Alkemi Earn, Assets (ETH, WBTC, Stablecoins) deposited in Alkemi Earn Open, and does NOT currently consider assets borrowed",
     "start": "2020-12-31",
@@ -1055,6 +1029,25 @@ const configs = {
         ADDRESSES.bsc.ETH,
         ADDRESSES.bsc.BTCB,
         ADDRESSES.bsc.WBNB
+      ]
+    },
+  },
+  "alphagrowth-structures": {
+    "doublecounted": true,
+    "methodology": "Assets of the two Uniswap v4 hook pools' treasuries, which lend the pools' USDC, USDrf and sUSDrf to Aave (waCoreUSDC) and Euler v2 (eUSDrf-1, eUSDrf-2, esUSDrf-1) between swaps.",
+    "start": "2026-11-26",
+    "ethereum": {
+      "tokensAndOwners": [
+        // USDrf / USDC pool treasury (hook 0x78D792eA0c1e125839ce12163c4D1FDf0158fAc8)
+        ["0x531E90a2376902DE8915789Fcc1075e3B0c153E7", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // waCoreUSDC
+        ["0xEf240d6f1f2373bE393153F3125a3B514b204775", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // eUSDrf-2
+        [ADDRESSES.ethereum.USDC, "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"],
+        ["0xD75647217206052F6090678905026AA374431563", "0xDFFa7b67cAD490a6e5AEab414E8f6513723E0C40"], // USDrf
+        // sUSDrf / USDrf pool treasury (hook 0xFd1A7b704f5283Cc187Cd408fb57Da630B3a3AC8)
+        ["0x0F4E2AF3042FdECC3A10707252e8d617DB3B35c3", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // eUSDrf-1
+        ["0x0Ee3807A399BFC5F58ed88faEf1a4A40F0EA0601", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // esUSDrf-1
+        ["0xD75647217206052F6090678905026AA374431563", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // USDrf
+        ["0x8f4507d315acf966Fe21F9f4feE4F7e1A6d4c400", "0xc4729BbAF23Fc8801e1Fd7f8739d4FB5dC6d7775"], // sUSDrf
       ]
     },
   },
@@ -1447,9 +1440,15 @@ const configs = {
     },
   },
   "arizal": {
-    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contract on Arbitrum One.',
+    methodology: 'Total USDC collateral and open market escrow held in the immutable Arizal Exchange contracts on Arbitrum One.',
     start: '2026-11-27',
-    arbitrum: { owner: '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', tokens: [ADDRESSES.arbitrum.USDC_CIRCLE] },
+    arbitrum: {
+      owners: [
+        '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', // v2.4
+        '0x2f8858F82e72E11E340d469adeaEB197f3bF6638', // v2.5
+      ],
+      tokens: [ADDRESSES.arbitrum.USDC_CIRCLE],
+    },
   },
   "arkadiko": {
     "stacks": {
@@ -1462,6 +1461,30 @@ const configs = {
         "stacks:SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.arkadiko-token::diko",
         "SP2C2YFP12AJZB4MABJBAJ55XECVS7E4PMMZ89YZR.usda-token::usda"
       ]
+    },
+  },
+  "arrow-finance": {
+    "methodology": "TVL counts collateral tokens held directly by Arrow Finance vault managers and USDG reserves held by its main Peg Stability Module. The frxUSD reserve is excluded until a supported price source is available. Borrowed aUSD, Stability Pool aUSD deposits, governance tokens, and separate strategy balances are excluded.",
+    "robinhood": {
+      "tokensAndOwners": [
+        [ADDRESSES.robinhood.AAPL, "0x21928bC4026545bB7359db19d3C8e872da72279F"],
+        [ADDRESSES.robinhood.AMZN, "0x5Cd9573c3C5252AB4CDf8Bd7234B1aA84c44fa35"],
+        ["0xdf0992e440dd0be65bd8439b609d6d4366bf1cb5", "0xaEdc9B89D41f32b0691585fd3F1bE1E5D6Bc608D"], // CRCL
+        [ADDRESSES.robinhood.GOOGL, "0x0CC0e28f15E250307D141e261F42a709C0F213ea"],
+        [ADDRESSES.robinhood.META, "0x207d010A05AD4CbB951aC8c691E5612A8FB3621d"],
+        ["0xe93237c50d904957cf27e7b1133b510c669c2e74", "0x1fdc03cca8aEA23B9Bc7c272B07F1338Ea611616"], // MSFT
+        [ADDRESSES.robinhood.MU, "0xd180F0256BEc885c38A8d14Ef88CB51d3E9B598C"],
+        [ADDRESSES.robinhood.NVDA, "0xfeaD90B132B3C733c04F85E6dD4D299bB2D8C413"],
+        ["0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a", "0x7B900d63b61BaFB9D71760D7B903Fb522c591A15"], // PLTR
+        ["0x411efb0e7f985935daec3d4c3ebaea0d0ad7d89f", "0x7c18DaeB57Fe3C6dE699AcBb3fc120e46fAA9049"], // SLV
+        [ADDRESSES.robinhood.SPCX, "0x37a0E50FAF7EcEF39c7c9e69AEaD982F49149Bb5"],
+        ["0x117cc2133c37b721f49de2a7a74833232b3b4c0c", "0x0c96158BA514042ad4B9Ca8B24E77DE094478CFB"], // SPY
+        [ADDRESSES.robinhood.TSLA, "0xBcDc85766BfD254dDFC4b5F5C6e6dFA6d2251fbC"],
+        [ADDRESSES.robinhood.USDG, "0x9462F8b1Bf6d3a9e399CeC2d8b35B052F9e7327E"],
+        [ADDRESSES.robinhood.WETH, "0xE4B7f320195b9FBd404D5406d155CB97b1b4c6de"],
+        ["0x40858070814a57fdf33a613ae84fe0a8b4a874f7", "0x116198B6c8a2E9d27AD998619277Cd68b219A909"], // syrupUSDG
+        [ADDRESSES.robinhood.USDG, "0x87a30D236FBcdBfA1bf8E954D389811AEAA0Fa80"], // PSM USDG
+      ],
     },
   },
   "arrowpad": {
@@ -2532,7 +2555,8 @@ const configs = {
       "owners": [
         "0x29469395eAf6f95920E59F858042f0e28D98a20B"
       ],
-      "resolveNFTs": true
+      "resolveNFTs": true,
+      "permitFailure": true
     },
   },
   "bob-fusion": {
@@ -2741,6 +2765,14 @@ const configs = {
         ADDRESSES.ethereum.USDT
       ]
     },
+  },
+  "bower": {
+    "doublecounted": true,
+    "timetravel": false,
+    "methodology": "Counts Kamino SOL collateral tokens (kSOL) held in the Bower SOL vault. Underlying SOL is also counted in Kamino Lend TVL.",
+    "solana": {
+      "tokenAccounts": ["8BJNtr29pwD7MbuTEULj6983C7swFkbCKDU8SMzew78W"]
+    }
   },
   "bowstop": {
     "robinhood": {
@@ -7523,6 +7555,7 @@ const configs = {
         "3Je9t85Z98LfwWMZ2kequWnGRtswyPps5X",
         "3KijBwDrHGaCFsm6BDLuafktRTieCBsDD5",
         "3KxtANMLg5QUV68d2rniq5cQ2s6d43PZDf",
+        "3L1iqPBiXZtwQxdrrtEtpT58eMgxpEezXV",
         "3M4U4YX7AsDPdUhrSuae4qBXH2bdhr8tqS",
         "3MXTH26KECsy4Jd4ELRT8HS3cLTVdzvREj",
         "3Mearan6rVgZoh7oTynv2LfBNKBn4ZbGZB",
@@ -10533,6 +10566,8 @@ const configs = {
   "compx-streaming": {
     "algorand": {
       "tvl": {
+        // one escrow account per stream, one indexer request each: those under $100 are read once a week
+        "lowValue": { "project": "compx-streaming", "key": "tvl" },
         "owners": [
           "727EOCPKYGDGNEQ34CU7FTLGBAFUCYCO57JPMBLVCD53QVTOWKXZ75F2ZE",
           "42XXQUT4HIQAOTTA7UMSRRLMYIJCZG7O5V4DGBH3BX7SYWWT5J5PDOPRWM",
@@ -10683,6 +10718,7 @@ const configs = {
         ]
       },
       "vesting": {
+        "lowValue": { "project": "compx-streaming", "key": "vesting" },
         "owners": [
           "6NZHVSQWCXKGXTZG7UGXU4MKL43LMHYHMR3ZQWSV7P7VQVLZCHKEVXMPW4",
           "JBV23ATJIL4MWXIJXZ6L2EJSJZOMP7YENNGUNQZAUTEN7QYSPC5ZHPR6SY",
@@ -12132,6 +12168,19 @@ const configs = {
       ]
     },
   },
+  "cosmine": {
+    "start": "2026-12-08",
+    "methodology": "TVL counts the native HYPE held by the CosmineGame contract (HYPE deployed in open Orbits, unclaimed miner rewards and the Nebula Pot) and by the CosmRefinery (HYPE rewards not yet claimed by COSM lockers). Staking counts the COSM locked in the CosmRefinery.",
+    "elysium": {
+      "tvl": {
+        "owners": ["0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623", "0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5"],
+        "tokens": [ADDRESSES.null]
+      },
+      "staking": {
+        "__staking": ["0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5", "0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821"]
+      }
+    },
+  },
   "covo-v2": {
     "polygon": {
       "tvl": {
@@ -12827,6 +12876,26 @@ const configs = {
         ADDRESSES.optimism.WETH_1,
         ADDRESSES.megaeth.wstETH
       ]
+    },
+  },
+  "decay": {
+    "methodology": "TVL is the USDC held by the DecayVault contract on Elysium across loading, running, and unclaimed settled weekly 3x path-decay epochs. Staking is the $DECAY locked in DecayVault for SLOT-30 priority-fill registrations and permissionless market creation bonds.",
+    "start": "2026-12-03",
+    "elysium": {
+      "tvl": {
+        "owner": "0x8ba1ab5c86aa160d24e2bd9400a001c6b6700903",
+        "tokens": [
+          ADDRESSES.elysium.USDC
+        ]
+      },
+      "staking": {
+        "__staking": [
+          "0x8ba1ab5c86aa160d24e2bd9400a001c6b6700903",
+          [
+            "0xe0dd37c58bcc44ea9d61ce4428de8caec06615ba"
+          ]
+        ]
+      }
     },
   },
   "deepp": {
@@ -13924,6 +13993,42 @@ const configs = {
         ADDRESSES.blast.USDB
       ]
     },
+    "bsc": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0xf88281c14c1d82e17123bd8f01261bd4aa241ac0",
+          "0x2817453e6e9847aa86a4d0adb83e3327f29d88e1",
+          "0x0a699a82b72f6dbd7eb51457457a404929515368",
+          "0x2116954287e0fd5ff8044917c8a85dedcca9802c",
+          "0x361b90609fc4e6e36e88d5f15e387469fd897ca6",
+          "0xf9128310d9cc647f39cbb1761b2a4f33a6534bbc"
+        ],
+        "tokens": [
+          "0x491e6de43b55c8eae702edc263e32339da42f58c"
+        ]
+      }
+    },
+    "ethereum": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0x944ab1961abbcdae387b94114ae93830d137c25c",
+          "0x3d374c2e1fe5b228a11ee861e1dc823d18680c54",
+          "0x5a3da96bdbbde08eab6f963e74a77c44506e5460",
+          "0x514e76ca58d66223f183281ba41fad6381c31c7a",
+          "0xa3d7eeecb2a9e5cbef29241278bf1090bb0d3bb1",
+          "0x3089c63b11f5d29bdbb585e19c16de0479d4b048"
+        ],
+        "tokens": [
+          "0x908ddb096bfb3acb19e2280aad858186ea4935c4"
+        ]
+      }
+    },
   },
   "egas-swap": {
     "methodology": "TVL is calculated as the balances of all supported ERC20 swap assets held by the EGAS Swap proxy contract. The chain's native gas token (EGAS) held by the proxy is excluded. ",
@@ -14774,6 +14879,13 @@ const configs = {
     "bsc": {
       "owners": [
         "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+      ],
+      "tokens": [
+        ADDRESSES.null,
+        "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c",
+        "0x205812cdbed920aff76c6580abd681a46d11efc7",
+        "0x7138b48df7d98d7e3cc221bfe7192d0a178182d8",
+        "0x02fca66c1d1afb4e2a7884261eb00f63598a7436"
       ],
       "fetchCoValentTokens": true
     },
@@ -15690,6 +15802,37 @@ const configs = {
       ]
     },
   },
+  "gum-bridge": {
+    "methodology": "Counts assets held in GUM Network (Jupnet) banks on each source chain. User deposits are swept from personal deposit addresses into one bank per chain, and withdrawals are paid from it. Bank addresses are read from the ChainConfig accounts of GUM's omnichain program on Jupnet.",
+    "timetravel": false,
+    "ethereum": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.ethereum.USDC, ADDRESSES.ethereum.USDT, ADDRESSES.ethereum.WETH, ADDRESSES.ethereum.WBTC]
+    },
+    "base": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.base.USDC, ADDRESSES.base.WETH, "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"]
+    },
+    "arbitrum": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.arbitrum.USDC_CIRCLE, ADDRESSES.arbitrum.USDT, ADDRESSES.arbitrum.WETH, ADDRESSES.arbitrum.WBTC]
+    },
+    "bsc": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.bsc.USDT, ADDRESSES.bsc.USDC, ADDRESSES.bsc.WBNB, ADDRESSES.bsc.ETH, ADDRESSES.bsc.BTCB]
+    },
+    "hyperliquid": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.hyperliquid.USDC, ADDRESSES.hyperliquid.USDT0]
+    },
+    "robinhood": {
+      "owner": "0x937897fe19F675c96a71078820F21cA9bD637180",
+      "tokens": [ADDRESSES.null, ADDRESSES.robinhood.USDG, ADDRESSES.robinhood.WETH]
+    },
+    "solana": {
+      "owner": "2sbhRE62pbi3sLo9CtjM7nYzUynEV4oBAPrGmQPrhnfF"
+    },
+  },
   "hakka": {
     "ethereum": {
       "tvl": {
@@ -15879,6 +16022,11 @@ const configs = {
       "owner": "0x5CE8dDD04F3576C93eDdDf0eb58bf2c7f643Ad0A",
       "tokens": []
     },
+  },
+  "harbies": {
+    methodology: "USDC held by the Harbies game contract on Base: owners' prepaid tax deposits, players' unwithdrawn credits and rewards, and the round reward pool.",
+    start: '2026-10-29',
+    base: { owner: '0x094B1eaAa27894c0a542dAE36c5eeD61599d4a67', tokens: [ADDRESSES.base.USDC] },
   },
   "hashai": {
     "ethereum": {
@@ -16466,19 +16614,6 @@ const configs = {
       ]
     },
   },
-  "idos-games": {
-    "start": 1739826962,
-    "methodology": "We sum the native BNB balance held by protocol-owned contracts on BNB Chain. The adapter returns raw balances; DefiLlama handles pricing in USD.",
-    "bsc": {
-      "owners": [
-        "0xbb0Bb14102001763c5bB5C54c5CB2ED922303936",
-        "0x85Ee4B62B3d6564aBcC7eFC65fA2aD9dB3a875d3"
-      ],
-      "tokens": [
-        ADDRESSES.null
-      ]
-    },
-  },
   "igra-attestation": {
     "methodology": "Counts IGRA tokens locked by attesters in the Attestation Diamond contract on the Igra chain. Attesters lock IGRA for a 6-month period as a security deposit for state validation; deposits can be slashed.",
     "igra": {
@@ -16653,6 +16788,32 @@ const configs = {
       "tokens": [
         ADDRESSES.era.USDC
       ]
+    },
+  },
+  "inolotto": {
+    "methodology": "TVL is the value of the prize pools held by the five InoLotto draw contracts on Cronos (INO, XTC, CANDY, CRO and BTC lotteries): each contract holds the reward token it pays to winners, plus ticket payments not yet distributed. Protocol revenue and treasury holdings are not counted.",
+    "start": "2026-11-15",
+    "cronos": {
+      "tvl": {
+        "owners": [
+          "0x4d1538d35F0bc27c57Ee4f3B45aa2e2D9127763B",
+          "0x2Cf9568DD9CbDb34AD4F5f254166BA756602AD57",
+          "0x62C308452Cf2F5Fc3989B16FbFC2D8Ddf2553156",
+          "0x5B2dD7cb6262AFFAA642B192E2cCB2394d78a351"
+        ],
+        "tokens": [
+          ADDRESSES.null,
+          "0xe45Fe733bC8617FA6Dac8437Fc44B5ffFA949991",
+          "0x06C04B0AD236e7Ca3B3189b1d049FE80109C7977",
+          "0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23",
+          "0x062E66477Faf219F25D27dCED647BF57C3107d52",
+          "0x3D7F2C478aAfdB65542BCB44bCeeC05849999d2D"
+        ]
+      },
+      "staking": {
+        "owner": "0x61185B947AE741b5980225e1Eee03CA3182EDCb6", // INO lottery
+        "tokens": ["0x025f1575908d85815198390B2e5366FE754F8207"] // INO
+      }
     },
   },
   "inovaults": {
@@ -18731,17 +18892,69 @@ const configs = {
     },
   },
   "mixoor": {
-    "methodology": "Value of SOL, USDC and USD1 in mixoor pools.",
+    "methodology": "Value of assets held in Mixoor privacy pools: SOL, USDC, USDT and USD1 in the Solana program pools, and the native coin or USDG held by the EVM pool contracts.",
     "solana": {
       "owners": [
-        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD"
+        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD",
+        "5cMKyZ58Z3nCMPenf1HiANGkbBfZE8GCtPD1kzZwo2jb",
+        "4kpQ5uSJkkuJLJwMgPcvGV4YcGVe5FGyj5uVkuyr8cCG",
+        "23hfPW7MjTfcTBEpBmPLZAfa5udREURgMRGtm6tX4cUK",
+        "26SQbaTVNcsNN5qpxp77U4xNRQqiMWfQvR1m4VRyDqHT"
       ],
       "tokens": [
         ADDRESSES.solana.USDC,
+        ADDRESSES.solana.USDT,
         "USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB"
       ],
       "solOwners": [
-        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD"
+        "CS31stgBRPvPMBvRAYgsRTbogNkRdUNTsoyQQLcYp7ZD",
+        "5cMKyZ58Z3nCMPenf1HiANGkbBfZE8GCtPD1kzZwo2jb"
+      ]
+    },
+    "ethereum": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "bsc": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "base": {
+      "owner": "0xa13ef8ba2ed657aee64175747ad5e38f8d2cef66",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "robinhood": {
+      "owners": [
+        "0xc53c78099dde43836979f5381a552174fc58f83c",
+        "0xbb3c29523eaff9685dc0d373d71cc5f216dfd595"
+      ],
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.robinhood.USDG
+      ]
+    },
+    "hyperliquid": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "monad": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "arc": {
+      "owner": "0x03fcdddef5bf0b22509c516bf80c7d9077dd4801",
+      "tokens": [
+        ADDRESSES.arc.USDC
       ]
     },
   },
@@ -18778,6 +18991,16 @@ const configs = {
         ADDRESSES.polygon.USDT,
         ADDRESSES.polygon.USDC,
         ADDRESSES.polygon.DAI
+      ]
+    },
+  },
+  "mnx": {
+    "methodology": "Counts the USDm collateral deposited by traders in the MNX MarginBank contract",
+    "start": "2026-06-13",
+    "megaeth": {
+      "owner": "0xfDd082882CF346751f56e8441FBBaDfFA476d6Fa",
+      "tokens": [
+        ADDRESSES.megaeth.USDm
       ]
     },
   },
@@ -21021,6 +21244,18 @@ const configs = {
       ]
     },
   },
+  "obex": {
+    "methodology": "TVL is the syrupUSDC and USDC held by the Obex ALM proxy, bought with USDS that Obex borrows from Sky through ALLOCATOR-OBEX-A. USDS and DAI held by the proxy are not counted. The syrupUSDC is a deposit in Maple's syrupUSDC pool, which Maple's listing counts, hence doublecounted.",
+    "start": "2025-11-18",
+    "doublecounted": true,
+    "ethereum": {
+      "owner": "0xb6dD7ae22C9922AFEe0642f9Ac13e58633f715A2",
+      "tokens": [
+        "0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b", // syrupUSDC
+        ADDRESSES.ethereum.USDC
+      ]
+    },
+  },
   "oceanus": {
     "misrepresentedTokens": true,
     "methodology": "Counts liquidity on the Pool2s and Staking parts",
@@ -21520,6 +21755,16 @@ const configs = {
       }
     },
   },
+  "ordenfi": {
+    "methodology": "TVL is the total USDC and EURC locked in active OrdenFiEscrow contracts on Arc Network (0x206ffcc9510E9ffF0F0262D2d7485D8Cc13f023F).",
+    "arc": {
+      "owner": "0x206ffcc9510E9ffF0F0262D2d7485D8Cc13f023F",
+      "tokens": [
+        ADDRESSES.arc.USDC,
+        ADDRESSES.arc.EURC
+      ]
+    }
+  },
   "orio": {
     "ethereum": {
       "owners": [
@@ -21565,28 +21810,6 @@ const configs = {
       ],
       "tokens": [
         ADDRESSES.arbitrum.USDC_CIRCLE
-      ]
-    },
-  },
-  "overlayer": {
-    "doublecounted": true,
-    "methodology": "TVL is the USDT, USDC and USDG backing T+, C+ and G+, counted as the stablecoin and Aave aToken balances of each backing contract and wrap contract on Ethereum. Collateral is supplied to Aave, so it is marked doublecounted. Bridged OFT supply and staked vault shares are claims on the same backing and are not counted again.",
-    "ethereum": {
-      "owners": [
-        "0xBb32471973caD2f6317a7f366628A90e0A94a03f", // T+ backing
-        "0xBfaE8C8500cD35B652373a3Ad5BaA0D604A05a29", // T+
-        "0xeF2a40901a9A985eb028a0B927b427dA9BAD2aCa", // C+ backing
-        "0xB17EE7D061e076ff1aD6bd2141888CFb39C0Ccdc", // C+
-        "0x51366973e57c3fec58319812e9d148dE4F772f37", // G+ backing
-        "0xD4E1CAF200b29585aADc9AF39c16D57C8c82EbF1" // G+
-      ],
-      "tokens": [
-        ADDRESSES.ethereum.USDT,
-        "0x23878914EFE38d27C4D67Ab83ed1b93A74D4086a", // aEthUSDT
-        ADDRESSES.ethereum.USDC,
-        "0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c", // aEthUSDC
-        ADDRESSES.ethereum.USDG,
-        "0x7c0477d085ECb607CF8429f3eC91Ae5E1e460F4F" // aEthUSDG
       ]
     },
   },
@@ -22755,6 +22978,21 @@ const configs = {
       }
     },
   },
+  "plether": {
+    "start": "2026-12-08",
+    "methodology": "Counts USDG held by the Plether Perps HousePool (settled Senior/Junior LP backing), SeniorVault and JuniorVault (pending LP deposits and claimable withdrawals), and MarginClearinghouse (deposited trader collateral, locked margin, and settlement claims) on Arbitrum One.",
+    "arbitrum": {
+      "owners": [
+        "0x128f195B92b50db1eEBCbBd249d5C5e946DCd786", // HousePool
+        "0xD9EE316806F230DC687c97908844A1E765C58236", // SeniorVault
+        "0x28cb1A0a534302f4B63775467aC0b7188Cb506f3", // JuniorVault
+        "0x009Be4f9b826d0eF4D19975FB6c40b8b5A39AEF8"  // MarginClearinghouse
+      ],
+      "tokens": [
+        "0x004B506865409877C9fA29bfb1ebA929984B9bbC"  // USDG (Global Dollar)
+      ]
+    },
+  },
   "pmi-protocol": {
     "methodology": "TVL is the sum of all assets held by the PMI vault — USDC buffer plus the underlying index tokens (UMA, WMATIC, GNO) purchased via Uniswap V3.",
     "start": 85617867,
@@ -23210,6 +23448,16 @@ const configs = {
       ]
     },
   },
+  "polymarket-perps": {
+    "methodology": "TVL is the pUSD collateral held in the Polymarket Perps deposit contract on Polygon.",
+    "start": "2026-05-04",
+    "polygon": {
+      "owner": "0xDCa4af75705dbB50f62437045afF9921947917d2",
+      "tokens": [
+        ADDRESSES.polygon.PUSD
+      ]
+    },
+  },
   "polynomial-bridge": {
     "hallmarks": [
       [
@@ -23495,6 +23743,20 @@ const configs = {
       ],
       "owner": "0x364d05055614B506e2b9A287E4ac34167204cA83"
     },
+  },
+  "prospectors-reserve": {
+    "methodology": 'TVL is the USDG held by the FloorVault, which pays out its share to anyone who cashes in coins. Staking is $PROSPECT staked in Stake a Claim. USDG lent in the floor loans market is held by Morpho and counted there.',
+    "start": '2026-12-10',
+    "robinhood": {
+      "tvl": {
+        "owners": ["0x034fF7C460E1D0EEc38416c9C4a0DAdE6Cb9dBda"],
+        "tokens": [ADDRESSES.robinhood.USDG]
+      },
+      "staking": {
+        "owners": ["0x4a7a4B5B0824C3205431BfD4be397a6C898F65db"],
+        "tokens": ["0x02D4F668C91D8Fc97fe2b47229C309ff7BCE55a9"]
+      }
+    }
   },
   "psy": {
     "methodology": "Adds up the total value locked as collateral on the Gravita platform",
@@ -24951,7 +25213,7 @@ const configs = {
     },
   },
   "rubin": {
-    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges.",
+    "methodology": "Counts USDC collateral deposited on Rubin through the ethereum, arbitrum and polygon bridges, and USDT deposited through the tron bridge.",
     "arbitrum": {
       "owner": "0x26206BFdEE32128739f08Aa12f57505A3a4CcaaF",
       "tokens": [
@@ -24968,6 +25230,12 @@ const configs = {
       "owner": "0x902c48Ee25529Ac2C67F45B1Dfdf5E322798fCA2",
       "tokens": [
         ADDRESSES.polygon.USDC_CIRCLE
+      ]
+    },
+    "tron": {
+      "owner": "TG1Fj4g4a3L7yKgZ4EjaRQKQRGsJWfrCBt",
+      "tokens": [
+        ADDRESSES.tron.USDT
       ]
     }
   },
@@ -27059,6 +27327,21 @@ const configs = {
       ]
     },
   },
+  "stratos": {
+    "methodology": "USDG held by the Stratos clearinghouse on Robinhood Chain (traders' margin and deposits plus the money in the per-coin pools and the community pool) and by the Stratos market-making vault. The pools' hedge collateral on Lighter is listed separately as Stratos Hedge.",
+    "start": "2026-11-25",
+    "robinhood": {
+      "owners": [
+        "0xa03F9BC9Dc818d80470cD7683E7E83fA05D2B3Ae", // clearinghouse
+        "0xb4759fd60df5d49f04a64a580129d7e0d17a5009", // market-making vault
+        "0xb6c43CD1AD4750F4427dc82eF35a14Ef4E32eF13", // deposit inboxes
+        "0x36ed60Df0D038fbE54De9aFaaB29C91CA3a9c9Ab"  // old clearinghouse (pre-2026-12-13)
+      ],
+      "tokens": [
+        ADDRESSES.robinhood.USDG
+      ]
+    },
+  },
   "strike-finance": {
     "timetravel": false,
     "cardano": {
@@ -28415,6 +28698,18 @@ const configs = {
       ]
     },
   },
+  "totalis": {
+    "methodology": "TVL is USDC held in the Totalis RFQ vaults on HyperEVM. That balance is maker capital, open user stakes and accrued protocol fees.",
+    "hyperliquid": {
+      "owners": [
+        "0xf1461f93a1c20dea830153cb66222e98c87e8402",
+        "0x0cbffe7b40b64d5fd04f1288f4c9fe0fc50e2f83"
+      ],
+      "tokens": [
+        ADDRESSES.hyperliquid.USDC
+      ]
+    },
+  },
   "traddify": {
     deadFrom: '2026-09-30',
     "methodology": "We count the WKAVA on 0xA7f3d2dEa7a53E7A9FEbBdE5Cf7C69d39D065030",
@@ -28465,9 +28760,10 @@ const configs = {
     },
   },
   "tribe-run": {
+    "deadFrom": "2026-12-19",
     "solana": {
       "solOwners": [
-        "GwXEzAYMQkZJr2VgiPfp5BtJoh7tBuFhM7djkMNzAiTT"
+        "GwXEzAYMQkZJr2VgiPfp5BtJoh7tBuFhM7djkMNzAiTT",
       ]
     },
   },
@@ -28504,11 +28800,143 @@ const configs = {
     },
   },
   "txflow": {
-    "methodology": "Counts tokens held in the TxFlow system wallet on Arbitrum.",
-    "arbitrum": {
-      "owner": "0xcde3f99bcb4c91e19124e41730489eaefec24565",
+    "methodology": "Counts tokens held in the TxFlow system wallets across supported chains and USDC in the Arbitrum Bridge2 deposit contract.",
+    "ethereum": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
       "tokens": [
-        ADDRESSES.arbitrum.USDC_CIRCLE
+        ADDRESSES.null,
+        ADDRESSES.ethereum.USDC,
+        ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.WETH,
+        ADDRESSES.ethereum.WBTC
+      ]
+    },
+    "arbitrum": {
+      "owners": [
+        "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C"
+      ],
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.arbitrum.USDC_CIRCLE,
+        ADDRESSES.arbitrum.USDC,
+        ADDRESSES.arbitrum.USDT,
+        ADDRESSES.arbitrum.ARB,
+        ADDRESSES.arbitrum.WETH,
+        ADDRESSES.arbitrum.WBTC
+      ],
+      "tokensAndOwners": [
+        [
+          ADDRESSES.arbitrum.USDC_CIRCLE,
+          "0xcDE3F99bCB4c91e19124e41730489EAeFEc24565"
+        ]
+      ]
+    },
+    "base": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.base.USDC,
+        ADDRESSES.base.USDT,
+        ADDRESSES.base.WETH,
+        ADDRESSES.base.cbBTC
+      ]
+    },
+    "optimism": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.optimism.OP,
+        ADDRESSES.optimism.USDC_CIRCLE,
+        ADDRESSES.optimism.USDC,
+        ADDRESSES.optimism.USDT,
+        ADDRESSES.optimism.WETH,
+        ADDRESSES.optimism.WBTC
+      ]
+    },
+    "polygon": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.polygon.USDC_CIRCLE,
+        ADDRESSES.polygon.USDC,
+        ADDRESSES.polygon.USDT,
+        ADDRESSES.polygon.WETH,
+        ADDRESSES.polygon.WBTC
+      ]
+    },
+    "avax": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.avax.USDC,
+        ADDRESSES.avax.USDt,
+        ADDRESSES.avax.WAVAX,
+        ADDRESSES.avax.BTC_b,
+        ADDRESSES.avax.WBTC_e
+      ]
+    },
+    "bsc": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.bsc.USDC,
+        ADDRESSES.bsc.USDT,
+        ADDRESSES.bsc.WBNB,
+        ADDRESSES.bsc.ETH,
+        ADDRESSES.bsc.BTCB
+      ]
+    },
+    "hyperliquid": {
+      "owner": "0x43fC1D5Bf29F4915c670b803A59d7f9d8bB79B7C",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.hyperliquid.USDC,
+        ADDRESSES.hyperliquid.USDT0,
+        ADDRESSES.hyperliquid.WHYPE
+      ]
+    },
+    "solana": {
+      "owner": "2uHDYBQHwSPAUKYNDViVhaeAfBjtjB6HNAh4nUU6LfGB"
+    },
+    "bitcoin": {
+      "owners": [
+        "bc1qnmqfwvem40lf7fzcyqgh0km6863hex9583q82n"
+      ]
+    },
+    "doge": {
+      "owners": [
+        "D7Mg9qeBVVb8xmv2xodWrN79no5ofk3dZN"
+      ]
+    },
+    "ripple": {
+      "owners": [
+        "rKo5afM8nfeUZo5wrymx2koxEUgSJh5CoB"
+      ]
+    },
+    "sui": {
+      "owners": [
+        "0xd226f479b02cb6655363d4673a38f574ed89038d1ffdbe42e399e2c0b2749e72"
+      ]
+    },
+    "aptos": {
+      "owners": [
+        "0x1a7d459b5e13c3000ff5e575b217ebd4c6a5a2e90ce574e26a8ed79b216708bf"
+      ],
+      "tokens": [
+        ADDRESSES.aptos.APT,
+        ADDRESSES.aptos.USDC_3,
+        ADDRESSES.aptos.USDC,
+        ADDRESSES.aptos.USDT,
+        ADDRESSES.aptos.USDt
+      ]
+    },
+    "tron": {
+      "owner": "TN7nPo2AZLceG2tTKTP5tm4BcgQ7GrdWiK",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.tron.USDT,
+        ADDRESSES.tron.USDC,
+        ADDRESSES.tron.WTRX
       ]
     },
   },
@@ -29798,7 +30226,7 @@ const configs = {
     },
   },
   "worldmobiletoken": {
-    "methodology": "Counts amount of WMT locked; converted by the price of ADA sitting in the orderbook.",
+    "methodology": "Counts WMTX locked in the World Mobile staking contracts: Core, Locked and Premier Staking on Base, and the staking scripts on Cardano.",
     "timetravel": false,
     "cardano": {
       "tvl": {
@@ -29806,7 +30234,23 @@ const configs = {
       },
       "staking": {
         "scripts": [
-          "addr1w82u502esm0zmv77t0csd6jrgr6wupy5zr7pdwdczpyerpgf6r666"
+          "addr1w82u502esm0zmv77t0csd6jrgr6wupy5zr7pdwdczpyerpgf6r666",
+          "addr1w9l52766gs8wypceuw64uuvrqsw5glvmafa5nweskw8jqfc76yh4v" // Locked Staking
+        ]
+      }
+    },
+    "base": {
+      "tvl": {
+        "__empty": true
+      },
+      "staking": {
+        "owners": [
+          "0x19705b7ef300ee4fe8da322038ca3e7871d66b8c", // Core Staking
+          "0xBD4f5D76ecb370e06095FFaF1CD485D9FD9f02Ae", // Locked Staking
+          "0xD06977E1DBf5642C74C297ECd3AF2B9b0d5e6795" // Premier Staking
+        ],
+        "tokens": [
+          "0x3e31966d4f81C72D2a55310A6365A56A4393E98D" // WMTX
         ]
       }
     },
@@ -41535,13 +41979,31 @@ const configs = {
     }
   },
   "xora": {
-    "methodology": "Sums the XRP balance held in the XORA treasury account rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o on the XRP Ledger. The treasury is a single shared custody wallet; user deposits route to it via destination tags. Per-user accounting is internal to XORA; the on-chain balance is the canonical TVL.",
+    "methodology": "Counts native balances held in XORA custodial treasuries: the pooled XRPL treasury (XRP), the pooled TRON treasury (TRX), and the pooled Bitcoin treasury (BTC). User deposits route into internal ledger balances and are swept into these treasuries, so on-chain treasury balances represent the canonical TVL. The internal XRPL BTC IOU is excluded.",
     "start": 1772841600,
+    "timetravel": false,
     "ripple": {
       "owners": [
         "rhbErkS2d4H82tRbdGyFkhhc4LNtjKaC3o"
       ]
     },
+    "tron": {
+      "owners": [
+        "T9zAm4AoDzKx8cuzMor7jUBQE8u56YpfQh"
+      ],
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
+    "bitcoin": {
+      "owners": [
+        "bc1qafp0jw2au2v3sxgrsehc5r7uutjm8j8exfq3g9"
+      ]
+    },
+  },
+  "xclear": {
+    methodology: 'Counts the USDT held on BNB Chain by the XClear CustodyVault contract (user deposits). The treasury is tracked separately and not counted. The DepositRouter is a pass-through and is not counted.',
+    bsc: { owner: "0xaEc03A13FFC9DA60b2fD986A62E989d24cD3beDC", token: ADDRESSES.bsc.USDT}
   },
   "xsigma": {
     "methodology": "Counts tvl of Stablecoins(USDC, DAI and USDT) deposited through SigThreePoolContract Contract",

@@ -24,6 +24,8 @@ async function borrowed(api) {
 }
 
 module.exports = {
+  // getAllReserveData fails with SCOREError UnknownFailure since Balanced disabled its ICON contracts (bnUSD, DEX) ahead of the ICON shutdown on 2026-12-31
+  deadFrom: '2026-12-02',
   misrepresentedTokens: true,
   // hallmarks: [
   //   ['2023-01-22', "Smart Contract Exploit"]

@@ -25,16 +25,16 @@ const magpie = [
   "bc1ppgxcpqq7vm5ckl3unryndeqheut8lanjtpng9jwxjdv6m53w9wuqx4fqy8",
 ];
 
-function getBTCExport(key) {
+function getBTCExport(key, opts = {}) {
   if (!module.exports[key]) throw new Error(`No export found for ${key}`);
   const value = module.exports[key];
 
-  if (Array.isArray(value)) return sumTokensExport({ owners: value });
+  if (Array.isArray(value)) return sumTokensExport({ ...opts, owners: value });
 
   if (typeof value === "function")
     return async (api) => {
       let owners = await value(api);
-      return sumTokensExport({ owners })(api);
+      return sumTokensExport({ ...opts, owners })(api);
     };
 
   throw new Error(`Unsupported BTC export type for ${key}`);
@@ -299,6 +299,8 @@ module.exports = {
     'bc1pyz7l3u2wdhvdwgej0n6myhp6wzrr0qa3982l7zq5v3k5f6fxgmyqg5vkxu'
   ],
   merlin: [
+    "18uXVhRrCZW4QXx5nxgF4ZwzqVfSNseo4B", //add on 13/11/2026
+    "17S9U4SdX3Bs39EbT5Qf6gntf5XSc4FWJN", //add on 13/11/2026
     "bc1qtu66zfqxj6pam6e0zunwnggh87f5pjr7vdr5cd",
     "15zVuow5e9Zwj4nTrxSH3Rvupk32wiKEsr",
     "bc1q4gfsheqz7ll2wdgfwjh2l5hhr45ytc4ekgxaex",
@@ -398,6 +400,8 @@ module.exports = {
     "3PYizTwdQy34GbpzC2D5QmfatUeetc2sEE",
     "bc1q8pmj4kgvmg0yqpjhqwr9gqxhktlndzultkwaaz",
     "bc1qlz4as7vs8jr5glhxtee3a0vr40j56uslg24r0w",
+    "bc1qdca77e2gr5wsatvpe2narhmskvpcz4szvpv8q3",
+    "bc1q7dyf3uqpr4s5a87a4gkcw7t74u0rxzr76mgmxv",
   ],
   bigone: [
     "bc1qu02z43yduyjx6saeea4l54qqulvz568qnzgaes",
@@ -460,6 +464,7 @@ module.exports = {
     "bc1qhx6x3c3nhyh4d2fsujjcaatc27xslyg6zju8p5",
     "bc1qdg5fr2zq0w0r8l3hggm25uhdc7rjqs5r0az508",
     "bc1qqvh272ufc4mnpdhlruk09d24wq6fc72m683ey9",
+    "bc1qr0netg2yrfnsmrwkvag74jpcq4pwyjvh795avv",
   ],
   bitvenus: [
     //  '3FdoFGYYcD1EU7ekrt2x2u2mFrjmxouMJG',
@@ -597,6 +602,7 @@ module.exports = {
   coinw: [
     "14Z9KSmCo1UjvBiXj2j9er35GmGmaFxsmE",
     "1KYBKqRjGbRynSiyoiHndULssXrEeWhvU8",
+    "bc1q42kvqt0e3f27qhd2ucnprarl5ywpuj7tu0h9v2",
   ],
   cryptoCom: [
     "bc1qpy4jwethqenp4r7hqls660wy8287vw0my32lmy",
@@ -936,6 +942,7 @@ module.exports = {
     "19EgVpboqNjortWyhJSDAGRvHDtduqiSfr",
     "19AtrEvJv7UY75tvWkXMxLUAYibxpZhFfN",
     "17PpCEuQUT7xxP1ocfhvFdwQyrB5dG1dQP",
+    "bc1qauuwm79lmmhyddqe0j5y3dd3t65k50ge003ssw",
   ],
   robinhood: [
     "bc1qprdf80adfz7aekh5nejjfrp3jksc8r929svpxk",
@@ -971,6 +978,8 @@ module.exports = {
     "bc1qqdme8aca3xrpuy6y5nn2rxpyqwsm52sy89pup5",
     "bc1q6ln9rpknwmvaur2qrfeqztz7kjz003kzr3h30n",
     "bc1qzzr6f2yh649nytecxt8z9nlex0nxrkxletelf0eqdf56tfuzn3wshthqg9",
+    "bc1q6qy9na6gqx44kpfdhn586hdecuzxa53snyurq4",
+    "bc1quvvgsuyky3lccuhdwte0jyq7d0d7lvmkrv7p7u",
   ],
   indiaCovid: ["bc1q220k2449fau0pxu9hfn28q3w4k99ep9hwsa5fa"],
   wooCEX: [
@@ -1110,6 +1119,11 @@ module.exports = {
     "bc1qn4xndkgx0df9jwv79uwrlreaq3luwh3thu5s2traqp3z9kufst6qqwh5tf",
   ],
   tothemoon: ["bc1q50uxvgu5paqj22fg27s352wggev70xs9f8lhnk"],
+  brasilBitcoin: [
+    "bc1qz2e9mgn0awjwmwxxkzlj0s42yegqtkktys6t7w",
+    "bc1qpy7j4ck2ytthl8lcu5cm6ryjeu0nr7sk76q4zx",
+    "1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J",
+  ],
   indodax: [
     "bc1q38fx9nxc0urh6dln2950j3eetedhwml0xhlfce",
     "bc1qvnk8xkw9esmujpjz00hs4706j3803s9nf5z2px",
@@ -1174,7 +1188,7 @@ module.exports = {
     "3AHghpZ5GAU7rjTXHv4Xmfe6BLavJxnzbo",
     "3Pr9uMzcEtmmCLShywSrsHq6Xqy9taEdXh",
   ],
-  circleBTC: [
+  circleBTCSeed: [
     // Reserve addresses published by Circle: https://www.circle.com/cirbtc
     '1F57JXMdM5xMogaiaVGCGqvKQfwMuwBZeb',
     '1HEp43tjgTrE21M7PEKrKE4gfkcGrtQ79T',
@@ -1297,3 +1311,5 @@ module.exports = {
 imports.forEach(([key, file]) => {
   module.exports[key] = require(file);
 });
+
+module.exports.circleBTC = () => fetchers.circleBTC(module.exports.circleBTCSeed);

@@ -42,6 +42,7 @@ async function blockscoutGetTokens(address, api, { onlyUseExistingCache = false,
 
   const timeNow = +Date.now()
   const CACHE_PERIOD = 1 * 24 * 3600 * 1000
+  const RETRY_PERIOD = 6 * 3600 * 1000
   const project = 'blockscout-cache'
   const key = `${chain}/${address.toLowerCase()}`
   const cache = (await getCache(project, key)) ?? {}
@@ -53,9 +54,21 @@ async function blockscoutGetTokens(address, api, { onlyUseExistingCache = false,
   }
 
   const expired = !cache.timestamp || (cache.timestamp + CACHE_PERIOD) < timeNow
-  if ((expired || skipCacheRead) && !onlyUseExistingCache) {
-    await refreshCache()
-    cache.timestamp = timeNow
+  // after a failed refresh the explorer is asked again only once RETRY_PERIOD has passed, not on every run
+  const retryDue = !cache.lastFailedRefresh || (cache.lastFailedRefresh + RETRY_PERIOD) < timeNow
+  if ((expired || skipCacheRead) && !onlyUseExistingCache && (retryDue || !cache.timestamp)) {
+    try {
+      await refreshCache()
+      cache.timestamp = timeNow
+      delete cache.lastFailedRefresh
+    } catch (e) {
+      // Explorers go down, move off blockscout or drop the v2 API. The token list is merge-only, so the list of the
+      // last successful refresh is still a valid list: use it instead of failing the adapter. With no earlier list
+      // there is nothing to fall back to.
+      if (!cache.timestamp) throw e
+      sdk.log(`blockscout token list refresh failed for ${key}, using the list of the last successful refresh`, e?.message ?? e)
+      cache.lastFailedRefresh = timeNow
+    }
     await setCache(project, key, cache)
   }
 

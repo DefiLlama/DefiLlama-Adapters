@@ -68,7 +68,7 @@ const binanceNetworkMapping = {
   ROSE: 'oasis',
   TOMO: 'tomochain',
   MA: 'manta',
-  PLUME: 'plume',
+  PLUME: 'plume_mainnet',
   MANTRA: 'mantra',
   ETHW: 'ethpow',
   IOTX: 'iotex',

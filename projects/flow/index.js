@@ -1,4 +1,5 @@
 const { trySumTokens } = require("../helper/chain/cardano");
+const { getConfig } = require("../helper/cache");
 const { get } = require("../helper/http");
 const poolAddressesURL = "https://surflending.org/api/getPoolAddresses";
 
@@ -62,7 +63,9 @@ function credentialsToAddress(addr) {
 }
 
 async function tvl() {
-  const { poolAddresses } = await get(poolAddressesURL);
+  // surflending.org takes about a minute to answer and times out for hours at a stretch; the pool list rarely changes, so the last successful pull is used when it is down
+  const { poolAddresses } = await getConfig("surf-lending", undefined, { fetcher: () => get(poolAddressesURL, { timeout: 150 * 1000 }) });
+  if (!poolAddresses) throw new Error("Surf Lending: pool list unavailable and nothing cached yet");
   const owners = Object.values(poolAddresses).flatMap((entry) => [
     credentialsToAddress(entry.poolAddress),
     credentialsToAddress(entry.vaultUTxOsAddress),

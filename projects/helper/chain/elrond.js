@@ -4,7 +4,8 @@ const { get, DEFAULT_TIMEOUT } = require('../http')
 const { transformBalances } = require('../portedTokens')
 const sdk = require('@defillama/sdk')
 const { getEnv } = require('../env')
-const { getUniqueAddresses, sleep } = require('../utils')
+const { getUniqueAddresses, sleep, sliceIntoChunks } = require('../utils')
+const { getLowValueCache } = require('../cache/lowValue')
 const { default: PromisePool } = require('@supercharge/promise-pool')
 
 // api.multiversx.com allows ~120 requests a minute per IP and answers 429 with a Retry-After of up to a minute,
@@ -66,56 +67,77 @@ const call = async ({ target, abi, params = [], responseTypes = [] }) => {
 
 const chain = 'elrond'
 
-async function getElrondBalance(address) {
-  const { data: { account: { balance } } } = await get(`${getEnv('MULTIVERSX_RPC')}/address/${address}`)
-  return balance
-}
 const nullAddress = ADDRESSES.null
 
-async function getTokens({ address, balances = {}, tokens = [], blacklistedTokens = [], whitelistedTokens = [], }) {
+// fungible tokens held by an account -> { identifier: balance }
+async function getTokens({ address, tokens = [], blacklistedTokens = [], whitelistedTokens = [], }) {
   const res = await get(`${getEnv('MULTIVERSX_RPC')}/accounts/${address}/tokens?size=1000`)
+  const held = {}
   res.filter(i => i.type === 'FungibleESDT')
     .forEach(i => {
       const token = i.identifier
       if (tokens.length && !tokens.includes(token)) return; // sum only whitelistedTokens
       if (whitelistedTokens.length && !whitelistedTokens.includes(token)) return; // sum only whitelistedTokens
       if (blacklistedTokens.includes(token)) return; // skip blacklisted tokens
-      return sdk.util.sumSingleBalance(balances, token, i.balance, chain)
+      held[token] = i.balance
     })
-  return balances
+  return held
 }
 
-async function sumTokens({ owner, owners = [], tokens = [], balances = {}, blacklistedTokens = [], tokensAndOwners = [], whitelistedTokens = [] }) {
+// EGLD balance of many accounts in one request (`/accounts?addresses=`) -> { address: balance }
+async function getElrondBalances(addresses) {
+  const res = await get(`${getEnv('MULTIVERSX_RPC')}/accounts?addresses=${addresses.join(',')}&size=${addresses.length}&fields=address,balance`)
+  return Object.fromEntries(res.map(i => [i.address, i.balance]))
+}
+
+const OWNERS_PER_GROUP = 25 // the most `/accounts?addresses=` takes: "Addresses array must contain 25 or fewer elements"
+
+// `lowValue: { api, project, key }`: for a long list of owners of which most hold next to nothing (every pool of a dex).
+// An owner worth less than $100 is stored with its balances, counted from the store, and read again once a week
+// (helper/cache/lowValue.js), so a run reads the owners that matter instead of all of them.
+async function sumTokens({ owner, owners = [], tokens = [], balances = {}, blacklistedTokens = [], tokensAndOwners = [], whitelistedTokens = [], lowValue }) {
   if (owner) owners.push(owner)
   owners = getUniqueAddresses(owners, true)
   if (tokensAndOwners.length) {
     await Promise.all(tokensAndOwners.map(([token, owner]) => sumTokens({ owners: [owner], tokens: [token], balances, blacklistedTokens, whitelistedTokens, })))
     return balances
   }
-  
-  const { errors } = await PromisePool
-    .withConcurrency(5)
-    .for(owners)
-    .process(async i => {
-      await getTokens({ address: i, balances, tokens, blacklistedTokens, whitelistedTokens, })
-      if (owners.length > 10) await sleep(5000)
+
+  const includeEgld = (!tokens.length || tokens.includes(nullAddress)) && (!whitelistedTokens.length || whitelistedTokens.includes(nullAddress)) && (!blacklistedTokens.length || !blacklistedTokens.includes(nullAddress))
+  const add = (token, amount) => sdk.util.sumSingleBalance(balances, token, amount, chain)
+
+  let store
+  let pending = owners
+  if (lowValue) {
+    store = await getLowValueCache({
+      api: { chain, timestamp: lowValue.api?.timestamp, add }, project: lowValue.project, key: lowValue.key, checkpointEvery: OWNERS_PER_GROUP,
+      priceKey: token => token === nullAddress ? 'elrond:WEGLD-bd4d79' : `elrond:${token}`, // EGLD is valued as WEGLD
+      // most long tail tokens have no price: they count as $0 when sizing an owner, and stay in its stored balances
+      ignoreUnpriced: true, keepUnpriced: true,
     })
+    pending = store.filter(owners) // counts the stored low-value owners, returns the ones to read
+  }
 
-  if (errors.length) throw errors[0]
-
-  if ((!tokens.length || tokens.includes(nullAddress)) && (!whitelistedTokens.length || whitelistedTokens.includes(nullAddress)) && (!blacklistedTokens.length || !blacklistedTokens.includes(nullAddress))) {
-
+  for (const group of sliceIntoChunks(pending, OWNERS_PER_GROUP)) {
+    const results = []
     const { errors } = await PromisePool
       .withConcurrency(5)
-      .for(owners)
+      .for(group)
       .process(async i => {
-        const bal = await getElrondBalance(i)
-        sdk.util.sumSingleBalance(balances, nullAddress, bal, chain)
-        if (owners.length > 10) await sleep(5000)
+        results.push([i, await getTokens({ address: i, tokens, blacklistedTokens, whitelistedTokens, })])
+        if (pending.length > 10) await sleep(5000)
       })
-
     if (errors.length) throw errors[0]
+
+    if (includeEgld) {
+      const egld = await getElrondBalances(group)
+      results.forEach(([i, held]) => { if (+egld[i]) held[nullAddress] = egld[i] })
+    }
+
+    if (store) await store.record(results)
+    else results.forEach(([, held]) => Object.entries(held).forEach(([token, amount]) => add(token, amount)))
   }
+  if (store) await store.save()
   return transformBalances(chain, balances)
 }
 

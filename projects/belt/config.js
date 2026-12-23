@@ -1,30 +1,15 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const CONFIG = {
+  // multi-strategy vaults only: the single-strategy vaults (bVoidV2*, bFortube*, bAlphaBNB, bAlpacaBUSD) are
+  // 100% owned by these, and sBELT is already counted under staking
   bsc: [
     ADDRESSES.bsc.beltBTC,
     ADDRESSES.bsc.beltBNB,
-    '0xcb3346ad40c947a2228b2e224c3931a5224ba7ad',
-    '0xecb589831eefbdbbc48d1f86294724c76acd3314',
     ADDRESSES.bsc.beltETH,
-    '0x9a144edd7309bcc4e106a1a04e7fc402115a0980',
-    '0x5142f6857f029bed5ddf6247d8a1f75984a3a380',
-    '0x1794bb186c15fddbf4aac4a3b0e2f40659e9b841',
-    '0x9a86fc508a423ae8a243445dba7ed5364118ab1d',
-    '0x27932f578128211f4c593f864ee2054b78f94992',
-    '0x4f52533c9504df756ecdfd311a8b846a59422e4e',
-    '0x55e1b1e49b969c018f2722445cd2dd9818ddcc25',
-    '0xdcfe3ca4863059ae2da63c7fdea04541bea178f9',
-    '0x7a59bf07d529a5fdbab67d597d63d7d5a83e61e5',
-    '0xed8487acc0d124efb5e8cfb5cf391caefbf99cbf',
-    '0x48f7fbea3781b95a9ac1cedb3d277bc3570bdcab',
-    '0x5ace08ff6d79663f9bf90686744c214317d0df8e',
-    '0x9171bf7c050ac8b4cf7835e51f7b4841dfb2ccd0',
-    '0x87c6668d33f224fe00adb3ef85a4a5ab4d5bf257',
-    '0x4b91dac1229f41c4d322f5f0fea246f069fb81a3',
-    '0xba2f7cb88d818bba7e932310f49d754eb29eb2ef',
-    '0xe12135207747d2ec1d1f0aabd4535e6ee08b853b',
-    '0x94065e5740b9c0560be9b830da0b2896da5f86d8',
-    '0x090f22ca2e3429f1f4dd38052cb451653e98f0c2',
+    '0x9a86fc508a423ae8a243445dba7ed5364118ab1d', // beltDAI
+    '0x55e1b1e49b969c018f2722445cd2dd9818ddcc25', // beltUSDT
+    '0x7a59bf07d529a5fdbab67d597d63d7d5a83e61e5', // bMultiUSDC
+    '0x9171bf7c050ac8b4cf7835e51f7b4841dfb2ccd0', // beltBUSD
   ],
   klaytn: [
     '0x7B6A8e0c40D3C3405afd5b4BAd3F5c202e18d518',

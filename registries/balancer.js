@@ -53,7 +53,7 @@ const balancerV2Blacklist = [
 const balancerV2Vault = '0xBA12222222228d8Ba445958a75a0704d566BF2C8'
 
 function balV2Chain(fromBlock) {
-  return { vault: balancerV2Vault, fromBlock, blacklistedTokens: balancerV2Blacklist }
+  return { vault: balancerV2Vault, fromBlock, blacklistedTokens: balancerV2Blacklist, onlyUseExistingCache: true }
 }
 
 const configs = {
@@ -134,17 +134,17 @@ const configs = {
   // ===== Balancer V3 (v3Tvl) =====
   'balancer-v3': {
     _options: { helperType: 'v3' },
-    xdai: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 37360338 },
-    ethereum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 21332121, blacklistedTokens: [
+    xdai: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 37360338, onlyUseExistingCache: true },
+    ethereum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 21332121, onlyUseExistingCache: true, blacklistedTokens: [
       '0x8399c8fc273bd165c346af74a02e65f10e4fd78f', // vgUSDC
     ] },
-    arbitrum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 297810187 },
-    base: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 25343854 },
-    optimism: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 133969439 },
-    avax: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 59955604 },
-    hyperliquid: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 6132445 },
-    plasma: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 782595 },
-    monad: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 22091249 }
+    arbitrum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 297810187, onlyUseExistingCache: true },
+    base: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 25343854, onlyUseExistingCache: true },
+    optimism: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 133969439, onlyUseExistingCache: true },
+    avax: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 59955604, onlyUseExistingCache: true },
+    hyperliquid: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 6132445, onlyUseExistingCache: true },
+    plasma: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 782595, onlyUseExistingCache: true },
+    monad: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 22091249, onlyUseExistingCache: true }
   },
   'beethovenx-v3': {
     _options: { helperType: 'v3' },
@@ -183,7 +183,7 @@ const configs = {
   },
   'balancer-v1': {
     _options: { helperType: 'v1' },
-    ethereum: { factory: '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd', fromBlock: 9562480, blacklistedTokens: [
+    ethereum: { factory: '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd', fromBlock: 9562480, onlyUseExistingCache: true, blacklistedTokens: [
       "0xC011A72400E58ecD99Ee497CF89E3775d4bd732F",
       ADDRESSES.ethereum.sUSD_OLD,
       "0x00f109f744B5C918b13d4e6a834887Eb7d651535", "0x645F7dd67479663EE7a42feFEC2E55A857cb1833", "0x4922a015c4407F87432B179bb209e125432E4a2A",

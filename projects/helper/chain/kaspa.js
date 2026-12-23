@@ -17,7 +17,8 @@ async function sumTokens({ balances = {}, owners = [] }) {
     .withConcurrency(5)
     .for(owners)
     .process(async owner => {
-      total += await getBalance(owner)
+      const balance = await getBalance(owner)
+      total += balance
     })
 
   sdk.util.sumSingleBalance(balances, 'coingecko:kaspa', total)

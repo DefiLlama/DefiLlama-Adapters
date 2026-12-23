@@ -3,6 +3,10 @@ const { getConfig } = require('../helper/cache')
 const { sumTokensExport } = require('../helper/unwrapLPs')
 
 const market = '0x00000005dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b'
+const evmCore = '0x00000000000014aA86C5d3c41765bb24e11bd701'
+
+// Chains where the EVM Core is deployed at the same address and only Core holds pool funds
+const evmCoreChains = ['robinhood', 'base', 'arbitrum', 'optimism', 'bsc', 'unichain', 'polygon', 'xdai', 'ink']
 
 async function starknetTvl(api) {
   const tokens = await getConfig('ekubo-starknet-tokens', "https://prod-api.ekubo.org/tokens?chainId=23448594291968334")
@@ -31,12 +35,15 @@ module.exports = {
   ethereum: {
     tvl: ethTvl
   },
-  robinhood: {
-    tvl: sumTokensExport({ 
-    owners: ['0x00000000000014aA86C5d3c41765bb24e11bd701'],
-    blacklistedTokens: [],
-    fetchCoValentTokens: true,
-  })
-  },
   isHeavyProtocol: true,
 }
+
+evmCoreChains.forEach(chain => {
+  module.exports[chain] = {
+    tvl: sumTokensExport({
+      owners: [evmCore],
+      blacklistedTokens: [],
+      fetchCoValentTokens: true,
+    })
+  }
+})

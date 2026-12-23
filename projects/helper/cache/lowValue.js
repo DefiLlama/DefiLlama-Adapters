@@ -16,21 +16,27 @@ const WEEK = 7 * 24 * 3600
  *   const ids = lowValue.filter(allIds)             // counts the stored balances of fresh low-value ids, returns the rest
  *   ...read balances of `ids`...
  *   await lowValue.record([[id, { [token]: amount }], ...])   // counts them, and stores the low-value ones
+ *   lowValue.count([[id, { [token]: amount }], ...])          // optional: counts ids that must be read on every run
+ *   lowValue.keepOnly(allIds)                                 // optional: forgets the ids that no longer exist
  *   await lowValue.save()
  *
  * - record() saves every `checkpointEvery` ids, so a run that is killed half way does not lose what it read.
  * - An account holding a token with no price is never treated as low value.
  * - The first time an account is stored it gets a random age, so the weekly re-reads spread across runs.
  * - A run at a past timestamp reads every account and stores nothing: "low value" is only known for now.
+ * - `priceKey`: optional `token => coins api key`, when a token's key is not `<chain>:<token>` (eg. ibc denoms).
+ * - `ignoreUnpriced`: a token with no price counts as $0 instead of making its account "not low value", and is left
+ *    out of the stored balances. With `keepUnpriced` it is stored too, so it is still counted if it gets a price.
  */
-async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheckSeconds = WEEK, checkpointEvery = 2000 }) {
+async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheckSeconds = WEEK, checkpointEvery = 2000, ignoreUnpriced = false, keepUnpriced = false, priceKey: customPriceKey }) {
   const now = Math.floor(Date.now() / 1000)
   const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
   const cacheKey = `low-value/${key ?? api.chain}`
   const { entries = {} } = isCurrentRun ? await getCache(project, cacheKey) : {}
   let unsaved = 0
 
-  const priceKey = token => `${api.chain}:${/^0x/i.test(token) ? token.toLowerCase() : token}`
+  // `priceKey(token)`: the coins api key of a token, for chains where it is not `<chain>:<token>` (eg. ibc denoms)
+  const priceKey = customPriceKey ?? (token => `${api.chain}:${/^0x/i.test(token) ? token.toLowerCase() : token}`)
   const addBalances = balances => Object.entries(balances).forEach(([token, amount]) => api.add(token, amount))
 
   function filter(ids) {
@@ -53,16 +59,46 @@ async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheck
     for (const [id, balances] of results) {
       const held = Object.fromEntries(Object.entries(balances).filter(([, amount]) => +amount).map(([token, amount]) => [token, String(amount)]))
       let usdValue = 0
+      const stored = {}
       for (const [token, amount] of Object.entries(held)) {
         const price = prices[priceKey(token)]
-        usdValue += price?.price === undefined ? Infinity : amount / 10 ** (price.decimals ?? 0) * price.price
+        if (price?.price === undefined) {
+          if (!ignoreUnpriced) {
+            usdValue = Infinity
+            stored[token] = amount
+          } else if (keepUnpriced) stored[token] = amount
+        } else {
+          usdValue += amount / 10 ** (price.decimals ?? 0) * price.price
+          stored[token] = amount
+        }
       }
-      if (usdValue < thresholdUSD) entries[id] = [entries[id] ? now : now - Math.floor(Math.random() * recheckSeconds), held]
+      if (usdValue < thresholdUSD) entries[id] = [entries[id] ? now : now - Math.floor(Math.random() * recheckSeconds), stored]
       else delete entries[id]
     }
 
     unsaved += results.length
     if (unsaved >= checkpointEvery) await save()
+  }
+
+  // counts balances of ids that must be read on every run whatever they are worth: they are never stored
+  function count(results) {
+    results.forEach(([id, balances]) => {
+      addBalances(balances)
+      if (!isCurrentRun || !entries[id]) return
+      delete entries[id]
+      unsaved++
+    })
+  }
+
+  // drops what is stored for ids that are gone (resolved markets, closed pools), so the store does not grow for ever
+  function keepOnly(ids) {
+    if (!isCurrentRun) return
+    const current = new Set(ids.map(String))
+    Object.keys(entries).forEach(id => {
+      if (current.has(id)) return
+      delete entries[id]
+      unsaved++
+    })
   }
 
   async function save() {
@@ -71,7 +107,7 @@ async function getLowValueCache({ api, project, key, thresholdUSD = 100, recheck
     unsaved = 0
   }
 
-  return { filter, record, save }
+  return { filter, record, count, keepOnly, save }
 }
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
@@ -97,6 +133,7 @@ async function sumTokensLowValue({ api, project, key, owners, tokens, transform,
   const hasNative = erc20s.length !== tokens.length
   owners = [...new Set(owners.map(owner => owner.toLowerCase()))]
   const firstFresh = Math.max(0, owners.length - freshCount)
+  const freshSet = new Set(owners.slice(firstFresh))
   const pending = lowValue.filter(owners.slice(0, firstFresh)).concat(owners.slice(firstFresh))
 
   for (const group of sliceIntoChunks(pending, groupSize)) {
@@ -121,11 +158,67 @@ async function sumTokensLowValue({ api, project, key, owners, tokens, transform,
     }
 
     const results = []
+    const freshResults = []
     group.forEach((owner, i) => {
       const balances = transform ? transform(held[i], owner) : held[i]
       if (failed.has(i)) Object.entries(balances).forEach(([token, amount]) => api.add(token, amount))
+      else if (freshSet.has(owner)) freshResults.push([owner, balances])
       else results.push([owner, balances])
     })
+    lowValue.count(freshResults)
+    await lowValue.record(results)
+  }
+  await lowValue.save()
+}
+
+/**
+ * The same for owners that each hold their own tokens (every pool of a dex): `ownerTokens` is [[[token0, token1], owner], ...]
+ *
+ *   await sumOwnerTokensLowValue({ api, project: 'my-dex', ownerTokens })
+ *
+ * - erc20s only.
+ * - A token with no price counts as $0 and is left out of what is stored for a low-value owner, so the long tail of
+ *    unpriced tokens is neither read nor returned on every run. If it gets a price, the weekly read picks it up.
+ * - `freshCount`: for a list that is oldest first, the newest owners are read on every run whatever they hold.
+ * - An owner with a failed read is counted with what was read and is not stored, so it is read again next run.
+ */
+async function sumOwnerTokensLowValue({ api, project, key, ownerTokens, blacklistedTokens = [], blacklistedOwners = [], freshCount = 0, groupSize = 5000, thresholdUSD, recheckSeconds }) {
+  const lowValue = await getLowValueCache({ api, project, key, thresholdUSD, recheckSeconds, checkpointEvery: groupSize * 4, ignoreUnpriced: true })
+  const skipTokens = new Set(blacklistedTokens.map(token => token.toLowerCase()))
+  const skipOwners = new Set(blacklistedOwners.map(owner => owner.toLowerCase()))
+  const tokensOf = {}
+  ownerTokens.forEach(([tokens, owner]) => {
+    owner = owner.toLowerCase()
+    if (skipOwners.has(owner)) return
+    if (!tokensOf[owner]) tokensOf[owner] = new Set()
+    tokens.forEach(token => { if (!skipTokens.has(token.toLowerCase())) tokensOf[owner].add(token.toLowerCase()) })
+  })
+  const owners = Object.keys(tokensOf)
+  const firstFresh = Math.max(0, owners.length - freshCount)
+  const freshSet = new Set(owners.slice(firstFresh))
+  const pending = lowValue.filter(owners.slice(0, firstFresh)).concat(owners.slice(firstFresh))
+  sdk.log(`${project} ${key ?? api.chain}: ${owners.length} owners, ${owners.length - pending.length} counted from the low-value store, ${pending.length} to read`)
+
+  for (const group of sliceIntoChunks(pending, groupSize)) {
+    const calls = group.flatMap(owner => [...tokensOf[owner]].map(token => ({ target: token, params: owner })))
+    const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls, permitFailure: true })
+    const held = {}
+    const failed = new Set()
+    balances.forEach((balance, i) => {
+      const { target: token, params: owner } = calls[i]
+      if (!held[owner]) held[owner] = {}
+      if (balance == null) failed.add(owner)
+      else held[owner][token] = balance
+    })
+
+    const results = []
+    const freshResults = []
+    group.forEach(owner => {
+      if (failed.has(owner)) Object.entries(held[owner] ?? {}).forEach(([token, amount]) => api.add(token, amount))
+      else if (freshSet.has(owner)) freshResults.push([owner, held[owner] ?? {}])
+      else results.push([owner, held[owner] ?? {}])
+    })
+    lowValue.count(freshResults)
     await lowValue.record(results)
   }
   await lowValue.save()
@@ -175,6 +268,7 @@ async function sumUniV3PositionsLowValue({ api, project, key, nftAddress, positi
 
   const lowValue = await getLowValueCache({ api, project, key, thresholdUSD, recheckSeconds, checkpointEvery: groupSize })
   const firstFresh = Math.max(0, positionIds.length - freshCount)
+  const freshSet = new Set(positionIds.slice(firstFresh))
   const pending = lowValue.filter(positionIds.slice(0, firstFresh)).concat(positionIds.slice(firstFresh))
 
   for (const group of sliceIntoChunks(pending, groupSize)) {
@@ -190,6 +284,7 @@ async function sumUniV3PositionsLowValue({ api, project, key, nftAddress, positi
     liveKeys.forEach((k, i) => { if (slot0s[i]) tickOf[k] = +slot0s[i].tick })
 
     const results = []
+    const freshResults = []
     group.forEach((id, i) => {
       const position = positions[i]
       if (!position || tickOf[poolKey(position)] === undefined) return
@@ -200,11 +295,13 @@ async function sumUniV3PositionsLowValue({ api, project, key, nftAddress, positi
         if (amount >= 1) held[token] = BigInt(Math.floor(amount)).toString()
       }
       addUniV3LikePosition({ api: { add }, token0: position.token0, token1: position.token1, liquidity: position.liquidity, tickLower: +position.tickLower, tickUpper: +position.tickUpper, tick: tickOf[poolKey(position)] })
-      results.push([id, held])
+      if (freshSet.has(id)) freshResults.push([id, held])
+      else results.push([id, held])
     })
+    lowValue.count(freshResults)
     await lowValue.record(results)
   }
   await lowValue.save()
 }
 
-module.exports = { getLowValueCache, sumTokensLowValue, sumUniV3PositionsLowValue }
+module.exports = { getLowValueCache, sumTokensLowValue, sumOwnerTokensLowValue, sumUniV3PositionsLowValue }

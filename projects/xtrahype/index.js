@@ -1,0 +1,111 @@
+const ADDRESSES = require('../helper/coreAssets.json')
+
+const ELYSIUM_LIQUIDITY_VAULTS = [
+  '0x05D6A15d864A633DF9efC082aCFf7a2AB1e44911',
+  '0xdaaac4cc69E28CD1a4A1A8F97db464375E52E298',
+  '0x89CAa3c964769C56d8d77a9631b08a1740cadF58',
+  '0xB7A3cFE218363E158A748aDfcb1A5a5FeD41c686',
+  '0xE78475C23691e7Fa65131C176C0D3bD5a146aDCf',
+  '0xF49AAD222D3b9937371701e411c97018285E6691',
+  '0xD14C956837b124483707170fa2775160B66FDA2E',
+  '0x19c4acb31d505650Fb0D4A96D77fc11C0d38aEd1',
+  '0xA5b1C3Bd8D76931a37a2e43Fbc03b658375E3479',
+  '0x43FCaf351E4d3cB775f30DCCfa410c9201B6201a',
+  '0x8594521a488E3cEC3768449FB0F30DBaD16eE362',
+  '0x2c820846a0AbeA00387Fe6626e6d9EA77903c406',
+  '0x7D73f8a6C915d36436f08d7A26BC84b40c6cAE29',
+  '0x04FDae9CAe5E7F566b0A4A61D26257140DCe3408',
+  '0xbf81B64b5003BCff4e91aA1d48b09aE53E106719',
+  '0xA0bDe79A66eC9444CE36F798E6AE21D3dE6d612A',
+  '0x708660cEa3c7f33074045Fe158dC21B09D8F1Ec7',
+  '0x88a9De7780b8D869a21Dd4e9e60C58822E484A6C',
+  '0xEDb44916610438152B183851E66f1943EC7255F4',
+  '0x07703952dE896019Ea45dB562E7ebf04A34CDa3c',
+  '0xd5d01b9027582102A3b8D066B93A6e22446C5047',
+  '0x124fcfb1976396E104beB5FC4823653855CAfdc7',
+  '0xC08E4CFaf5B6361F2531533F39A2Cd34014ED5bA',
+  '0xC64315aDc3Af4Dd6aD32Ff74Be1849c3f4165C4e',
+  '0x55b63BDCE941c7B5c6BF7397E5b64DD6640bb6b4',
+  '0xC96aBEd552E1d9F35224b79B743d67B467E67414',
+  '0x19737B618dB33aCDf11CcC7168811a72cDD11252',
+  '0x26c30D431Be6F43270d3E01aFcf6A0aB03a1Af74',
+  '0xAB9563bf12ADA7b0E424007759133B12b9cDe68E',
+  '0xdc937Cc704F33A3857CdDF0BF841C31f54709E0d',
+  '0x6D9057f9d0c033319746F77a1ac9207293Ac8D57',
+  '0xa3B95578799B35808673cD2667820Ca0CAF1Dfb6',
+  '0xBd7343Bc66B277fDfe400D9b56d1E4E4982C977c',
+  '0x82b385fEc4F6AAE27c5800510c212b458289f714',
+  '0x0bc97860898e22F273E6C2892B588d2df3115CB0',
+  '0x9719FD29e0de89BA7a2B874215e65E1402C610cb',
+  '0xfD86d4b5C8a5Fe268c940053396fd9667347A3B4',
+  '0x0Dbd0c7467574a2640eC4aAd519640Fca0DD6F04',
+  '0x82C2f39bD09c6b3ea3B154f36f0285B7cd881861',
+  '0x839dc4C4B21d6D9A7BAF749B8441486362E07E43',
+  '0xc40E216e42a4c7E71A5F00Eddf101d6f50523723',
+  '0x446529a3ED3a49aA615f708Ad4BFF2023169893d',
+  '0xc2dEE52a16443d428F4A23Ef3383EBFf2b2be6C9',
+  '0x2A41bBc4a1134Fe6b3952B66D37155a3d067BAf8',
+  '0xc792b6367fAf20B26D479d6D23D88E975F7c8334',
+  '0x858cc497Be1158b0F3DDfc3c82e2C83BEF9ceA10',
+  '0x056eA0415529107D3de1f0BE790C677b70710773',
+  '0xF775e263CC81dCe25de3b654035EbBF0262367A2',
+  '0x79155da4906753C5e467699D4e9331307Fe2619B',
+  '0x320aBb912FE44F831D3bfD696862148195E98BDA',
+  '0xcA0d0080e4930b9a9f34c49e1BD08392D4d8750F',
+  '0x51403EfF7ae818fDC9635c5B4a0419bE6cEd2B81',
+  '0x7bd34b3f75BD4101317166E2d3F32Ce7B1835558',
+  '0x90D1E0457DF70F72a89B9aF1F34F9c89bc350755',
+  '0xa6a360D5337C6Acb1951D58149C272EdD404009b',
+  '0xD8Aa331735495B93940286f8a45AfE61CA1369bD',
+  '0x7a2bB604233D9e88277156cea65c3bEbB6251E33',
+  '0xA5253cc99c400dE1F4A9837146D32DBbaDCBE2Fb',
+  '0x18c3Dcc4Ef7107fECA45fB438b894CB1e53b0191',
+  '0xFFbaadcCbad7dc22fABe2386183358895f1fe54b',
+  '0x5B8Da1dcAa1f2B447E92510F85bBB7090ADC40b6',
+  '0x74AF60371caAfD8df34b1030dB179632e8da34E9',
+  '0xf090D4c0aaD2D6aa65Dc5Fe6962c3e089089700c',
+  '0x9857A3A3b7115CF58a32f35FcfFE0DfAeB55F2bF',
+  '0x8671cd22bcab0e999e19B0A3190CE880b681F000',
+  '0x09f1c3AF992c7D754cFABB22d5ED4bC8fbeF639a',
+  '0x06bfe7208DA0811bE795f6D057CFD12275E3b2BB',
+  '0xB424e3dBf7483913D9824e86d70990D11CC07ce3',
+  '0x820cD36941BFd2F0FD4A30b3293f22ea687092A1',
+  '0x9BDCa4A12cdbc1D74B01F1b870d12166C8A0c9e2',
+]
+
+const HYPEREVM = {
+  hedged: '0x269ECaEaE9dbC37B9d2cb643Deec89394d9E07DD',
+  hedgedLens: '0x455F0895eb03a806d9F21638D96b8aBCAd32F5CE',
+}
+
+const abi = {
+  balances: 'function balances() view returns (uint256 total0, uint256 total1)',
+  hedgedState:
+    'function state(address vault) view returns ((uint256 totalValue, uint256 totalSupply, uint256 oraclePx, uint160 poolSqrtPriceX96, int24 poolTick, int24 lower, int24 upper, uint256 positionAsset, uint256 positionUsdc, uint256 idleAsset, uint256 idleUsdc, int256 perpValue, uint256 spotUsdc, int256 shortSz, uint256 targetSz, uint256 marginBpsNow, uint256 owedTotal, bool priceInLine))',
+}
+
+async function elysiumTvl(api) {
+  const token0s = await api.multiCall({ abi: 'address:token0', calls: ELYSIUM_LIQUIDITY_VAULTS })
+  const token1s = await api.multiCall({ abi: 'address:token1', calls: ELYSIUM_LIQUIDITY_VAULTS })
+  const bals = await api.multiCall({ abi: abi.balances, calls: ELYSIUM_LIQUIDITY_VAULTS })
+  bals.forEach((b, i) => {
+    api.add(token0s[i], b.total0)
+    api.add(token1s[i], b.total1)
+  })
+}
+
+async function hyperTvl(api) {
+  const h = await api.call({ abi: abi.hedgedState, target: HYPEREVM.hedgedLens, params: [HYPEREVM.hedged] })
+  api.add(ADDRESSES.hyperliquid.WHYPE, BigInt(h.positionAsset) + BigInt(h.idleAsset))
+  const perp = BigInt(h.perpValue) > 0n ? BigInt(h.perpValue) : 0n
+  const usdc = BigInt(h.positionUsdc) + BigInt(h.idleUsdc) + BigInt(h.spotUsdc) + perp - BigInt(h.owedTotal)
+  if (usdc > 0n) api.add(ADDRESSES.hyperliquid.USDC, usdc)
+}
+
+module.exports = {
+  doublecounted: true,
+  methodology:
+    'TVL counts tokens held in Xtrahype managed liquidity vaults on Elysium (Uniswap v4 ranges plus idle tokens) and the hedged HYPE-USDC vault on HyperEVM (pool range, idle tokens, and HyperCore margin net of pending withdrawals). Uncollected fees are excluded.',
+  elysium: { tvl: elysiumTvl },
+  hyperliquid: { tvl: hyperTvl },
+}

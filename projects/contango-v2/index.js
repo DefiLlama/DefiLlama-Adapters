@@ -3,7 +3,7 @@ const sdk = require('@defillama/sdk')
 
 const CONTANGO_PROXY = "0x6Cae28b3D09D8f8Fc74ccD496AC986FC84C0C24E";
 const CONTANGO_LENS_PROXY = "0xe03835Dfae2644F37049c1feF13E8ceD6b1Bb72a";
-const goldskyGraphUrl = (chain) => `https://api.goldsky.com/api/public/project_cmgz86r3700015ep2fvxn0ipr/subgraphs/v2-${chain}/v0.0.24/gn`
+const goldskyGraphUrl = (chain, version = '0.0.24') => `https://api.goldsky.com/api/public/project_cmgz86r3700015ep2fvxn0ipr/subgraphs/v2-${chain}/v${version}/gn`
 const PAGE_SIZE = 1000
 
 const excludedIds_arb = [
@@ -27,7 +27,7 @@ const config = {
   optimism: {
     contango: CONTANGO_PROXY,
     contango_lens: CONTANGO_LENS_PROXY,
-    graphUrl: goldskyGraphUrl('optimism'),
+    graphUrl: goldskyGraphUrl('optimism', '0.0.25'),
   },
   ethereum: {
     contango: CONTANGO_PROXY,

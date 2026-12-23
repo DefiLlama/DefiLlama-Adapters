@@ -2,6 +2,8 @@ const { get } = require('../helper/http')
 
 module.exports = {
   misrepresentedTokens: true,
+  // the canister answers "canister_error: failed to process your request" to every call, on ic0.app and on raw.icp0.io, for the whole 21 days of error logs
+  deadFrom: '2026-11-07',
   icp: { tvl },
 }
 

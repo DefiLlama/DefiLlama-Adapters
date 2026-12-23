@@ -359,6 +359,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.optimism.OP, //OP
     ADDRESSES.optimism.USDT,  //USDT
+    '0x01bFF41798a0BcF287b996046Ca68b395DbC1071', // USDT0
     ADDRESSES.optimism.USDC,  //USDC
     ADDRESSES.optimism.DAI, // DAI
     '0x217d47011b23bb961eb6d93ca9945b7501a5bb11' //thales
@@ -481,6 +482,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.plasma.USDT0,
     ADDRESSES.plasma.WXPL,
+    '0x1b64b9025eeBB9A6239575dF9Ea4b9Ac46D4d193', // XAUt0
   ],
   wc: [
     nullAddress,
@@ -537,6 +539,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.robinhood.PONS, // PONS
     ADDRESSES.robinhood.CASHCAT, // CASHCAT
+    ADDRESSES.robinhood.USDG, // USDG
   ],
 }
 
@@ -550,7 +553,7 @@ function cexExports(config) {
       : (config.bitcoin && typeof config.bitcoin.key === 'string' ? config.bitcoin.key : undefined)
     if (btcKey) {
       const { getBTCExport } = require('./bitcoin-book/index.js')
-      btcExport = getBTCExport(btcKey)
+      btcExport = getBTCExport(btcKey, { skipCache: true })
       config = { ...config }
       delete config.bitcoin
     }
@@ -594,6 +597,10 @@ function cexExports(config) {
         // while filling historical data, some tokens may not exist on the chain yet, so we permit failure
         // not on tron: its rpc rejects whole batches (cpu timeout / rate limit) and permitFailure would turn that into zero balances
         const runtimeOptions = { ...options, owners, tokens, permitFailure: chain !== 'tron' }
+        // every owner is checked against every token (~70 defaults + ~400 Binance listed ones on ethereum), so a leg
+        // with a few hundred owners is 100k-200k balanceOf calls: 1000 a request instead of the default 300
+        if (chain === 'ethereum') runtimeOptions.multiCallChunkSize = 1000
+        if (chain === 'bitcoin') runtimeOptions.skipCache = true
         if (chain === 'solana') runtimeOptions.solOwners = owners
         // hyperliquid owners hold funds both on HyperEVM (summed above) and on HyperCore
         // (spot + perp margin), which no on-chain lookup sees

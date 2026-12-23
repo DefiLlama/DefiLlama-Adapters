@@ -90,7 +90,6 @@ module.exports = treasuryExports({
       "0xEb30C85CC528537f5350CF5684Ce6a4538e13394",
       "0xd4e420bBf00b0F409188b338c5D87Df761d6C894",
       "0xBdF4488Dcf7165788D438b62B4C8A333879B7078",
-      "0x44932e3b1E662AdDE2F7bac6D5081C5adab908c6",
       "0x291B5957c9CBe9Ca6f0b98281594b4eB495F4ec1",
       ADDRESSES.xdai.AGVE,
       ADDRESSES.xdai.WBTC,
@@ -106,6 +105,7 @@ module.exports = treasuryExports({
     ],
     owners: [treasurygnosis],
     ownTokens: [gnognosis],
+    blacklistedTokens: ['0x44932e3b1E662AdDE2F7bac6D5081C5adab908c6'], // agWETH: unbacked, liquidityIndex inflated by runaway stable debt rate
     resolveUniV2: true,
   },
 })

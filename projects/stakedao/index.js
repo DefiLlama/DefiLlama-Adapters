@@ -361,11 +361,12 @@ async function staking(api) {
   const sanctuary = "0xaC14864ce5A98aF3248Ffbf549441b04421247D3";
   const arbStrat = "0x20D1b558Ef44a6e23D9BF4bf8Db1653626e642c3";
   const veSdt = "0x0C30476f66034E11782938DF8e4384970B6c9e8a";
+  const vlSdt = "0x94818a7baa7e9f5dc62ce4da1b52ef9a760b80b8";
   const sdtToken = "0x73968b9a57c6E53d41345FD57a6E6ae27d6CDB2F";
 
   return sumTokens2({
     api,
-    owners: [sanctuary, arbStrat, veSdt],
+    owners: [sanctuary, arbStrat, veSdt, vlSdt],
     tokens: [sdtToken],
   });
 }

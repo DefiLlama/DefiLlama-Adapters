@@ -13,6 +13,7 @@ const config = {
     tokens: [
       ...defaultTokens.ethereum,
       ADDRESSES.ethereum.sUSDe, // sUSDe (staked USDe)
+      ADDRESSES.ethereum.USDG, // USDG
       '0xb98d4c97425d9908e66e53a6fdf673acca0be986', // ABT
       '0xe7c6bf469e97eeb0bfb74c8dbff5bd47d4c1c98a', // HSK
       '0xa29c9a740de8194e4016747e9a04a84946ada0a5', // NUMI
@@ -69,6 +70,9 @@ const config = {
       "0x1e2012e21086C96256CC32F5939Ad8b5e7489Afb",
       "0x6b9C05B935BdAddDDFfa6C315483e02401f31307",
       "0x009c239edda6bda23dc4afc5cca0e6e39ad8e95a",
+      "0xe8bf78018d5cfa419f3e96fd159d8ee66906230c", // Aave V4 USDG supplier
+      "0x1FE4b8D90a1C7848FCcc189b23f5D318b98BDc90", // Aave V4 USDC supplier
+      "0xC5302ab647Bb3b5ebf2A07aCDA03dB352C5E4Bff", // Aave V4 USDT supplier
     ]
   },
   // USDC is arc's gas token, so the native balance already is the USDC balance
@@ -457,7 +461,8 @@ const config = {
   "aleo": {
     "owners": [
       "aleo1svz4av4u2fazqse02mkq9x26602hncucnp27ujuucha5c9a7j5qq2nklgu",
-      "aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07"
+      "aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07",
+      "aleo10rh5ssy6d30nmujwjl6643kzyp2ckvhj6jhl9e4tefttw58hmgyq2kntqg"
     ]
   },
   "casper": {
@@ -2150,7 +2155,10 @@ const earnStakers = {
  */
 const earnOnlyOwners = {
   starknet: ['0x003cb9938085c5b9f15a02c46ec8eadfe9c418ba49290c02d77187fb0d5f142a'],
-  aleo: ['aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07'],
+  aleo: [
+    'aleo18lpsmdx0hzwhw6ejaad5j8hjngwddyn0ap8ws8cr0z7gls4k4s9qz5ww07',
+    'aleo10rh5ssy6d30nmujwjl6643kzyp2ckvhj6jhl9e4tefttw58hmgyq2kntqg',
+  ],
   neo3: ['NKvKqGs9yPGct37ybza71DsgLSPAKn34ko'],
   cardano: [
     'addr1q9lqxlvk2dk8sffhr56gc4c4lckpv56l4r7wwh474caywurve9ssnt966vmezsfsppfm5sxgu5sqxacp8t7kpjzp9yxqn24ckj',
@@ -2299,6 +2307,39 @@ const stakedEthTvl = getStakedEthTVL({
   ], sleepTime: 20_000, size: 200, proxy: true
 })
 
+// Aave V4 positions live on the Spoke rather than as ERC-20 aTokens,
+// so supplied balances are read directly from the Spoke contract.
+const AAVE_V4_SPOKE_ETHEREUM = '0x94e7A5dCbE816e498b89aB752661904E2F56c485'
+const AAVE_V4_SUPPLIED_ABI = 'function getUserSuppliedAssets(uint256 reserveId, address user) view returns (uint256)'
+const aaveV4Supplies = {
+  ethereum: [
+    {
+      spoke: AAVE_V4_SPOKE_ETHEREUM,
+      reserveId: 11,
+      underlying: ADDRESSES.ethereum.USDG,
+      owners: [
+        '0xe8bf78018d5cfa419f3e96fd159d8ee66906230c', // Aave V4 USDG supplier
+      ],
+    },
+    {
+      spoke: AAVE_V4_SPOKE_ETHEREUM,
+      reserveId: 7,
+      underlying: ADDRESSES.ethereum.USDC,
+      owners: [
+        '0x1FE4b8D90a1C7848FCcc189b23f5D318b98BDc90', // Aave V4 USDC supplier
+      ],
+    },
+    {
+      spoke: AAVE_V4_SPOKE_ETHEREUM,
+      reserveId: 8,
+      underlying: ADDRESSES.ethereum.USDT,
+      owners: [
+        '0xC5302ab647Bb3b5ebf2A07aCDA03dB352C5E4Bff', // Aave V4 USDT supplier
+      ],
+    },
+  ],
+}
+
 // mergeExports sums the *returned* balances, so every tvl has to hand them back
 const earnTvl = fn => async (api) => {
   await fn(api)
@@ -2315,6 +2356,14 @@ const gateEarnTvl = {
           '0xe39BA3F5BCbF0eF7ED31A07e799B8D2010c885CF',
         ],
       })
+      const aaveV4Calls = aaveV4Supplies.ethereum.flatMap(({ spoke, reserveId, underlying, owners }) =>
+        owners.map((owner) => ({ target: spoke, params: [reserveId, owner], underlying }))
+      )
+      const aaveV4Supplied = await api.multiCall({
+        abi: AAVE_V4_SUPPLIED_ABI,
+        calls: aaveV4Calls.map(({ target, params }) => ({ target, params })),
+      })
+      aaveV4Calls.forEach(({ underlying }, i) => api.add(underlying.toLowerCase(), aaveV4Supplied[i]))
       await api.sumTokens(earnReceiptTokens.ethereum)
     }),
   },

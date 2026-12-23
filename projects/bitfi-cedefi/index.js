@@ -1,3 +1,5 @@
+const { getTokenSupplies } = require('../helper/solana')
+
 const mapping = {
   btr: {
     bfBTC: '0xCdFb58c8C859Cb3F62ebe9Cf2767F9e036C7fb15',
@@ -30,6 +32,14 @@ Object.keys(mapping).forEach(chain => {
     }
   }
 })
+exportObject.solana = {
+  tvl: async (api) => {
+    const bfBTC = 'DR5cCdABB5sZjyVF7i3mestghxGzvHawQk35sP9QFNjf'
+    const supplies = await getTokenSupplies([bfBTC])
+    api.add(bfBTC, supplies[bfBTC])
+  }
+}
+
 module.exports = exportObject
 
 /* backing wallets are 

@@ -22,6 +22,7 @@ const hooks = {
   arc: { hook: '0x317e34De0298F23bd41bf9A853289e227E9cC0CC', fromBlock: 23687888 },
   ethereum: { hook: '0x2AC9dAc4eB0e43c0ba0da85551eE55e369b980cC', fromBlock: 26374000 },
   anubi: { hook: '0x53edFBD1d70a65C027Bd1605a5e693e42c527E7c', fromBlock: 18653741, infinityCl: '0xC85Edc14Fc6053151066f6D497B11E6982946a50' },
+  elysium: { hook: '0x0B210fE5024D01f63f5C159B27A74196e66a40cc', fromBlock: 3432748 },
 }
 
 const poolRegisteredAbi = 'event PoolRegistered(bytes32 indexed poolId, address indexed token, address indexed quote, address creator, uint16 creatorTaxBps, uint16 excessToCreatorBps, address rewards)'

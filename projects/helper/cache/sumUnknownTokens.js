@@ -74,6 +74,7 @@ async function getTokenPrices({
   token1CallFn,
   reservesCallFn,
   cache = {},
+  permitFailure = false, // a pair whose token0/token1/getReserves/totalSupply call fails is left out instead of failing the whole run
 }) {
   if (!api)
     api = new sdk.ChainApi({ block, chain, })
@@ -106,22 +107,34 @@ async function getTokenPrices({
   if (token0CallFn) {
     token0Addresses = token0CallFn({ chain, block, calls: token0Calls, api, })
   } else {
-    token0Addresses = api.multiCall({ abi: abis.token0ABI || token0, chain, calls: token0Calls, block, withMetadata: true, })
+    token0Addresses = api.multiCall({ abi: abis.token0ABI || token0, chain, calls: token0Calls, block, withMetadata: true, permitFailure, })
   }
 
   if (token1CallFn) {
     token1Addresses = token1CallFn({ chain, block, calls: token1Calls, api })
   } else {
-    token1Addresses = api.multiCall({ abi: abis.token1ABI || token1, chain, calls: token1Calls, block, withMetadata: true, })
+    token1Addresses = api.multiCall({ abi: abis.token1ABI || token1, chain, calls: token1Calls, block, withMetadata: true, permitFailure, })
   }
 
   if (reservesCallFn) {
     reserves = reservesCallFn({ chain, block, calls: pairCalls, api, })
   } else {
-    reserves = api.multiCall({ abi: abis.getReservesABI || getReserves, chain, calls: pairCalls, block, withMetadata: true, })
+    reserves = api.multiCall({ abi: abis.getReservesABI || getReserves, chain, calls: pairCalls, block, withMetadata: true, permitFailure, })
   }
 
   [token0Addresses, token1Addresses, reserves] = await Promise.all([token0Addresses, token1Addresses, reserves]);
+
+  if (permitFailure) {
+    token0Addresses = token0Addresses.filter(i => i.output)
+    token1Addresses = token1Addresses.filter(i => i.output)
+    const hasToken0 = new Set(token0Addresses.map(i => i.input.target.toLowerCase()))
+    const hasToken1 = new Set(token1Addresses.map(i => i.input.target.toLowerCase()))
+    reserves = reserves.filter(i => {
+      const pairAddress = i.input.target.toLowerCase()
+      const pair = pairs[pairAddress]
+      return i.output && (pair?.token0Address || hasToken0.has(pairAddress)) && (pair?.token1Address || hasToken1.has(pairAddress))
+    })
+  }
 
   // add token0Addresses
   token0Addresses.forEach((token0Address) => {
@@ -258,7 +271,8 @@ async function getTokenPrices({
     return log_coreAssetPrices[assetIndex]
   }
 
-  async function updateBalances(balances, { resolveLP = true, skipConversion = false, onlyLPs = false, } = {}) {
+  // perLPBalances: optional object that is filled with what each resolved LP added, keyed by LP address
+  async function updateBalances(balances, { resolveLP = true, skipConversion = false, onlyLPs = false, perLPBalances, } = {}) {
     let lpAddresses = []  // if some of the tokens in balances are LP tokens, we resolve those as well
     log('---updating balances-----')
     const finalBalances = onlyLPs ? {} : balances
@@ -296,14 +310,20 @@ async function getTokenPrices({
 
     if (lpAddresses.length) {
       const totalBalances = (await sdk.api.abi.multiCall({
-        abi: 'erc20:totalSupply', calls: lpAddresses.map(i => ({ target: i })), block, chain
+        abi: 'erc20:totalSupply', calls: lpAddresses.map(i => ({ target: i })), block, chain, permitFailure,
       })).output
 
       totalBalances.forEach((item) => {
+        if (permitFailure && item.output == null) return;
         const token = item.input.target
         const address = transformAddress(token)
         const ratio = +item.output > 0 ? (+(balances[address]) || 0) / +item.output : 0
-        addBalances(pairBalances[token], finalBalances, { ratio, pairAddress: token, skipConversion, })
+        if (perLPBalances) {
+          const lpBalances = perLPBalances[token] = {}
+          addBalances(pairBalances[token], lpBalances, { ratio, pairAddress: token, skipConversion, })
+          Object.entries(lpBalances).forEach(([key, value]) => sdk.util.sumSingleBalance(finalBalances, key, value))
+        } else
+          addBalances(pairBalances[token], finalBalances, { ratio, pairAddress: token, skipConversion, })
         delete balances[address]
       })
     }

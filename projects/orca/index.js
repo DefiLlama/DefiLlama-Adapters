@@ -2,7 +2,9 @@ const { getProvider, sumTokens2, exportDexTVL, transformBalances, blacklistedTok
 const { Program, AnchorProvider } = require("@project-serum/anchor");
 const sdk = require('@defillama/sdk')
 const { Connection, PublicKey } = require('@solana/web3.js')
-const { sleep, sliceIntoChunks } = require('../helper/utils')
+const { sliceIntoChunks } = require('../helper/utils')
+const { getCache, setCache } = require('../helper/cache')
+const { getLowValueCache } = require('../helper/cache/lowValue')
 
 // const eclipseRpc = 'https://eclipse.helius-rpc.com'
 const eclipseRpc = 'https://mainnetbeta-rpc.eclipse.xyz'
@@ -25,7 +27,8 @@ async function eclipseTvl (api) {
   return sumTokens2({ tokenAccounts, api })
 }
 
-const WHIRLPOOL_PROGRAM_ID = new PublicKey('whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc')
+const WHIRLPOOL_PROGRAM_ID = 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc'
+const blacklistedTokens = new Set(blacklistedTokens_default)
 
 // Whirlpool account (dataSize=653), we slice bytes 49-245 to get liquidity and the vaults
 const LIQUIDITY_OFFSET = 49
@@ -36,72 +39,127 @@ const VAULT_A_IN_SLICE = 84
 const VAULT_B_IN_SLICE = 164
 // circumvent RPC scan-limit on getProgramAccounts
 const PREFIX_BUCKETS = 256
-const SWEEP_CONCURRENCY = 3
+const SWEEP_CONCURRENCY = 4
 const BALANCE_CONCURRENCY = 3
+const MAX_SWEEP_PER_RUN = 32
 
-// the solana RPC rate limits (429) bursts, back off instead of failing the whole pool
-async function withRetry(fn, retries = 5) {
-  for (let i = 0; ; i++) {
-    try {
-      return await fn()
-    } catch (e) {
-      if (i >= retries) throw e
-      await sleep(1000 * 2 ** i)
-    }
-  }
-}
-
-async function fetchPrefix(conn, prefix) {
-  const accounts = await withRetry(() => conn.getProgramAccounts(WHIRLPOOL_PROGRAM_ID, {
+async function fetchPrefix(chain, prefix, { retries = 2, timeout = 30000 } = {}) {
+  const accounts = await sdk.chains.svm.getProgramAccounts({
+    chain,
+    programId: WHIRLPOOL_PROGRAM_ID,
     filters: [
       { dataSize: 653 },
       { memcmp: { offset: VAULT_A_OFFSET, bytes: Buffer.from([prefix]).toString('base64'), encoding: 'base64' } },
     ],
     dataSlice: { offset: LIQUIDITY_OFFSET, length: SLICE_LEN },
-  }))
+    retries,
+    timeout,
+  })
 
-  const vaults = []
+  const pools = []
   for (const { account } of accounts) {
-    const d = account.data
+    const d = Buffer.from(account.data[0], 'base64')
     // ~half of all whirlpools have no in-range liquidity and hold <1% of the value, skip them
     if (d.readBigUInt64LE(0) === 0n && d.readBigUInt64LE(8) === 0n) continue
-    vaults.push(new PublicKey(d.slice(VAULT_A_IN_SLICE, VAULT_A_IN_SLICE + 32)).toBase58())
-    vaults.push(new PublicKey(d.slice(VAULT_B_IN_SLICE, VAULT_B_IN_SLICE + 32)).toBase58())
+    pools.push([
+      new PublicKey(d.subarray(VAULT_A_IN_SLICE, VAULT_A_IN_SLICE + 32)).toBase58(),
+      new PublicKey(d.subarray(VAULT_B_IN_SLICE, VAULT_B_IN_SLICE + 32)).toBase58(),
+    ])
   }
-  return { vaults }
+  return pools
+}
+
+// The whirlpool list ([vaultA, vaultB] of every pool with liquidity) is kept per prefix bucket and a bucket is swept
+// again every SWEEP_EVERY seconds, capped at MAX_SWEEP_PER_RUN cached buckets per run (oldest first). Capping prevents
+// a timeout loop when many or all buckets expire together (e.g. after downtime) and automatically re-staggers buckets
+// across subsequent runs. On a cold cache, missing buckets are checkpointed in chunks so progress is never lost.
+const SWEEP_EVERY = 12 * 3600
+async function getWhirlpools(api) {
+  const now = Math.floor(Date.now() / 1000)
+  const cache = await getCache('orca', 'whirlpool-vaults')
+  const buckets = cache.buckets ?? {}
+
+  const allPrefixes = Array.from({ length: PREFIX_BUCKETS }, (_, i) => i)
+  const missing = allPrefixes.filter(prefix => !buckets[prefix])
+  const expired = allPrefixes
+    .filter(prefix => buckets[prefix] && now - buckets[prefix][0] >= SWEEP_EVERY)
+    .sort((a, b) => buckets[a][0] - buckets[b][0])
+    .slice(0, MAX_SWEEP_PER_RUN)
+
+  let swept = 0
+  const sweepBatch = async (prefixes, isCold) => {
+    let batchUpdated = 0
+    await sdk.util.runInPromisePool({
+      concurrency: SWEEP_CONCURRENCY,
+      items: prefixes,
+      processor: async (prefix) => {
+        let pools
+        try {
+          pools = await fetchPrefix(api.chain, prefix, isCold ? { retries: 4, timeout: 60000 } : { retries: 2, timeout: 30000 })
+        } catch (e) {
+          if (!buckets[prefix]) throw e
+          return sdk.log(`orca: sweep of bucket ${prefix} failed, using the stored list`, e.message)
+        }
+        buckets[prefix] = [isCold ? now - Math.floor(Math.random() * SWEEP_EVERY) : now, pools]
+        batchUpdated++
+        swept++
+      },
+    })
+    if (batchUpdated) await setCache('orca', 'whirlpool-vaults', { buckets })
+  }
+
+  for (const chunk of sliceIntoChunks(missing, MAX_SWEEP_PER_RUN)) {
+    await sweepBatch(chunk, true)
+  }
+  if (expired.length) await sweepBatch(expired, false)
+
+  sdk.log(`orca: swept ${swept} of ${PREFIX_BUCKETS} buckets (${missing.length} cold, ${expired.length} expired)`)
+  return Object.values(buckets).flatMap(([, pools]) => pools)
 }
 
 async function tvl(api) {
-  const conn = getProvider(api.chain).connection
-  const allVaults = []
+  const pools = await getWhirlpools(api)
+  const vaultB = Object.fromEntries(pools)
+  const vaultAs = Object.keys(vaultB)
 
-  await sdk.util.runInPromisePool({
-    concurrency: SWEEP_CONCURRENCY,
-    items: Array.from({ length: PREFIX_BUCKETS }, (_, i) => i),
-    processor: async (prefix) => {
-      const r = await fetchPrefix(conn, prefix)
-      allVaults.push(...r.vaults)
-    },
-  })
-
-  // sumTokens2 reads token accounts one chunk at a time with a sleep in between, too slow for ~100k+ vaults
-  // only the mint (0-32) and amount (64-72) of each token account are needed
-  const infos = []
-  await sdk.util.runInPromisePool({
-    concurrency: BALANCE_CONCURRENCY,
-    items: sliceIntoChunks(allVaults, 99),
-    processor: async (accounts) => {
-      infos.push(...await withRetry(() => sdk.chains.svm.getAccounts({ chain: api.chain, accounts, dataSlice: { offset: 0, length: 72 }, chunkSize: 99, concurrency: 1 })))
-    },
-  })
+  // ~80k pools with liquidity, 2 token accounts each, and ~97% hold <$100:
+  // a pool worth under $100 is stored with its priced balances, counted from the store, and read again once a week
   const tokenBalances = {}
-  for (const info of infos) {
-    if (!info) continue
-    const d = Buffer.from(info.data[0], 'base64')
-    const mint = new PublicKey(d.subarray(0, 32)).toBase58()
-    if (blacklistedTokens_default.includes(mint)) continue
-    sdk.util.sumSingleBalance(tokenBalances, mint, d.readBigUInt64LE(64).toString())
+  const lowValue = await getLowValueCache({
+    api: { chain: api.chain, timestamp: api.timestamp, add: (mint, amount) => sdk.util.sumSingleBalance(tokenBalances, mint, amount) },
+    project: 'orca', key: 'whirlpools', ignoreUnpriced: true, checkpointEvery: 5000,
+  })
+  const pending = lowValue.filter(vaultAs)
+  sdk.log(`orca: ${pools.length} whirlpools, ${pools.length - pending.length} counted from the low-value store, ${pending.length} to read`)
+
+  // sumTokens2 reads token accounts one chunk at a time with a sleep in between, too slow for ~160k vaults
+  // only the mint (0-32) and amount (64-72) of each token account are needed
+  // chunkSize 98 = 49 pools per getMultipleAccounts call (under the 100-account RPC limit)
+  for (const batch of sliceIntoChunks(pending, 5000)) {
+    const accounts = batch.flatMap(vaultA => [vaultA, vaultB[vaultA]])
+    const infos = await sdk.chains.svm.getAccounts({
+      chain: api.chain,
+      accounts,
+      dataSlice: { offset: 0, length: 72 },
+      chunkSize: 98,
+      concurrency: BALANCE_CONCURRENCY,
+    })
+    const results = []
+    batch.forEach((vaultA, i) => {
+      const held = {}
+      for (const info of [infos[2 * i], infos[2 * i + 1]]) {
+        if (!info) continue
+        const d = Buffer.from(info.data[0], 'base64')
+        const mint = new PublicKey(d.subarray(0, 32)).toBase58()
+        if (blacklistedTokens.has(mint)) continue
+        sdk.util.sumSingleBalance(held, mint, d.readBigUInt64LE(64).toString())
+      }
+      results.push([vaultA, held])
+    })
+    await lowValue.record(results)
   }
+  lowValue.keepOnly(vaultAs)
+  await lowValue.save()
   return transformBalances({ tokenBalances, balances: api.getBalances(), chain: api.chain })
 }
 

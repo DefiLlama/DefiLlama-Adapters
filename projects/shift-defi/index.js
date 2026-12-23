@@ -33,6 +33,9 @@ const privateVaults = {
   ethereum: [
     { factory: "0x3FaD5aFBA6e3169C9c688aaC3Ba77200c5168378", account: "0x8FcC3aAc6b16dC821B7E4A2841b2Db3a9c999B4C" },
   ],
+  base: [
+    { factory: "0x3FaD5aFBA6e3169C9c688aaC3Ba77200c5168378", account: "0x8FcC3aAc6b16dC821B7E4A2841b2Db3a9c999B4C" }
+  ]
 };
 
 const chainNamesById = Object.fromEntries(

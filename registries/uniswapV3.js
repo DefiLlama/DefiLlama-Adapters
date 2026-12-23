@@ -753,6 +753,13 @@ const uniV3Configs = {
       permitFailure: true, // pools with hyperliquid pseudo-token addresses (0x333..., 0xccc...) revert balanceOf
     },
   },
+  'hyperswap-v3': {
+    methodology: 'Counts the token balances held by every HyperSwap V3 concentrated-liquidity pool on Hyperliquid. Pools are discovered from PoolCreated events emitted by the HyperSwap V3 factory',
+    hyperliquid: {
+      factory: '0xB1c0fa0B789320044A6F623cFe5eBda9562602E3',
+      fromBlock: 15337,
+    },
+  },
   'icecreamswap-v3': {
     core: {
       factory: '0xa8a3AAD4f592b7f30d6514ee9A863A4cEFF6531D',
@@ -852,7 +859,11 @@ const uniV3Configs = {
     hyperliquid: {
       factory: '0x40059A6F242C3de0E639693973004921B04D96AD',
       fromBlock: 592235,
-      blacklistedTokens: ['0x1d25eeeee9b61fe86cff35b0855a0c5ac20a5feb'],
+      blacklistedTokens: [
+        '0x1d25eeeee9b61fe86cff35b0855a0c5ac20a5feb',
+        '0x0000000000000000000000000000000000000001', // a pool was created against the ecrecover precompile, balanceOf reverts
+      ],
+      permitFailure: true,
     },
   },
   'liberty-swap': {
@@ -1920,6 +1931,7 @@ const uniV3Configs = {
     },
   },
   'trenchdex-v3': {
+    methodology: 'TVL is the token balances of every Trench V3 (concentrated liquidity) pool created by the Trench V3 factory on PulseChain.',
     start: '2026-06-01',
     pulse: {
       factory: '0xCAeF0a906F3323595A8faA14DF7eDee6F59220af',
@@ -2003,6 +2015,12 @@ const uniV3Configs = {
     polygon: { factory: '0xe243794F0B40C9C98713be5a07F2eEbA61964fCc', fromBlock: 97534340 },
     avax: { factory: '0xa03242Dd1e91f54A2104fC6F7D6e6745A9553503', fromBlock: 100681552 },
     robinhood: { factory: '0x67CCfaCA25248cd5cC9efe4c40cDc4AB8a6a49CD', fromBlock: 118454762 },
+  },
+  'sonevibe-v3': {
+    bsc: { factory: '0xE8F28c9702526A309EF7B74c3B9d7579861b5fe0', fromBlock: 137120115 },
+    base: { factory: '0xCe4a761e8673928E40F9C573777590b7d7e2212D', fromBlock: 68237882 },
+    soneium: { factory: '0x4F93440A790c7356715A99Bfe6482e4c22CDf1bc', fromBlock: 31935876 },
+    astar: { factory: '0xB9bFE0b79c1F4f3D2aca857b47270292Bd827e8E', fromBlock: 15857659 },
   },
 }
 

@@ -69,6 +69,7 @@ const customConfig = {
       { vault: '0xd0271e199f886ff943859579465498b18ecf1e9d', deployBlock: 24241435 }, // Upshift vault ETH
       { vault: '0xd000E6BcAd5457E8F4de67eDdeFe50BCC4B3d743', deployBlock: 25279501 }, // Upshift Sentora RWA (PYUSD)
       { vault: '0xe7Ea85080426e69388AC444b72B6c4c5409d29FC', deployBlock: 26041853 }, // Upshift USD Earn with Uphold (RLUSD)
+      { vault: '0xbCe5d7414cf39ad41385991cF2434D61252cF512', deployBlock: 26090039}, // Upshift XRP Earn with Uphold (FXRP)
     ],
     supervisedLoans: [
       '0xc936e848688c9f035fa0e7a0e4dbcf26a01245f3', // Loan Manager (Position Manager 0xc1d4e31c05457f7a87f49e0ef556977e9e216250)
@@ -119,7 +120,12 @@ const curatorExport = getCuratorExport({
     },
     tempo: {
       morphoVaultOwners: ['0x13DE0cEE0B83562CBfD46682e10FfA4E3c5090e1'],
-    }
+    },
+    plasma: {
+      upshiftV2: [
+        '0xd397aFAcF39353D8B27E396f5fb5E223dD3Ab3E9', // Plasma Sentora Core
+      ],
+    },
   }
 })
 

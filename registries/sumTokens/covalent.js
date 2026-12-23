@@ -175,7 +175,8 @@ module.exports = {
         "0x3F6cE1b36e5120BBc59D0cFe8A5aC8b6464ac1f7",
         "0x091dF5E1284E49fA682407096aD34cfD42B95B72",
         "0x450D55a4B4136805B0e5A6BB59377c71FC4FaCBb",
-        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E"
+        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E",
+        "0xbFbE28646a1d7847be1b79fBcF0222dD5402b688"
       ],
       "fetchCoValentTokens": true
     },
@@ -207,7 +208,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xbaedb5b6da67f96b4125f17dd92f618696494bd3",
-        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9"
+        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9",
+        "0x25652862217d243D6F4418845D884399F73374cF"
       ],
       "fetchCoValentTokens": true
     },
@@ -615,7 +617,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x8B34b14c7c7123459Cf3076b8Cb929BE097d0C07",
-        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21"
+        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21",
+        "0x5e8eC123a07bfdFbfc1183Bc9721cAb4AFb9e939"
       ],
       "fetchCoValentTokens": true
     },
@@ -715,7 +718,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xe07eA0436100918F157DF35D01dCE5c11b16D1F1",
-        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84"
+        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84",
+        "0x06E8Ea261aC5c738cEc064554e3895880aDB019A"
       ],
       "fetchCoValentTokens": true
     },
@@ -797,6 +801,44 @@ module.exports = {
   "pulsechain-bridge": {
     "ethereum": {
       "owner": "0x1715a3E4A142d8b698131108995174F37aEBA10D",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.ethereum.DAI,
+        ADDRESSES.ethereum.WETH,
+        ADDRESSES.ethereum.USDC,
+        ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.WBTC,
+        ADDRESSES.ethereum.LINK,
+        ADDRESSES.ethereum.LUSD,
+        ADDRESSES.ethereum.UNI,
+        ADDRESSES.ethereum.STETH,
+        ADDRESSES.ethereum.SUSHI,
+        ADDRESSES.ethereum.FRAX,
+        ADDRESSES.ethereum.MATIC,
+        ADDRESSES.ethereum.SNX,
+        "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39", // HEX
+        "0xfc4913214444af5c715cc9f7b52655e788a569ed", // ICSA
+        "0x0d86eb9f43c57f6ff3bc9e23d8f9d82503f0e84b", // MAXI
+        "0x6982508145454ce325ddbe47a25d4ec3d2311933", // PEPE
+        "0x3819f64f282bf135d62168c1e513280daf905e06", // HDRN
+        "0x6b32022693210cd2cfc466b9ac0085de8fc34ea6", // DECI
+        "0xd31a59c85ae9d8edefec411d448f90841571b89c", // SOL
+        "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce", // SHIB
+        "0x6b0956258ff7bd7645aa35369b55b61b8e6d6140", // LUCKY
+        "0xcfcffe432a48db53f59c301422d2edd77b2a88d7", // TEXAN
+        "0x12970e6868f88f6557b76120662c1b3e50a646bf", // LADYS
+        "0xf55cd1e399e1cc3d95303048897a680be3313308", // TRIO
+        "0xb369daca21ee035312176eb8cf9d88ce97e0aa95", // SKOL
+        "0xcfeb09c3c5f0f78ad72166d55f9e6e9a60e96eec", // VEMP
+        "0xcf0c122c6b73ff809c693db761e7baebe62b6a2e", // FLOKI
+        "0x767fe9edc9e0df98e07454847909b5e959d7ca0e", // ILV
+        "0xe9f84d418b008888a992ff8c6d22389c2c3504e0", // BASE
+        "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2", // MKR
+        "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9", // AAVE
+        "0xa0b73e1ff0b80914ab6fe0444e65848c4c34450b", // CRO
+        "0x68749665ff8d2d112fa859aa293f07a622782f38", // XAUt
+        "0x45804880de22913dafe09f4980848ece6ecbaf78", // PAXG
+      ],
       "fetchCoValentTokens": true
     },
   },
@@ -1017,16 +1059,6 @@ module.exports = {
       "fetchCoValentTokens": true
     },
   },
-  "unichain": {
-    "ethereum": {
-      "owners": [
-        "0x81014F44b0a345033bB2b3B21C7a1A308B35fEeA",
-        "0x0bd48f6B86a26D3a217d0Fa6FfE2B491B956A7a2",
-        "0x08bA0023eD60C7Bd040716dD13C45fA0062df5C5" // ETHLockbox (OP Stack Upgrade 16), OptimismPortal.ethLockbox()
-      ],
-      "fetchCoValentTokens": true
-    },
-  },
   "wc": {
     "ethereum": {
       "owners": [
@@ -1112,7 +1144,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x3e2Ea9B92B7E48A52296fD261dc26fd995284631",
-        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054"
+        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054",
+        "0xD8AE5D4abB3D69656FEFF511839dd839A551104c"
       ],
       "fetchCoValentTokens": true
     },

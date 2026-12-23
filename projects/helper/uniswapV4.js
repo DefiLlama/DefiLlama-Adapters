@@ -20,6 +20,7 @@ const chainConfig = {
   monad: { poolManager: '0x188d586ddcf52439676ca21a244753fa19f9ea8e', fromBlock: 29255895, stateView: '0x77395f3b2e73ae90843717371294fa97cc419d64' },
   robinhood: { poolManager: '0x8366a39CC670B4001A1121B8F6A443A643e40951', fromBlock: 9070, stateView: '0xf3334192d15450cdd385c8b70e03f9a6bd9e673b' },
   arc: { poolManager: '0x8366a39cc670b4001a1121b8f6a443a643e40951', fromBlock: 1946500, stateView: '0xF3334192D15450CdD385c8B70e03f9A6bD9E673b' },
+  elysium: { poolManager: '0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1', fromBlock: 256083, stateView: '0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE' },
 }
 
 const initializeAbi = 'event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)'

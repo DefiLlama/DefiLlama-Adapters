@@ -22,11 +22,26 @@ module.exports = {
     "kava": { "owner": "0x61F91266F6abEA61447E00EB781A3c38a3D1b925", "tokens": [ADDRESSES.null, "0xfa9343c3897324496a05fc75abed6bac29f8a40f"] },
     "theta": { "owner": "0x6e4c614da85DD861e08f84706742239dBA892Df1", "tokens": [ADDRESSES.null] },
   },
-  "ada-harvest": {
+"ada-harvest": {
     // Vault funds may later be deployed into Minswap/Liqwid, which have their own adapters
     "doublecounted": true,
     "methodology": "Counts only the ADA (lovelace) locked in the ADA Harvest PlutusV3 vault contract. Non-ADA assets are excluded. The vault earns flash loan fees and ADA staking rewards.",
     "cardano": { "scripts": ["addr1z9mhqtrnwpc76frp2xtgtfyt4lwzzdfwsye0uh335kycu4sgucktr6zta3rtuqlqam4395sry3vl5c7ss08m50qtnj6s5usxpa"], "tokens": ["lovelace"] },
+  },
+  "aliora-vault": {
+    "methodology": "Tracks on-chain USDC reserve buffers and Aave V3 BSC yield-bearing aUSDC reserves held across Aliora Vault Protocol BEP-20 strategy vaults (ALOR, MAG7, BOIL) on BNB Smart Chain.",
+    doublecounted: true,
+    "bsc": {
+      "owners": [
+        "0xef084929164d10842635d2b29c8a6b421b0d521e",
+        "0xc250211F1AF3de5C6486903B004F679b0aCa9334",
+        "0xc555a815E3864b7b75997A607062714746eA4F04"
+      ],
+      "tokens": [
+        ADDRESSES.bsc.USDC,
+        "0x00901a076785e0906d1028c7d6372d247bec7d61"
+      ]
+    },
   },
   "alyx-finance": {
     "misrepresentedTokens": true,
@@ -767,18 +782,21 @@ module.exports = {
       "tvl": {
         "owners": [
           "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
-          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2",
+          "0xb7da2625AF33393Ebf56298ED166c2813Bc65C92"
         ],
         "tokens": [
           ADDRESSES.arc.USDC,
           ADDRESSES.arc.WETH,
-          ADDRESSES.arc.cirBTC
+          ADDRESSES.arc.cirBTC,
+          ADDRESSES.arc.EURC
         ]
       },
       "staking": {
         "owners": [
           "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
-          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2",
+          "0xb7da2625AF33393Ebf56298ED166c2813Bc65C92"
         ],
         "tokens": [
           "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38" // XTEN, Extended's own token
@@ -1084,7 +1102,7 @@ module.exports = {
     }
   },
   "wrappedBNB": {
-    // deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
+    deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
     "timetravel": false,
     "methodology": "Counts the BNB held by the Kava BEP3 \"bnb\" deputy on BNB Beacon Chain, which backs the wrapped BNB minted on Kava.",
     "bsc": { "owners": ["bnb1jh7uv2rm6339yue8k4mj9406k3509kr4wt5nxn"] }

@@ -9,64 +9,39 @@ async function styTvl(api) {
   ]
 
   const tokensAndOwners = []
-  for (const protocol of protocols) {
-    const assets = await api.call({ abi: 'address[]:assetTokens', target: protocol })
 
-    // Get vault arrays for each asset
-    const vaultArrays = await api.multiCall({ 
-      abi: 'function getVaultAddresses(address) view returns (address[])', 
-      calls: assets, 
-      target: protocol 
-    })
-    
-    // Create expanded arrays to match vaults with their corresponding assets
-    const expandedAssets = []
-    const vaults = []
-    
-    // For each asset, map it to its vaults
-    vaultArrays.forEach((vaultArray, assetIndex) => {
-      const asset = assets[assetIndex]
-      vaultArray.forEach(vault => {
-        expandedAssets.push(asset)
-        vaults.push(vault)
-      })
-    })
-    
-    // Now expandedAssets[i] corresponds to vaults[i]
-    const assetBals = await api.multiCall({ abi: 'uint256:assetBalance', calls: vaults, permitFailure: true })
-    
-    // Add balances with correct asset-vault mapping
-    for (let i = 0; i < vaults.length; i++) {
-      api.add(expandedAssets[i], assetBals[i] || 0)
+  // asset tokens of every protocol, then the vaults of every (protocol, asset)
+  const assetLists = await api.multiCall({ abi: 'address[]:assetTokens', calls: protocols, permitFailure: true })
+  const vaultCalls = []
+  assetLists.forEach((assets, i) => (assets || []).forEach(asset => vaultCalls.push({ target: protocols[i], params: asset })))
+  const vaultArrays = await api.multiCall({ abi: 'function getVaultAddresses(address) view returns (address[])', calls: vaultCalls, permitFailure: true })
+
+  // expandedAssets[i] is the asset of vaults[i]
+  const expandedAssets = []
+  const vaults = []
+  vaultArrays.forEach((vaultArray, i) => (vaultArray || []).forEach(vault => {
+    expandedAssets.push(vaultCalls[i].params)
+    vaults.push(vault)
+  }))
+
+  const assetBals = await api.multiCall({ abi: 'uint256:assetBalance', calls: vaults, permitFailure: true })
+  vaults.forEach((_, i) => { if (assetBals[i]) api.add(expandedAssets[i], assetBals[i]) })
+
+  // redeem pool of every epoch of every vault (epoch ids start at 1)
+  const epochInfoAbi = 'function epochInfoById(uint256 epochId) public view returns (uint256 epochId, uint256 startTime, uint256 duration, address redeemPool, address stakingBribesPool, address adhocBribesPool)'
+  const epochCounts = await api.multiCall({ abi: 'uint256:epochIdCount', calls: vaults, permitFailure: true })
+  const epochCalls = []
+  const epochAssets = []
+  epochCounts.forEach((count, i) => {
+    for (let epochId = 1; epochId <= +(count || 0); epochId++) {
+      epochCalls.push({ target: vaults[i], params: epochId })
+      epochAssets.push(expandedAssets[i])
     }
-
-    // Add redeem pool balances
-    const epochInfoAbi = 'function epochInfoById(uint256 epochId) public view returns (uint256 epochId, uint256 startTime, uint256 duration, address redeemPool, address stakingBribesPool, address adhocBribesPool)'
-    try {
-      for (let i = 0; i < vaults.length; i++) {
-        const asset = expandedAssets[i]
-        const vault = vaults[i]
-
-        const epochInfos = await api.fetchList({ 
-          lengthAbi: 'epochIdCount', 
-          itemAbi: epochInfoAbi, 
-          target: vault, 
-          startFromOne: true, 
-          groupedByInput: true 
-        })
-
-        const infos = epochInfos || []
-        
-        for (const { redeemPool } of infos) {
-          if (redeemPool && redeemPool !== ADDRESSES.null) {
-            tokensAndOwners.push([asset, redeemPool])
-          }
-        }
-      }
-    } catch (e) {
-      console.log("Error fetching epoch info:", e.message)
-    }
-  }
+  })
+  const epochInfos = await api.multiCall({ abi: epochInfoAbi, calls: epochCalls, permitFailure: true })
+  epochInfos.forEach((info, i) => {
+    if (info?.redeemPool && info.redeemPool !== ADDRESSES.null) tokensAndOwners.push([epochAssets[i], info.redeemPool])
+  })
 
   // vualt v2
   const btHooks = {
@@ -74,16 +49,16 @@ async function styTvl(api) {
     '0x3bb7dc96832f8f98b8aa2e9f2cc88a111f96a118': ['0x110477af9ac7837fd0e8a1b917982fd6065eba88']
   }
   const bts = Object.keys(btHooks)
-  const tokenpots = await api.multiCall({ abi: 'address:tokenPot', calls: bts,})
-  const tokenIns = await api.multiCall({ abi: 'address[]:getTokensIn', calls: bts })
-  for (let i=0;i< tokenIns.length; i++) {
-    tokensAndOwners.push([tokenIns[i], tokenpots[i]])
-    const hooks = btHooks[bts[i]]
-    for (const hook of hooks) {
-      tokensAndOwners.push([tokenIns[i], hook])
+  const tokenpots = await api.multiCall({ abi: 'address:tokenPot', calls: bts, permitFailure: true })
+  const tokenIns = await api.multiCall({ abi: 'address[]:getTokensIn', calls: bts, permitFailure: true })
+  bts.forEach((bt, i) => {
+    // getTokensIn returns a list of tokens per vault
+    for (const token of tokenIns[i] || []) {
+      if (tokenpots[i]) tokensAndOwners.push([token, tokenpots[i]])
+      for (const hook of btHooks[bt]) tokensAndOwners.push([token, hook])
     }
-  }
-  return api.sumTokens({ tokensAndOwners })
+  })
+  return api.sumTokens({ tokensAndOwners, permitFailure: true })
 }
 
 module.exports = {

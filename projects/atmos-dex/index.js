@@ -1,13 +1,11 @@
 const ADDRESSES = require('../helper/coreAssets.json');
 const sdk = require("@defillama/sdk");
-const { invokeViewFunction, rpcURL } = require("../helper/chain/supra");
+const { rpcURL } = require("../helper/chain/supra");
 const { transformBalances } = require("../helper/portedTokens");
 const { post } = require("../helper/http");
 
 const ATMOS_MODULE_ADDRESS = "0xa4a4a31116e114bf3c4f4728914e6b43db73279a4421b0768993e07248fe2234";
 const GET_POOLS_PAGED = `${ATMOS_MODULE_ADDRESS}::liquidity_pool::get_pools_map_paged`;
-const SIMULATE_SWAP_WEIGHTED = `${ATMOS_MODULE_ADDRESS}::liquidity_pool::simulate_swap_exact_in_weighted`;
-const SIMULATE_SWAP_STABLE = `${ATMOS_MODULE_ADDRESS}::liquidity_pool::simulate_swap_exact_in_stable`;
 
 const POOL_TYPE = {
   STABLE: 100,
@@ -86,28 +84,75 @@ async function getAllPools() {
   return pools;
 }
 
-async function getTokenPriceInSupra(poolAddress, tokenFA, amount, poolType = POOL_TYPE.WEIGHTED) {
-  const result = await invokeViewFunction(poolType === POOL_TYPE.WEIGHTED ? SIMULATE_SWAP_WEIGHTED : SIMULATE_SWAP_STABLE, [], [
-    poolAddress,
-    tokenFA,
-    TOKENS.SUPRA_FA,
-    amount,
-    { vec: [] },
-  ]);
-  return BigInt(result[0].amount_out);
+// stableswap invariant D for the given balances (Ann = amp * n^n)
+function getStableD(xp, Ann) {
+  const n = BigInt(xp.length);
+  const S = xp.reduce((a, b) => a + b, 0n);
+  let D = S;
+  for (let i = 0; i < 255; i++) {
+    let DP = D;
+    for (const x of xp) DP = (DP * D) / (x * n);
+    const prev = D;
+    D = ((Ann * S + DP * n) * D) / ((Ann - 1n) * D + (n + 1n) * DP);
+    if ((D > prev ? D - prev : prev - D) <= 1n) break;
+  }
+  return D;
 }
 
-async function fetchTokenPrices() {
-  const [cashPrice, solidPrice, tpcPrice, supUsdcPrice, iUsdcPrice, iSupraPrice] = await Promise.all([
-    getTokenPriceInSupra(PRICE_POOLS.CASH, TOKENS.CASH_FA, ONE_TOKEN_DECIMALS.CASH.toString()),
-    getTokenPriceInSupra(PRICE_POOLS.SOLID, TOKENS.SOLID, ONE_TOKEN_DECIMALS.SOLID.toString()),
-    getTokenPriceInSupra(PRICE_POOLS.TPC, TOKENS.TPC, ONE_TOKEN_DECIMALS.TPC.toString()),
-    getTokenPriceInSupra(PRICE_POOLS.SUP_USDC, TOKENS.SUP_USDC, ONE_TOKEN_DECIMALS.SUP_USDC.toString()),
-    getTokenPriceInSupra(PRICE_POOLS.I_USDC, TOKENS.I_USDC, ONE_TOKEN_DECIMALS.I_USDC.toString()),
-    getTokenPriceInSupra(PRICE_POOLS.I_SUPRA, TOKENS.I_SUPRA, ONE_TOKEN_DECIMALS.I_SUPRA.toString(), POOL_TYPE.STABLE),
-  ]);
+// two coin stableswap: balance of the other coin once this coin's balance is x
+function getStableY(x, D, Ann) {
+  const c = (((D * D) / (x * 2n)) * D) / (Ann * 2n);
+  const b = x + D / Ann;
+  let y = D;
+  for (let i = 0; i < 255; i++) {
+    const prev = y;
+    y = (y * y + c) / (2n * y + b - D);
+    if ((y > prev ? y - prev : prev - y) <= 1n) break;
+  }
+  return y;
+}
 
-  return { cashPrice, solidPrice, tpcPrice, supUsdcPrice, iUsdcPrice, iSupraPrice };
+// SUPRA received for `amount` of `tokenFA`, computed from the pool reserves returned by get_pools_map_paged.
+// The simulate_swap_exact_in_* view functions used before abort for every pool
+// (sub status 425 in liquidity_pool::validate_swap_data), which failed the whole adapter.
+function getTokenPriceInSupra(poolsByAddress, poolAddress, tokenFA, amount) {
+  const pool = poolsByAddress[poolAddress];
+  if (!pool?.coins?.length || !pool?.pool_balances?.length) return 0n;
+  const coins = pool.coins.map((c) => c.inner);
+  const supraIdx = coins.indexOf(TOKENS.SUPRA_FA);
+  const tokenIdx = coins.indexOf(tokenFA);
+  if (supraIdx === -1 || tokenIdx === -1) return 0n;
+  const supraBalance = BigInt(pool.pool_balances[supraIdx]);
+  const tokenBalance = BigInt(pool.pool_balances[tokenIdx]);
+  if (supraBalance === 0n || tokenBalance === 0n) return 0n;
+
+  if (Number(pool.pool_type) === POOL_TYPE.STABLE && coins.length === 2 && BigInt(pool.amp_factor) > 0n) {
+    const Ann = BigInt(pool.amp_factor) * 4n;
+    const D = getStableD([supraBalance, tokenBalance], Ann);
+    const newSupraBalance = getStableY(tokenBalance + amount, D, Ann);
+    return newSupraBalance < supraBalance ? supraBalance - newSupraBalance : 0n;
+  }
+
+  // weighted pool spot price: (supraBalance / supraWeight) / (tokenBalance / tokenWeight)
+  const supraWeight = BigInt(Math.round(getAssetWeight(pool, supraIdx, coins.length)));
+  const tokenWeight = BigInt(Math.round(getAssetWeight(pool, tokenIdx, coins.length)));
+  if (supraWeight === 0n || tokenWeight === 0n) return 0n;
+  return (amount * supraBalance * tokenWeight) / (tokenBalance * supraWeight);
+}
+
+function fetchTokenPrices(allPools) {
+  const poolsByAddress = {};
+  for (const { key, value } of allPools) poolsByAddress[key] = value;
+  const price = (key, tokenFA) => getTokenPriceInSupra(poolsByAddress, PRICE_POOLS[key], tokenFA, ONE_TOKEN_DECIMALS[key]);
+
+  return {
+    cashPrice: price('CASH', TOKENS.CASH_FA),
+    solidPrice: price('SOLID', TOKENS.SOLID),
+    tpcPrice: price('TPC', TOKENS.TPC),
+    supUsdcPrice: price('SUP_USDC', TOKENS.SUP_USDC),
+    iUsdcPrice: price('I_USDC', TOKENS.I_USDC),
+    iSupraPrice: price('I_SUPRA', TOKENS.I_SUPRA),
+  };
 }
 
 function getAssetWeight(pool, assetIndex, numAssets) {
@@ -163,10 +208,8 @@ function addToBalances(balances, coin, amount, prices) {
 async function tvl(api) {
   const balances = {};
 
-  const [prices, allPools] = await Promise.all([
-    fetchTokenPrices(),
-    getAllPools(),
-  ]);
+  const allPools = await getAllPools();
+  const prices = fetchTokenPrices(allPools);
 
   for (const poolData of allPools) {
     const pool = poolData.value;

@@ -10,11 +10,51 @@ const TOKEN_MINT_OFFSET = 40;
 const STAKING_VAULT_OFFSET = 80;
 
 const { getConfig } = require("../helper/cache");
+const { get } = require("../helper/http");
+const { sliceIntoChunks } = require("../helper/utils");
 
-async function unwrapRaydiumLP(lpMint, lpBalance) {
-  const json = await getConfig("raydium/lp/" + lpMint, `https://api-v3.raydium.io/pools/info/lps?lps=${lpMint}`);
-  const pool = json?.data?.[0];
+// Pool info of every staked mint that is a Raydium LP token. The endpoint takes a list of mints (100 is fine, 200 is
+// a 414 URI too large) and answers null for a mint that is no LP token, so this is 5 requests for ~450 mints instead
+// of one per vault. Rows are matched on their lp mint, they do not always come back in the order asked.
+const LPS_PER_REQUEST = 100
+async function fetchRaydiumLPs(mints) {
+  const pools = {};
+  for (const group of sliceIntoChunks(mints, LPS_PER_REQUEST)) {
+    const { data } = await get(`https://api-v3.raydium.io/pools/info/lps?lps=${group.join(",")}`);
+    if (!Array.isArray(data)) throw new Error("raydium lp info: unexpected response");
+    data.forEach(pool => {
+      if (!pool?.lpMint?.address) return;
+      const { lpAmount, lpMint, mintA, mintB, mintAmountA, mintAmountB } = pool;
+      pools[lpMint.address] = {
+        lpAmount, mintAmountA, mintAmountB,
+        lpMint: { address: lpMint.address, decimals: lpMint.decimals },
+        mintA: { address: mintA.address, decimals: mintA.decimals },
+        mintB: { address: mintB.address, decimals: mintB.decimals },
+      };
+    });
+  }
+  return pools;
+}
 
+async function getRaydiumLPs(mints) {
+  const cached = await getConfig("stakepoint/raydium-lps", undefined, {
+    fetcher: async () => ({ checked: mints, pools: await fetchRaydiumLPs(mints) }),
+  });
+  // support both the { checked, pools } shape and a legacy flat pools map
+  const pools = cached?.pools ? { ...cached.pools } : { ...(cached || {}) };
+  const checked = new Set(Array.isArray(cached?.checked) ? cached.checked : Object.keys(pools));
+  const missing = mints.filter(m => !checked.has(m));
+  if (missing.length) {
+    try {
+      Object.assign(pools, await fetchRaydiumLPs(missing));
+    } catch (_) {
+      // fall back to cached pools if Raydium API is temporarily unavailable
+    }
+  }
+  return pools;
+}
+
+function unwrapRaydiumLP(pool, lpMint, lpBalance) {
   if (!pool || pool.lpMint?.address !== lpMint) return null;
 
   const lpSupplyRaw = pool.lpAmount * Math.pow(10, pool.lpMint.decimals || 9);
@@ -59,18 +99,21 @@ async function fetchVaultData() {
   }));
   // one batched read for every vault instead of a getAccountInfo per pool
   const vaultInfos = await getMultipleAccounts(pools.map(p => p.stakingVault));
+  const balanceOf = i => vaultInfos[i] ? Number(vaultInfos[i].data.readBigUInt64LE(64)) : 0;
+  const stakedMints = [...new Set(pools.filter((_, i) => balanceOf(i) > 0).map(p => p.tokenMint.toString()))];
+  const raydiumLPs = await getRaydiumLPs(stakedMints);
 
   for (const [i, { tokenMint, stakingVault }] of pools.entries()) {
     const vaultInfo = vaultInfos[i];
     if (!vaultInfo) continue;
 
-    const balance = Number(vaultInfo.data.readBigUInt64LE(64));
+    const balance = balanceOf(i);
     if (balance === 0) continue;
 
     const mintStr = tokenMint.toString();
 
     // Try unwrapping as Raydium LP
-    const unwrapped = await unwrapRaydiumLP(mintStr, balance);
+    const unwrapped = unwrapRaydiumLP(raydiumLPs[mintStr], mintStr, balance);
 
     if (unwrapped) {
       lpTokens.push({ [unwrapped.mintA]: unwrapped.amountA, [unwrapped.mintB]: unwrapped.amountB });

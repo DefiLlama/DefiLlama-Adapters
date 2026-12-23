@@ -79,6 +79,11 @@ const configs = {
     arbitrum: {
       eulerVaultOwners: ["0xAeE4e2E8024C1B58f4686d1CB1646a6d5755F05C"],
     },
+    base: {
+      morpho: [
+        "0x0548A36028FFdc7D5aaA7A182f0d1FE0264F5A5C", // K3 cbMaxxxing USDC (Morpho V2)
+      ],
+    },
     hyperliquid: {
       erc4626: ["0x589a57196c16d0CfAB3Ed229Fcfa959f65cA00bf"],
     },

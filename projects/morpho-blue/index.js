@@ -7,6 +7,7 @@ const { sumTokens2 } = require("../helper/unwrapLPs");
 const { getMorphoVaults } = require("../helper/curators");
 const { config, retiredChains } = require("./config");
 const { getExcludedMarketIds, getExcludedAssets, getExcludedVaults } = require("./exclusions");
+const { subtractLoopLenderDeposits } = require("./filters");
 
 const eventAbis = {
   createMarket: 'event CreateMarket(bytes32 indexed id, (address loanToken, address collateralToken, address oracle, address irm, uint256 lltv) marketParams)',
@@ -21,8 +22,7 @@ const chainsWithTroublePullingLogs = new Set(['tac', 'sei'])
 // on chains whose rpcs struggle with log ranges, fall back to the existing cache rather than fail
 const getMorphoLogs = async (api, params) => {
   const { morphoBlue, fromBlock, onlyUseExistingCache, } = config[api.chain]
-  const useIndexer = api.chain === 'monad' ? true : false
-  const options = { api, target: morphoBlue, fromBlock, onlyArgs: true, onlyUseExistingCache, useIndexer, ...params }
+  const options = { api, target: morphoBlue, fromBlock, onlyArgs: true, onlyUseExistingCache, ...params }
   if (!chainsWithTroublePullingLogs.has(api.chain)) return getLogs(options)
   try {
     return await getLogs(options)
@@ -31,7 +31,16 @@ const getMorphoLogs = async (api, params) => {
   }
 }
 
+const marketMemo = new Map()
 const getMarket = async (api) => {
+  const key = `${api.chain}-${api.block ?? api.timestamp ?? 'latest'}`
+  if (marketMemo.has(key)) return marketMemo.get(key)
+  const promise = _getMarket(api).catch(e => { marketMemo.delete(key); throw e })
+  marketMemo.set(key, promise)
+  return promise
+}
+
+const _getMarket = async (api) => {
   const { morphoBlue, blacklistedMarketIds = [] } = config[api.chain]
   const logs = await getMorphoLogs(api, { eventAbi: eventAbis.createMarket, extraKey: 'reset-v2' })
 
@@ -160,22 +169,6 @@ const measureMorphoHeld = async (api, sumMorphoBalances) => {
   return held
 }
 
-// exclude ethena deposits into markets where collateral is USDe
-const ethenaBlacklist = {
-  ethereum: {
-    wallets: ['0x2Bf5d9a2326Ad3C5Ef8208F91Af79C3ca1F0F67c'],
-    vaults: [
-      '0xBeEFC1CDAfc5b4a649b54D07AFc6bF0f75C6F4E2',   // USDtB vault
-    ],
-  },
-  robinhood: {
-    wallets: ['0x2Bf5d9a2326Ad3C5Ef8208F91Af79C3ca1F0F67c'],
-    vaults: [
-      '0xbEeFF0fb1Dc19344A87b8479dAb60A2e16160737',   // USDG vault
-    ],
-  },
-}
-
 const tvl = async (api) => {
   const { morphoBlue, blackList = [] } = config[api.chain]
 
@@ -211,18 +204,7 @@ const tvl = async (api) => {
   }
   const tokens = [...new Set(marketInfos.flatMap(({ collateralToken, loanToken }) => [collateralToken, loanToken]).filter(t => !isVaultToken(t)))]
 
-  if (ethenaBlacklist[api.chain]) {
-    const { wallets = [], vaults = [] } = ethenaBlacklist[api.chain]
-    const balanceCalls = wallets.map((wallet) => vaults.map((vault) => ({ target: vault, params: wallet }))).flat()
-    const balances = await api.multiCall({ calls: balanceCalls, abi: 'erc20:balanceOf', permitFailure: true })
-    const assets = await api.multiCall({ calls: balanceCalls.map(c => c.target), abi: 'address:asset', permitFailure: true })
-    const assetBalances = await api.multiCall({ calls: balanceCalls.map((c, i) => ({ ...c, params: balances[i] })), abi: 'function convertToAssets(uint256) view returns (uint256)' })
-    assetBalances.forEach((balance, i) => {
-      const token = assets[i]
-      console.log(`Ethena blacklist - subtracting ${balance / 1e18} of ${token} from TVL`)
-      api.add(token, balance * -1)
-    })
-  }
+  await subtractLoopLenderDeposits(api, markets, marketInfos)
 
   const morphoHeld = await measureMorphoHeld(api, () => sumTokens2({ api, owner: morphoBlue, tokens, blacklistedTokens, permitFailure: true }))
   await subtractExcludedMarkets(api, excludedMarkets, morphoHeld)

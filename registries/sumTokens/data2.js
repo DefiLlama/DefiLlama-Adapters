@@ -1052,7 +1052,7 @@ module.exports = {
     },
   },
   "subfrost": {
-    "methodology": "Total value of the collateral held by the transparent and verifiable SUBFROST signing group. On bitcoin, all BTC backing frBTC across both deployments, Alkanes and BRC2.0. On ethereum, the collateral backing frUSD: the USDC and USDT held in the frUSD vault, plus the Curve 3pool position the vault deploys its stablecoins into. The frBTC and frUSD minted against these deposits are not counted separately. Note that the 3CRV portion is also part of Curve's own TVL.",
+    "methodology": "Total value of the collateral held by the transparent and verifiable SUBFROST signing group and its vault contracts. On bitcoin, all BTC backing frBTC across both deployments, Alkanes and BRC2.0. On ethereum, the collateral backing frUSD: the USDC and USDT held in the frUSD vault, plus the Curve 3pool position the vault deploys its stablecoins into. On solana, the SOL in the frsol-vault program's treasury, backing frSOL. On cardano, the ADA at the frADA vault script address, backing frADA. On ripple, the XRP in the signing group's account, backing frXRP. The frBTC, frUSD, frSOL, frADA and frXRP minted against these deposits are not counted separately. Note that the 3CRV portion is also part of Curve's own TVL.",
     "bitcoin": { "tvl": { "__btcBook": "subfrost" } },
     "ethereum": {
       "tokensAndOwners": [
@@ -1062,7 +1062,13 @@ module.exports = {
         // 3CRV held by the vault's 3pool strategy (pool() -> 0xbEbc44782C7dB0a1A60Cb6fe97d0b483032FF1C7)
         ["0x6c3f90f043a72fa612cbac8115ee7e52bde6e490", "0x5c5d66c82e2c634074661c3e7427668737c70100"],
       ]
-    }
+    },
+    // frSOL: SOL treasury of the frsol-vault program 25oyhHXj19hFvtut2Vd9fq3u3E2YJrHwQXoY7vRFpfBb (system account, PDA seed "treasury")
+    "solana": { "solOwners": ["CanG1DgFswnD1wNMbUAgVPR4bh6mrhhmVNaez9Cg1EmV"] },
+    // frADA: Plutus V3 vault script (hash fb5a2da943dd332c389f27df7eb3c88f5dc67477abcfb3f096a32fdd); holds the state UTxO (treasury) and deposits awaiting ingest
+    "cardano": { "owner": "addr1w8a45tdfg0wnxtpcnuna7l4nez84m3n5w74ulvlsj63jlhgwqd6cr", "tokens": ["lovelace"] },
+    // frXRP: signing group's account; per-deposit addresses are swept into it
+    "ripple": { "owners": ["rD86YcZ35wxoTJEhrtmascwW932h2Qa7yE"] },
   },
   "fake-wallstreet": {
     methodology: "Value of the Tokenized Stocks on the Pool",

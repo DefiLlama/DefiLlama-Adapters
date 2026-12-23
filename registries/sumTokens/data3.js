@@ -1047,15 +1047,25 @@ module.exports = {
     }
   },
   "antseed": {
-    "methodology": "TVL is the USDC deposited by buyers for inference payments plus the legacy USDC stake that remains locked by sellers during Antseed's staking migration. Protocol-owned funds and ANTS token staking are excluded.",
+    "methodology": "TVL is the USDC deposited by buyers for inference payments plus the legacy USDC stake that remains locked by sellers during Antseed's staking migration. Staking is the ANTS locked in the Locked Antseed Stake contract. Protocol-owned funds are excluded.",
     "base": {
-      "owners": [
-        "0x0F7a3a8f4Da01637d1202bb5443fcF7F88F99fD2", // AntseedDeposits: buyer prepaid credits
-        "0x3652E6B22919bd322A25723B94BB207602E5c8e6", // AntseedStaking: legacy seller stake
-      ],
-      "tokens": [
-        ADDRESSES.base.USDC
-      ]
+      "tvl": {
+        "owners": [
+          "0x0F7a3a8f4Da01637d1202bb5443fcF7F88F99fD2", // AntseedDeposits: buyer prepaid credits
+          "0x3652E6B22919bd322A25723B94BB207602E5c8e6", // AntseedStaking: legacy seller stake
+        ],
+        "tokens": [
+          ADDRESSES.base.USDC
+        ]
+      },
+      "staking": {
+        "owners": [
+          "0x8Bf4d39AA13F3CB03F87D9500767fBc4D0940652", // Locked Antseed Stake
+        ],
+        "tokens": [
+          "0xa87EE81b2C0Bc659307ca2D9ffdC38514DD85263", // ANTS
+        ]
+      }
     }
   },
   "charity-billionaire": {
@@ -1159,21 +1169,29 @@ module.exports = {
     }
   },
   "tacit": {
-    "methodology": "TVL is the assets held by Tacit's contracts: the ETH, USDC, USDT, wstETH and SPX6900 wrapped into the ConfidentialPool on Ethereum, the ETH shielded in the TacitEvmPool on Ethereum, Base and Robinhood Chain, and the wstETH escrowed in the CollateralEngine that backs Bitcoin locks. Balances are read from the contracts; Tacit's own token (TAC) is not counted.",
+    "methodology": "TVL is the assets held by Tacit's contracts: the ETH, USDC, USDT, wstETH and SPX6900 wrapped into the ConfidentialPool on Ethereum, the ETH, wstETH and DAI held by the Tacit V2 pool on Ethereum, the ETH shielded in the TacitEvmPool on Ethereum, Base and Robinhood Chain, and the wstETH escrowed in the CollateralEngine that backs Bitcoin locks. Balances are read from the contracts. Tacit's own token (TAC) held by the V2 pool is reported under staking and is not part of TVL.",
     "start": "2026-09-17",
     "ethereum": {
+     "tvl": {
       "owners": [
         "0x000000000Ed1eabD231Be41d93b719056F7febFC",
         "0x000000c2A20657CE25f2Ba99737933D031AFBEE9",
-        "0x000000003f608BDdF0ca45934003ffb9DbDF70DB"
+        "0x000000003f608BDdF0ca45934003ffb9DbDF70DB",
+        "0x000000000000001a8f86d612db457d7c0252a282"
       ],
       "tokens": [
         ADDRESSES.null,
         ADDRESSES.ethereum.WSTETH,
         ADDRESSES.ethereum.USDC,
         ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.DAI,
         "0xE0f63A424a4439cBE457D80E4f4b51aD25b2c56C"
       ]
+     },
+     "staking": {
+      "owner": "0x000000000000001a8f86d612db457d7c0252a282",
+      "tokens": ["0xA1313eb9f3A445606D9583bcAc3ebeB56a858279"]
+     }
     },
     "base": {
       "owner": "0x000000c2A20657CE25f2Ba99737933D031AFBEE9",
@@ -1353,5 +1371,23 @@ module.exports = {
       ]
     }
   },
-
+  "lachesis": {
+    methodology: 'Counts native HYPE held by the Lachesis Lucky Six contract. Fees transferred to the fee recipient and funds held outside the contract are not counted.',
+    elysium: { owners: ["0xAB08C0e71d21e61A13Af50b7ddf9d29971CAF6f3"], tokens: [ADDRESSES.null]}
+  },
+  "ailgns-otc": {
+    methodology: "TVL is the sum of ERC-20 balances actually held in ailgns.dev's own OTC escrow contracts: AiLGNS, LGNS and gLGNS markets on Anubis, the LGNS market on Polygon, and DAI balances held in those same escrow contracts. Lending, NFT escrow, LP escrow, external DEX or protocol pools, wallets and token supply outside the escrow contracts are excluded. No token substitutions are used.",
+    anubi: {
+      tokens: ["0x4D1D808a081FdAc440703b3765FC61f8028C06B8", "0xf140a92c156e76f5a1d3d6f96284b250330f8f4c", ADDRESSES.anubi.DAI, "0x256EdB652db43E721EC6A12B6b51b6967D3bb8cB"],
+      owners: ["0x4e730be6d46be71223ded5a32dc45799f6d4bc15", "0xb6a7a3be9a17ad241665ab9bddbd9a573d488818", "0x2b0ab121d60f823fffc4cef75af26055df388e2b"]
+    },
+    polygon: {
+      tokens: ["0xeB51D9A39AD5EEF215dC0Bf39a8821ff804A0F01", "0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063"],
+      owners: ["0x4060f38d3e837843b69014d9f85ecfb3e29fa2db"]
+    }
+  },
+  "strictlysave": {
+    methodology:  'TVL is the ETH, USDC, and DAI balance of the StrictlySave TimeLockVault on Base. Tokens stay in the vault until each named savings vault unlocks.',
+    base: { owners: ["0x5754DD4F358fD70dfD59F2522e924CaA09F62488"], tokens: [ADDRESSES.null, ADDRESSES.base.USDC, ADDRESSES.base.DAI]}
+  }
 }

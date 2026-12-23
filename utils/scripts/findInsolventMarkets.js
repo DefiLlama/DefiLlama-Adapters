@@ -2802,7 +2802,10 @@ async function main() {
   for (const family of families) {
     const opts = { ...family.defaults, ...explicit }
     try {
-      docs[family.name] = await family.run(opts, io)
+      const runFamily = () => family.run(opts, io)
+      docs[family.name] = await (sdk.callStats
+        ? sdk.callStats.run({ application: 'tvl', type: 'insolvent-markets', name: family.name, runType: 'cron-task' }, runFamily)
+        : runFamily())
     } catch (e) {
       // one family failing shouldn't cost the others their scan; on its own it is the
       // whole run, so let it fail the process rather than print an empty document

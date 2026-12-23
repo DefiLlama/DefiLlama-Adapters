@@ -12,6 +12,8 @@ async function tvl(api) {
 }
 
 module.exports = {
+  // Balanced v1 was shut down by its team on 2026-12-01: outstanding loans liquidated and the ICON contracts made inaccessible: https://docs.balanced.network/
+  deadFrom: '2026-12-01',
   methodology: 'TVL consists of collateral deposits made to the lending program and the stability fund.',
   icon: {
     tvl

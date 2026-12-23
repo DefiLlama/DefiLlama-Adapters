@@ -83,14 +83,14 @@ const uniV3Config = {
   rbn: { factory: "0x75FC67473A91335B5b8F8821277262a13B38c9b3", fromBlock: 2286057 },
   plasma: { factory: '0xcb2436774C3e191c85056d248EF4260ce5f27A9D', fromBlock: 430127, },
   monad: { factory: "0x204faca1764b154221e35c0d20abb3c525710498", fromBlock: 29255827, blacklistedTokens: ['0x760afe86e5de5fa0ee542fc7b7b713e1c5425701'] },
-  tempo: { factory: '0x24a3d4757e330890a8b8978028c9e58e04611fd6', fromBlock: 6455886, },
+  tempo: { factory: '0x24a3d4757e330890a8b8978028c9e58e04611fd6', fromBlock: 6455886, useIndexerSql: true },
   '0g': { factory: '0xcb2436774C3e191c85056d248EF4260ce5f27A9D', fromBlock: 6673868 },
   megaeth: { factory: '0x3a5f0cd7d62452b7f899b2a5758bfa57be0de478', fromBlock: 7009646 },
   // 450k+ pools, nearly all 1% launchpad token/WETH: rewriting the PoolCreated log cache alone outlasts the run,
   // and reading both sides means ~900k balance calls and ~440k tokens to price, of which ~420 have a price
   // pools under 0.05 WETH / 100 USDG held ~1.3% of the chain's TVL when this was set, mostly unsold launch supply
   robinhood: {
-    factory: '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA', fromBlock: 8930, useIndexerSql: true,
+    factory: '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA', fromBlock: 8930, useIndexerSql: true, useLowValueCache: true,
     minQuoteBalances: { [ADDRESSES.robinhood.WETH]: 0.05e18, [ADDRESSES.robinhood.USDG]: 100e6 },
   },
   ink: { factory: '0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424', fromBlock: 284117 },
@@ -105,6 +105,7 @@ Object.keys(uniV3Config).forEach(chain => {
 module.exports = {
   methodology: `Counts the tokens locked on AMM pools, pulling the data from the 'ianlapham/uniswapv2' subgraph`,
   timetravel: false,
+  isHeavyProtocol: true,
   hallmarks: [
     ['2020-05-04', "UNI V2 Launch"],
     ['2020-08-26', "SushiSwap launch"],

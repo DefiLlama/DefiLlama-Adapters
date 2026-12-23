@@ -64,6 +64,7 @@ async function tvl(api) {
       target: factory,
       eventAbi: 'event PresalePoolCreated (address registedBy, address indexed token, address indexed pool, uint256 poolId)',
       fromBlock: fromBlock,
+      onlyUseExistingCache: true,
     })
 
     const pools = []
@@ -84,6 +85,7 @@ async function tvl(api) {
           target: pool,
           eventAbi: 'event PresalePoolCreated (address token, uint256 openTime, uint256 closeTime, address offeredCurrency, uint256 offeredCurrencyDecimals, uint256 offeredCurrencyRate, address wallet, address owner)',
           fromBlock,
+          onlyUseExistingCache: true,
         })
         logs.forEach(({ args: i }) => {
           const key = i.token + '-' + i.owner
@@ -110,3 +112,5 @@ Object.keys(config).forEach(chain => {
 })
 
 module.exports.bsc.staking = stakings([stakingpool1, stakingpool2, stakingpool3,], cgpt)
+
+module.exports.isHeavyProtocol = true

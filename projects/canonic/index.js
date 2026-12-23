@@ -53,6 +53,7 @@ async function tvl(api) {
 }
 
 module.exports = {
+  deadFrom: '2026-12-20',
   methodology: 'TVL is the sum of all tokens held in MAOB orderbook contracts and CLP liquidity vault contracts on MegaETH.',
   megaeth: { tvl },
 }

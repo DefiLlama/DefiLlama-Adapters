@@ -54,7 +54,8 @@ function getTVLTotal(args) {
       const locks = await api.multiCall({ abi: getLockerLPDataV3, calls, permitFailure: true })
       cCache.tokens = getUniqueAddresses([...cCache.tokens, ...locks.map(i => i?.lpAddress).filter(Boolean)])
 
-      await vestingHelper({ api, cache, useDefaultCoreAssets: true, owner: lockContract, tokens: cCache.tokens, })
+      // locks worth under $100 are counted from the low-value store and read again once a week
+      await vestingHelper({ api, cache, project, useDefaultCoreAssets: true, owner: lockContract, tokens: cCache.tokens, })
     }
 
     async function addV3Lps() {

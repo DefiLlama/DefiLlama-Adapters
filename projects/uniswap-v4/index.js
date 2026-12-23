@@ -4,10 +4,12 @@ const { getLogs2 } = require('../helper/cache/getLogs');
 const { nullAddress } = require("../helper/tokenMapping");
 const { getEnv } = require("../helper/env");
 const { cachedGraphQuery } = require("../helper/cache");
+const { getLowValueCache } = require("../helper/cache/lowValue");
+const { sliceIntoChunks } = require("../helper/utils");
 
 // from https://docs.uniswap.org/contracts/v4/deployments
 const config = {
-  ethereum: { factory: "0x000000000004444c5dc75cB358380D2e3dE08A90", fromBlock: 21688329, useIndexerSql: true, blacklistedTokens: ['0xb4357054c3da8d46ed642383f03139ac7f090343', '0x2f42b7d686ca3effc69778b6ed8493a7787b4d6e', 
+  ethereum: { factory: "0x000000000004444c5dc75cB358380D2e3dE08A90", fromBlock: 21688329, useIndexerSql: true, useLowValueCache: true, blacklistedTokens: ['0xb4357054c3da8d46ed642383f03139ac7f090343', '0x2f42b7d686ca3effc69778b6ed8493a7787b4d6e', 
     '0x8d010bf9C26881788b4e6bf5Fd1bdC358c8F90b8', // DOT was hacked
     '0xb90b2a35c65dbc466b04240097ca756ad2005295', // BOBO is mispriced
     '0x5888641e3e6cbea6d84ba81edb217bd691d3be38', // BOBO is mispriced
@@ -31,12 +33,12 @@ const config = {
   wc: { factory: "0xb1860d529182ac3bc1f51fa2abd56662b7d13f33", fromBlock: 9111872 },
   ink: { factory: "0x360e68faccca8ca495c1b759fd9eee466db9fb32", fromBlock: 4580556 },
   celo: { factory: "0x288dc841a52fca2707c6947b3a777c5e56cd87bc", fromBlock: 43985163 },
-  hyperliquid: { factory: "0x12d4fd9c5dedd00ab8a0bce2cf0167bbf94b6b1f", fromBlock: 45998366 },
+  hyperliquid: { factory: "0x12d4fd9c5dedd00ab8a0bce2cf0167bbf94b6b1f", fromBlock: 45998366, useIndexerSql: true },
   linea: { factory: "0x248083fb965359d82b06c1f5322480dcfc1ad857", fromBlock: 28974969 },
-  elysium: { factory: "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1", fromBlock: 256083 },
+  elysium: { factory: "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1", fromBlock: 256083, useIndexerSql: true, useLowValueCache: true },
   soneium: { factory: "0x360e68faccca8ca495c1b759fd9eee466db9fb32", fromBlock: 2473300, useIndexerSql: true },
   avax: { factory: "0x06380c0e0912312b5150364b9dc4542ba0dbbc85", fromBlock: 56195376, useIndexerSql: true },
-  bsc: { factory: "0x28e2ea090877bf75740558f6bfb36a5ffee9e9df", fromBlock: 45970610, useIndexerSql: true, blacklistedTokens: ['0xb4357054c3dA8D46eD642383F03139aC7f090343', '0x8145eb83744aac883b68ae34060bebb5031d8f5c',
+  bsc: { factory: "0x28e2ea090877bf75740558f6bfb36a5ffee9e9df", fromBlock: 45970610, useIndexerSql: true, useLowValueCache: true, blacklistedTokens: ['0xb4357054c3dA8D46eD642383F03139aC7f090343', '0x8145eb83744aac883b68ae34060bebb5031d8f5c',
     '0x8d010bf9c26881788b4e6bf5fd1bdc358c8f90b8', // DOT was hacked
     '0x7083609fce4d1d8dc0c979aab8c869ea2c873402', // DOT was hacked
     '0x44f161ae29361e332dea039dfa2f404e0bc5b5cc', // H hacked 2026-06-08
@@ -46,15 +48,16 @@ const config = {
     '0xef6d459fe81c3ed53d292c936b2df5a8084975de', // crUSDT: dead Cream market, 0 cash, exchangeRate inflated by interest on bad debt (~$279M phantom TVL)
   ] },
   unichain: { factory: "0x1F98400000000000000000000000000000000004", fromBlock: 1, useIndexerSql: true },
-  monad: { factory: "0x188d586ddcf52439676ca21a244753fa19f9ea8e", fromBlock: 29255895, useIndexerSql: true },
+  monad: { factory: "0x188d586ddcf52439676ca21a244753fa19f9ea8e", fromBlock: 29255895, useIndexerSql: true, useLowValueCache: true },
   tempo: { factory: "0x33620f62c5b9b2086dd6b62f4a297a9f30347029", fromBlock: 6475880, useIndexerSql: true },
   megaeth: { factory: "0xacb7e78fa05d562e0a5d3089ec896d57d057d38e", fromBlock: 7009653, useIndexerSql: true },
-  robinhood: { factory: "0x8366a39CC670B4001A1121B8F6A443A643e40951", fromBlock: 9070, useIndexerSql: true, skipHookBalances: true },
+  robinhood: { factory: "0x8366a39CC670B4001A1121B8F6A443A643e40951", fromBlock: 9070, useIndexerSql: true, skipHookBalances: true, useLowValueCache: true },
   arc: { 
     factory: "0x8366a39cc670b4001a1121b8f6a443a643e40951", 
     fromBlock: 1946500, 
     useIndexerSql: true, 
-    skipHookBalances: true, 
+    skipHookBalances: true,
+    useLowValueCache: true, 
     blacklistedTokens: [
       '0x9696b5e894afe749b3d4683b230e549f39678932', // USDB mispriced
       '0xd794ce63002c4ae9da4f373f1ecb856187b7a375', // ATC only priced against USDB (1 ATC = 3909 USDB), unpriced today
@@ -67,7 +70,7 @@ const subgraphs = {
   
   // base moved to the subgraph below, the full pool list (15M+ launchpad pools) means ~30M balanceOf calls per run
   // only pools the subgraph values above $100, balances are still pulled on-chain
-  base: { endpoint: 'Gqm2b5J85n1bhCyDMpGbtbVn4935EvvdyHdHrx3dibyj', factory: '0x498581ff718922c3f8e6a244956af099b2652b2b', skipHookBalances: true, blacklistedTokens: [
+  base: { endpoint: 'Gqm2b5J85n1bhCyDMpGbtbVn4935EvvdyHdHrx3dibyj', factory: '0x498581ff718922c3f8e6a244956af099b2652b2b', skipHookBalances: true, useLowValueCache: { freshCount: 0 }, blacklistedTokens: [
     '0x8d010bf9c26881788b4e6bf5fd1bdc358c8f90b8', // DOT was hacked
     '0xbc33b4d48f76d17a1800afcb730e8a6aaada7fe5', // vDOT was hacked
     '0x570b1533f6daa82814b25b62b5c7c4c55eb83947', // BOBO is mispriced
@@ -78,18 +81,93 @@ const subgraphs = {
 
 // skipHookBalances: count only what the PoolManager holds, for launchpad heavy chains where almost every pool has its own hook
 // (base: hooks held ~0.3% of TVL but cost ~58% of the balance calls, and unsold launch inventory sits in hooks)
-function processResult(api, results, factory, blacklistedTokens = [], skipHookBalances = false) {
-    const tokenSet = new Set()
-    const ownerTokens = []
+async function processResult(api, results, factory, blacklistedTokens = [], skipHookBalances = false, useLowValueCache = false) {
+  if (useLowValueCache) {
+    const lvOpts = typeof useLowValueCache === 'object' ? useLowValueCache : {}
+    const freshCount = lvOpts.freshCount ?? 2000
+    const groupSize = lvOpts.groupSize ?? 10000
+    const checkpointEvery = lvOpts.checkpointEvery ?? 25000
+    const skipTokens = new Set(blacklistedTokens.map(t => t.toLowerCase()))
+    const factoryLc = factory.toLowerCase()
+    const nativeOwners = new Set()
+    const seen = new Set()
+    const pairs = []
+
     results.forEach(pool => {
-      tokenSet.add(pool.token0)
-      tokenSet.add(pool.token1)
-      if (!skipHookBalances && pool.hooks !== nullAddress) {
-        ownerTokens.push([[pool.token0, pool.token1], pool.hooks])
+      const hookLc = pool.hooks ? pool.hooks.toLowerCase() : nullAddress
+      const hasHook = !skipHookBalances && hookLc !== nullAddress
+      for (const raw of [pool.token0, pool.token1]) {
+        const token = raw.toLowerCase()
+        if (skipTokens.has(token)) continue
+        if (token === nullAddress) {
+          nativeOwners.add(factoryLc)
+          if (hasHook) nativeOwners.add(hookLc)
+          continue
+        }
+        if (!seen.has(token)) {
+          seen.add(token)
+          pairs.push({ id: token, token, owner: factoryLc })
+        }
+        if (hasHook) {
+          const hookKey = `${hookLc}:${token}`
+          if (!seen.has(hookKey)) {
+            seen.add(hookKey)
+            pairs.push({ id: hookKey, token, owner: hookLc })
+          }
+        }
       }
     })
-    ownerTokens.push([Array.from(tokenSet), factory])
-    return sumTokens2({ api, ownerTokens, permitFailure: true, sumChunkSize: 10000, sumChunkSleep: 5000, blacklistedTokens: blacklistedTokens })
+
+    if (nativeOwners.size) {
+      await sumTokens2({ api, tokens: [nullAddress], owners: [...nativeOwners], permitFailure: true })
+    }
+
+    const lowValue = await getLowValueCache({
+      api,
+      project: 'uniswap-v4',
+      key: api.chain,
+      thresholdUSD: lvOpts.thresholdUSD ?? 100,
+      recheckSeconds: lvOpts.recheckSeconds,
+      checkpointEvery,
+      ignoreUnpriced: true,
+    })
+
+    const firstFresh = Math.max(0, pairs.length - freshCount)
+    const older = pairs.slice(0, firstFresh)
+    const fresh = pairs.slice(firstFresh)
+    const pendingSet = new Set(lowValue.filter(older.map(i => i.id)))
+    const toRead = older.filter(i => pendingSet.has(i.id)).concat(fresh)
+    sdk.log(`uniswap-v4 ${api.chain}: ${pairs.length} pairs, ${pairs.length - toRead.length} from low-value cache, ${toRead.length} to read`)
+
+    for (const group of sliceIntoChunks(toRead, groupSize)) {
+      const balances = await api.multiCall({
+        abi: 'erc20:balanceOf',
+        calls: group.map(i => ({ target: i.token, params: i.owner })),
+        permitFailure: true,
+      })
+      const records = []
+      group.forEach(({ id, token }, i) => {
+        const balance = balances[i]
+        if (balance == null) return
+        records.push([id, { [token]: balance }])
+      })
+      await lowValue.record(records)
+    }
+    await lowValue.save()
+    return api.getBalances()
+  }
+
+  const tokenSet = new Set()
+  const ownerTokens = []
+  results.forEach(pool => {
+    tokenSet.add(pool.token0)
+    tokenSet.add(pool.token1)
+    if (!skipHookBalances && pool.hooks !== nullAddress) {
+      ownerTokens.push([[pool.token0, pool.token1], pool.hooks])
+    }
+  })
+  ownerTokens.push([Array.from(tokenSet), factory])
+  return sumTokens2({ api, ownerTokens, permitFailure: true, sumChunkSize: 10000, sumChunkSleep: 5000, blacklistedTokens: blacklistedTokens })
 }
 
 Object.keys(subgraphs).forEach(chain => {
@@ -113,7 +191,7 @@ Object.keys(subgraphs).forEach(chain => {
         }`
       const result = await cachedGraphQuery(`uniswap-v4/${chain}`, endpoint, query, { api, fetchById: true, useBlock: true })
       const mappedResults = result.map(pool => { return { token0: pool.token0.id, token1: pool.token1.id, hooks: pool.hooks}})
-      return processResult(api, mappedResults, factory, subgraphs[chain].blacklistedTokens, subgraphs[chain].skipHookBalances)
+      return processResult(api, mappedResults, factory, subgraphs[chain].blacklistedTokens, subgraphs[chain].skipHookBalances, subgraphs[chain].useLowValueCache)
     }
   }
 })
@@ -123,7 +201,7 @@ const initializeTopic = '0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6
 
 // pool list from the clickhouse instead of the huge Initialize log cache, balances are still pulled on-chain
 const poolsSql = `
-  SELECT DISTINCT
+  SELECT
     concat('0x', substring(topic2, 27)) AS token0,
     concat('0x', substring(topic3, 27)) AS token1,
     concat('0x', substring(data, 155, 40)) AS hooks
@@ -134,7 +212,9 @@ const poolsSql = `
     AND block_number >= {fromBlock:UInt32}
     AND block_number <= {toBlock:UInt32}
     AND address = {factory:String}
-    AND topic0 = {topic0:String}`
+    AND topic0 = {topic0:String}
+  GROUP BY token0, token1, hooks
+  ORDER BY min(block_number) ASC`
 
 async function getPoolsFromIndexer(api, factory, fromBlock) {
   await api.getBlock()
@@ -154,7 +234,7 @@ Object.keys(config).forEach(chain => {
       if (useIndexerSql) {
         if (sdk.isIndexerSqlEnabled()) {
           const pools = await getPoolsFromIndexer(api, factory, fromBlock)
-          return processResult(api, pools, factory, config[chain].blacklistedTokens, config[chain].skipHookBalances)
+          return processResult(api, pools, factory, config[chain].blacklistedTokens, config[chain].skipHookBalances, config[chain].useLowValueCache)
         }
         sdk.log(`uniswap-v4 ${chain}: indexer sql is not configured, falling back to getLogs`)
       }
@@ -163,7 +243,7 @@ Object.keys(config).forEach(chain => {
       if (chain === 'base') compressType = 'v1'
       const logs = await getLogs2({ api, factory, eventAbi, fromBlock, compressType,})
       const mappedLogs = logs.map(log => { return { token0: log.currency0, token1: log.currency1, hooks: log.hooks}})
-      return processResult(api, mappedLogs, factory, config[chain].blacklistedTokens, config[chain].skipHookBalances)
+      return processResult(api, mappedLogs, factory, config[chain].blacklistedTokens, config[chain].skipHookBalances, config[chain].useLowValueCache)
     }
   }
 })

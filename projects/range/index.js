@@ -94,18 +94,19 @@ Object.keys(config).forEach(chain => {
       ghoVaults = ghoVaults.filter(ignoreVault);
 
       // ===== Non Izumi & Non GHO vaults only =====
-      let token0s = await api.multiCall({ abi: "address:token0", calls: vaults })
-      let token1s = await api.multiCall({ abi: "address:token1", calls: vaults })
+      let token0s = await api.multiCall({ abi: "address:token0", calls: vaults, permitFailure: true })
+      let token1s = await api.multiCall({ abi: "address:token1", calls: vaults, permitFailure: true })
       // ===== Izumi vaults only =====
-      token0s.push(...(await api.multiCall({ abi: "address:tokenX", calls: izumiVaults })))
-      token1s.push(...(await api.multiCall({ abi: "address:tokenY", calls: izumiVaults })))
+      token0s.push(...(await api.multiCall({ abi: "address:tokenX", calls: izumiVaults, permitFailure: true })))
+      token1s.push(...(await api.multiCall({ abi: "address:tokenY", calls: izumiVaults, permitFailure: true })))
 
-      const bals = await api.multiCall({ abi: ABI.underlyingBalance, calls: [...vaults, ...izumiVaults] })
+      const bals = await api.multiCall({ abi: ABI.underlyingBalance, calls: [...vaults, ...izumiVaults], permitFailure: true })
       
       // All non-GHO vaults
-      bals.forEach(({ amount0Current, amount1Current }, i) => {
-        api.add(token0s[i], amount0Current)
-        api.add(token1s[i], amount1Current)
+      bals.forEach((bal, i) => {
+        if (!bal || !token0s[i] || !token1s[i]) return
+        api.add(token0s[i], bal.amount0Current)
+        api.add(token1s[i], bal.amount1Current)
       })
 
       // ===== GHO Vaults Only =====
