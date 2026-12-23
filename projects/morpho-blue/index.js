@@ -60,7 +60,7 @@ const _getMarket = async (api) => {
     ].filter(i => !existingIds.has(i)).map(id => ({ id })))
 
   }
-  // blacklistedMarketIds is empty in config now; morpho's feed is the source, kept as a manual override
+  // morpho's feed is the main source; blacklistedMarketIds in config is a manual override, e.g. for a chain the feed does not cover
   const excluded = new Set([...blacklistedMarketIds.map(i => i.toLowerCase()), ...await getExcludedMarketIds(api)])
   const all = logs.map((i) => i.id.toLowerCase())
 
