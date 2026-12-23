@@ -619,6 +619,16 @@ const configs = {
       '0x5B550c1DAd656B688Da2422baBb11470f5f419B0', // liquidHYPE (kHYPE)
     ],
   },
+  'kalos-liquid-usdc': {
+    // Kalos Liquid USDC (https://www.kalos.fun), a child of Kalos: kylUSDC is an ERC-4626 vault over USDC that keeps a USDC
+    // reserve for instant exits and supplies the rest to HyperLend on Elysium (tracked as hyperlend), hence doublecounted
+    methodology: "Counts the kylUSDC vault's own totalAssets() on Elysium, in USDC: its idle USDC reserve plus the USDC it has supplied to HyperLend, with HyperLend's interest. The supplied USDC is also counted in HyperLend's TVL.",
+    start: '2026-12-18',
+    doublecounted: true,
+    elysium: [
+      '0x5204eF185E92A00a4f070B3EfEcb2aB6d99b7234', // kylUSDC (USDC), deployed in block 27002662
+    ],
+  },
 }
 
 module.exports = buildProtocolExports(configs, erc4626ExportFn)
