@@ -10,7 +10,10 @@ const HDX_TREASURY_STABLES_SWAP_ONE = "7LcF8b5GSvajXkSChhoMFcGDxF9Yn9unRDceZj1Q6
 const HDX_TREASURY_STABLES_SWAP_TWO = "7KCp4eenFS4CowF9SpQE5BBCj5MtoBA3K811tNyRmhLfH1aV";
 const HDX_TREASURY_STABLES_SWAP_THREE = "7KATdGaecnKi4zDAMWQxpB2s59N2RE1JgLuugCjTsRZHgP24";
 
-const ASSET_HUB_ADDRESSES = [ASSET_HUB_TREASURY, ASSET_HUB_FELLOWSHIP_SALARY, ASSET_HUB_FELLOWSHIP_SUB_TREASURY]
+// The treasury pallet account (PalletId py/trsry) has the same AccountId on the relay chain and on Asset Hub.
+// Since the Asset Hub migration (2025-11-04) the treasury funds sit under it on Asset Hub;
+// ASSET_HUB_TREASURY is the account the relay treasury used on Asset Hub before that.
+const ASSET_HUB_ADDRESSES = [RELAY_CHAIN_TREASURY, ASSET_HUB_TREASURY, ASSET_HUB_FELLOWSHIP_SALARY, ASSET_HUB_FELLOWSHIP_SUB_TREASURY]
 const HYDRATION_ADDRESSES = [HDX_FELLOWSHIP_SALARY_SWAP, HDX_TREASURY_STABLES_SWAP_ONE, HDX_TREASURY_STABLES_SWAP_TWO, HDX_TREASURY_STABLES_SWAP_THREE]
 
 const ASSET_HUB_ASSETS = { 'usd-coin': { id: 1337, decimals: 6 }, tether: { id: 1984, decimals: 6 } }
@@ -61,7 +64,9 @@ async function tvl(api) {
       api.addCGToken(cgId, Number(await getHydrationBalance(address, id)) / 10 ** decimals)
     }
 
-  api.addCGToken('mythos', Number(await getAssetHubAssetBalance('ForeignAssets', MYTHOS_LOCATION, ASSET_HUB_MYTHOS_TREASURY)) / MYTHOS_DECIMALS)
+  // the MYTH moved to the treasury pallet account on 2026-02-05
+  for (const address of [ASSET_HUB_MYTHOS_TREASURY, RELAY_CHAIN_TREASURY])
+    api.addCGToken('mythos', Number(await getAssetHubAssetBalance('ForeignAssets', MYTHOS_LOCATION, address)) / MYTHOS_DECIMALS)
   return api.getBalances();
 }
 
