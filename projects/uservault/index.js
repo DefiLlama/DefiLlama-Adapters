@@ -29,25 +29,22 @@ async function getPositions(api, [factory, start, end = Infinity, first = 1], bl
   if (block < start || block >= end) return []
   // PyramidPosition._open creates one clone per position with CREATE.
   // The consecutive nonces give the full list without scanning old logs.
-  // A cold ethers FallbackProvider probes every configured RPC before its first
-  // nonce read. For a quorum of one, try the first SDK endpoint, then the pool.
-  const provider = api.provider
-  const primary = provider.quorum === 1 && provider.providerConfigs?.[0]?.provider
-  let nonce
-  if (primary) nonce = await primary.getTransactionCount(factory, block).catch(() => undefined)
-  if (!Number.isSafeInteger(nonce) || nonce < first) nonce = await provider.getTransactionCount(factory, block)
+  const nonce = await api.provider.getTransactionCount(factory, block)
   if (!Number.isSafeInteger(nonce) || nonce < first) throw new Error(`Invalid factory nonce for ${factory}`)
   return Array.from({ length: nonce - first }, (_, i) => getCreateAddress({ from: factory, nonce: i + first }))
 }
 
 async function tvl(api) {
   const block = await api.getBlock()
-  const groups = await Promise.all(factories[api.chain].map(factory => getPositions(api, factory, block)))
-  const positions = [...new Set(groups.flat())]
-  if (!positions.length) return
+  const positions = []
+  for (const factory of factories[api.chain]) {
+    positions.push(...await getPositions(api, factory, block))
+  }
+  const uniquePositions = [...new Set(positions)]
+  if (!uniquePositions.length) return
 
-  const closed = await api.multiCall({ abi: 'bool:closed', calls: positions })
-  const active = positions.filter((_, i) => !closed[i])
+  const closed = await api.multiCall({ abi: 'bool:closed', calls: uniquePositions })
+  const active = uniquePositions.filter((_, i) => !closed[i])
   if (!active.length) return
 
   // The sixth snapshot field is the pool's current sqrtPriceX96 at this block.
