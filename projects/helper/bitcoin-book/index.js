@@ -602,6 +602,7 @@ module.exports = {
   coinw: [
     "14Z9KSmCo1UjvBiXj2j9er35GmGmaFxsmE",
     "1KYBKqRjGbRynSiyoiHndULssXrEeWhvU8",
+    "bc1q42kvqt0e3f27qhd2ucnprarl5ywpuj7tu0h9v2",
   ],
   cryptoCom: [
     "bc1qpy4jwethqenp4r7hqls660wy8287vw0my32lmy",
