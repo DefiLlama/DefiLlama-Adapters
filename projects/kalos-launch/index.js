@@ -17,7 +17,7 @@ const KALOS = '0xE792555c82f3992D33311C6F81aC27d6F0B44384' // $KALOS, Kalos's ow
 
 const poolCreatedAbi = 'event PoolCreated(bytes32 indexed id, address indexed coin, address indexed factory, address pair, uint160 sqrtPriceX96, uint8 tier, uint24 fee, uint24 protocolFee, uint24 antiSnipeFee, uint16 antiSnipeSeconds, address[] recipients, uint16[] shares)'
 
-// fromBlock: at or before the hook's deployment on that chain (2026-12-06). stateView: Uniswap's v4 StateView.
+// fromBlock: at or before the hook's deployment on that chain (2026-12-06; Ink 2026-12-20). stateView: Uniswap's v4 StateView.
 // pairs: the pair assets a launch can use there (the native coin, and USDC where it is offered).
 const config = {
   elysium: { fromBlock: 18426254, stateView: '0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE', pairs: [ADDRESSES.null, ADDRESSES.elysium.USDC] },
@@ -25,6 +25,7 @@ const config = {
   bsc: { fromBlock: 137745959, stateView: '0xd13Dd3D6E93f276FAfc9Db9E6BB47C1180aeE0c4', pairs: [ADDRESSES.null, ADDRESSES.bsc.USDC] },
   base: { fromBlock: 66810810, stateView: '0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71', pairs: [ADDRESSES.null, ADDRESSES.base.USDC] },
   hyperliquid: { fromBlock: 53167292, stateView: '0x1656326235cb9E34Cb58CaDe53AE30789AB32A1A', pairs: [ADDRESSES.null, ADDRESSES.hyperliquid.USDC] },
+  ink: { fromBlock: 64236101, stateView: '0x76Fd297e2D437cd7f76d50F01AfE6160f86e9990', pairs: [ADDRESSES.null] },
 }
 
 // every Kalos Launch pool on the chain, from the hook's own PoolCreated logs; the tick spacing is the launch factory's
