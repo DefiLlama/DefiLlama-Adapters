@@ -15,14 +15,12 @@ async function tvl(api) {
     calls: launches.map(({ token }) => token),
   })
   const active = records.filter(record => Number(record.phase) === 0)
-  const reserves = await api.multiCall({ abi: 'uint256:realQuoteReserve', calls: active.map(record => record.curve) })
-  active.forEach((record, i) => api.add(record.pairToken, reserves[i]))
-  for (const record of records)
-    if (Number(record.phase) === 1) api.add(record.pairToken, record.sweptQuote)
-}
+  return api.sumTokens({
+    tokensAndOwners: active.map(record => [record.pairToken, record.curve]),
+  })}
 
 module.exports = {
   start: '2026-12-21',
-  methodology: 'Counts real quote reserves in Classic bonding curves and quote assets held by the factory pending graduation. Excludes virtual reserves, issued tokens, protocol fees, and Instant or graduated liquidity held in Uniswap v4.',
+  methodology: 'Counts real quote reserves in Classic bonding curves and quote assets held by the factory pending graduation. Excludes virtual reserves, issued tokens and Instant or graduated liquidity held in Uniswap v4.',
   ink: { tvl },
 }
