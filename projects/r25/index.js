@@ -87,25 +87,25 @@ async function pharosTvl(api) {
   const [standaloneDirectAssets, standaloneDirectTotals, standaloneDirectShares, standaloneEscrows, rpcAssets, rpcTotals, rpcSupplies, curatorRawTotals] =
     await Promise.all([
       activeStandaloneDirect.length
-        ? api.multiCall({ abi: 'address:asset', calls: activeStandaloneDirect, permitFailure: true })
+        ? api.multiCall({ abi: 'address:asset', calls: activeStandaloneDirect })
         : [],
       activeStandaloneDirect.length
-        ? api.multiCall({ abi: 'uint256:totalAssets', calls: activeStandaloneDirect, permitFailure: true })
+        ? api.multiCall({ abi: 'uint256:totalAssets', calls: activeStandaloneDirect })
         : [],
       activeStandaloneDirect.length
         ? api.multiCall({ abi: 'address:share', calls: activeStandaloneDirect, permitFailure: true })
         : [],
       activeEscrowVaults.length
-        ? api.multiCall({ abi: 'address:escrow', calls: activeEscrowVaults, permitFailure: true })
+        ? api.multiCall({ abi: 'address:escrow', calls: activeEscrowVaults })
         : [],
       activeRpcVaults.length
-        ? api.multiCall({ abi: 'address:asset', calls: activeRpcVaults, permitFailure: true })
+        ? api.multiCall({ abi: 'address:asset', calls: activeRpcVaults })
         : [],
       activeRpcVaults.length
-        ? api.multiCall({ abi: 'uint256:totalAssets', calls: activeRpcVaults, permitFailure: true })
+        ? api.multiCall({ abi: 'uint256:totalAssets', calls: activeRpcVaults })
         : [],
       activeRpcVaults.length
-        ? api.multiCall({ abi: 'erc20:totalSupply', calls: activeRpcVaults, permitFailure: true })
+        ? api.multiCall({ abi: 'erc20:totalSupply', calls: activeRpcVaults })
         : [],
       activeCuratorVaults.length
         ? api.multiCall({ abi: 'uint256:totalAssets', calls: activeCuratorVaults, permitFailure: true })
@@ -122,10 +122,10 @@ async function pharosTvl(api) {
   const nonZeroCuratorAddrs = nonZeroCurators.map((v) => v.vault)
   const [curatorAssets, curatorShares, curatorEscrows, curatorAccountants] = nonZeroCuratorAddrs.length
     ? await Promise.all([
-        api.multiCall({ abi: 'address:asset', calls: nonZeroCuratorAddrs, permitFailure: true }),
+        api.multiCall({ abi: 'address:asset', calls: nonZeroCuratorAddrs }),
         api.multiCall({ abi: 'address:share', calls: nonZeroCuratorAddrs, permitFailure: true }),
-        api.multiCall({ abi: 'address:escrow', calls: nonZeroCuratorAddrs, permitFailure: true }),
-        api.multiCall({ abi: 'address:accountant', calls: nonZeroCuratorAddrs, permitFailure: true }),
+        api.multiCall({ abi: 'address:escrow', calls: nonZeroCuratorAddrs }),
+        api.multiCall({ abi: 'address:accountant', calls: nonZeroCuratorAddrs }),
       ])
     : [[], [], [], []]
 
@@ -134,7 +134,8 @@ async function pharosTvl(api) {
   const shareToVault = new Map()
 
   const registerVault = (vault, { asset, totalAssets, shareToken, totalSupply }) => {
-    if (!isValidAddress(asset) || totalAssets <= 0n) return
+    if (totalAssets <= 0n) return
+    if (!isValidAddress(asset)) throw new Error(`Invalid asset address for vault ${vault}`)
     const share = isValidAddress(shareToken) ? shareToken.toLowerCase() : vault
     vaultMap.set(vault, {
       vault,
@@ -148,7 +149,6 @@ async function pharosTvl(api) {
   }
 
   activeStandaloneDirect.forEach((vault, i) => {
-    if (standaloneDirectTotals[i] == null) return
     registerVault(vault, {
       asset: standaloneDirectAssets[i],
       totalAssets: BigInt(standaloneDirectTotals[i]),
@@ -157,12 +157,11 @@ async function pharosTvl(api) {
   })
 
   activeRpcVaults.forEach((vault, i) => {
-    if (rpcTotals[i] == null) return
     registerVault(vault, {
       asset: rpcAssets[i],
       totalAssets: BigInt(rpcTotals[i]),
       shareToken: vault,
-      totalSupply: rpcSupplies[i] != null ? BigInt(rpcSupplies[i]) : null,
+      totalSupply: BigInt(rpcSupplies[i]),
     })
   })
 
@@ -175,7 +174,7 @@ async function pharosTvl(api) {
   })
 
   // Collect all cross-vault share holdings to deduct once per child vault:
-  // 1) R25 escrowVaults holding vRPC vault shares
+  // 1) Counted R25 escrowVaults holding vRPC vault shares
   const overlapKeySet = new Set()
   const overlapChecks = []
   const addOverlapCheck = (targetVault, token, holder) => {
@@ -188,7 +187,10 @@ async function pharosTvl(api) {
     overlapChecks.push({ targetVault, token: t, holder: h })
   }
 
-  const validStandaloneEscrows = standaloneEscrows.filter(isValidAddress)
+  const validStandaloneEscrows = activeEscrowVaults
+    .map((vault, i) => ({ vault, escrow: standaloneEscrows[i] }))
+    .filter(({ vault, escrow }) => vaultMap.has(vault) && isValidAddress(escrow))
+    .map(({ escrow }) => escrow)
   for (const rpcVault of activeRpcVaults) {
     if (!vaultMap.has(rpcVault)) continue
     for (const escrow of validStandaloneEscrows) {
@@ -196,20 +198,19 @@ async function pharosTvl(api) {
     }
   }
 
-  // 2) Curator 2.0 vaults holding shares of any tracked R25 or Curator 2.0 vault via navOracle.positionAssets()
+  // 2) Counted Curator 2.0 vaults holding shares of any tracked R25 or Curator 2.0 vault via navOracle.positionAssets()
   const curatorWithAccountant = nonZeroCurators
     .map((entry, i) => ({
       vault: entry.vault,
       escrow: curatorEscrows[i],
       accountant: curatorAccountants[i],
     }))
-    .filter((x) => isValidAddress(x.escrow) && isValidAddress(x.accountant))
+    .filter((x) => vaultMap.has(x.vault) && isValidAddress(x.escrow) && isValidAddress(x.accountant))
 
   if (curatorWithAccountant.length) {
     const navOracles = await api.multiCall({
       abi: 'address:navOracle',
       calls: curatorWithAccountant.map((x) => x.accountant),
-      permitFailure: true,
     })
     const oracleEntries = curatorWithAccountant
       .map((x, i) => ({ ...x, navOracle: navOracles[i] }))
@@ -219,11 +220,12 @@ async function pharosTvl(api) {
       const posAssetsList = await api.multiCall({
         abi: 'address[]:positionAssets',
         calls: oracleEntries.map((x) => x.navOracle),
-        permitFailure: true,
       })
       oracleEntries.forEach((entry, i) => {
         const tokens = posAssetsList[i]
-        if (!Array.isArray(tokens)) return
+        if (!Array.isArray(tokens)) {
+          throw new Error(`Invalid positionAssets result for navOracle ${entry.navOracle}`)
+        }
         for (const token of tokens) {
           if (!isValidAddress(token)) continue
           const targetVault = shareToVault.get(token.toLowerCase())
@@ -240,10 +242,11 @@ async function pharosTvl(api) {
     const heldBalances = await api.multiCall({
       abi: 'erc20:balanceOf',
       calls: overlapChecks.map(({ token, holder }) => ({ target: token, params: holder })),
-      permitFailure: true,
     })
-    overlapChecks.forEach(({ targetVault }, i) => {
-      if (heldBalances[i] == null) return
+    overlapChecks.forEach(({ targetVault, token, holder }, i) => {
+      if (heldBalances[i] == null) {
+        throw new Error(`Failed to read overlap balanceOf(${holder}) on ${token}`)
+      }
       const bal = BigInt(heldBalances[i])
       if (bal > 0n) {
         heldSharesByVault.set(targetVault, (heldSharesByVault.get(targetVault) ?? 0n) + bal)
@@ -260,10 +263,12 @@ async function pharosTvl(api) {
     const extraSupplies = await api.multiCall({
       abi: 'erc20:totalSupply',
       calls: vaultsNeedingSupply.map((info) => info.shareToken),
-      permitFailure: true,
     })
     vaultsNeedingSupply.forEach((info, i) => {
-      if (extraSupplies[i] != null) info.totalSupply = BigInt(extraSupplies[i])
+      if (extraSupplies[i] == null) {
+        throw new Error(`Failed to read totalSupply for share token ${info.shareToken}`)
+      }
+      info.totalSupply = BigInt(extraSupplies[i])
     })
   }
 
@@ -275,7 +280,10 @@ async function pharosTvl(api) {
       api.add(info.asset, info.totalAssets.toString())
       continue
     }
-    if (info.totalSupply == null || info.totalSupply <= held) continue
+    if (info.totalSupply == null) {
+      throw new Error(`Missing totalSupply for vault ${info.vault} with internal holdings`)
+    }
+    if (info.totalSupply <= held) continue
     const freeShares = info.totalSupply - held
     convertQueue.push({ info, freeShares })
   }
