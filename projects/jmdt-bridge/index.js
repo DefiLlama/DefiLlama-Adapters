@@ -15,7 +15,7 @@ async function staking(api) {
 
 module.exports = {
   methodology: 'Staking counts the native JMDT locked in the JMDT Mainnet bridge vault, which backs the JMDT minted 1:1 on BNB Chain. JMDT is the protocol\'s own token, so TVL is 0.',
-  start: '2026-12-01',
+  start: '2026-12-22', // first day with a coins.llama.fi price for JMDT
   jmdt: {
     tvl: () => ({}),
     staking,
