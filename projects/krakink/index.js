@@ -1,12 +1,11 @@
-const { getLogs2 } = require('../helper/cache/getLogs')
-
 const factory = '0x7e038e8ceedab75294f9c41a9f670f4cfcbda704'
 const fromBlock = 64375624
 
 async function tvl(api) {
-  if (await api.getBlock() < fromBlock) return
-  const launches = await getLogs2({
-    api, target: factory, fromBlock,
+  const toBlock = await api.getBlock()
+  if (toBlock < fromBlock) return
+  const launches = await api.getLogs({
+    target: factory, fromBlock, toBlock, onlyArgs: true, cacheInCloud: true, maxBlockRange: 10000,
     eventAbi: 'event TokenLaunched(address indexed token,address indexed curve,address indexed deployer,address pairToken,uint256 launchConfigId,uint256 graduationThreshold)',
   })
   if (!launches.length) return
