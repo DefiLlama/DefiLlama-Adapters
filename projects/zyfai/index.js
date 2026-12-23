@@ -315,13 +315,13 @@ async function morphoBlueSupplyTvl(api, wallets, marketIds) {
 const WALLETS_PER_GROUP = 500
 
 // Every wallet is checked against every pool token (about 95 reads per wallet on Base) while most wallets hold next to
-// nothing. A wallet worth under $100 is stored with its balances, counted from the store, and read again once a week.
+// nothing. A wallet worth under $100 is stored with its balances, counted from the store, and read again once a day.
 // Wallets go through in groups and the store is saved after each one, so a run that is cut short keeps what it read.
 async function tvl(api) {
     const owners = await getConfig('zyfai/'+api.chain, `https://api.zyf.ai/api/v1/data/active-wallets?chainId=${api.chainId}`);
     const cleanOwners = [...new Set(owners.filter(o => o !== '').map(o => o.toLowerCase()))];
 
-    const lowValue = await getLowValueCache({ api, project: 'zyfai', key: `${api.chain}-v2`, checkpointEvery: 1 });
+    const lowValue = await getLowValueCache({ api, project: 'zyfai', key: `${api.chain}-v2`, checkpointEvery: 1, recheckSeconds: 24 * 60 * 60 });
     for (const group of sliceIntoChunks(lowValue.filter(cleanOwners), WALLETS_PER_GROUP)) {
         const held = {};
         group.forEach(owner => held[owner] = {});
