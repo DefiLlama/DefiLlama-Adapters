@@ -14,6 +14,9 @@ const { sumTokens2 } = require('../helper/unwrapLPs')
 const HOOK = '0x9Ab821DF794d93F985bbA88691684EC4234B65CF' // KalosLaunchHook
 const FACTORY = '0x1331Ede3432dD5E71a0E84921541951624Bad62E' // KalosLaunchFactory: holds what buyers deposit for launch co-buys
 const KALOS = '0xE792555c82f3992D33311C6F81aC27d6F0B44384' // $KALOS, Kalos's own token, launched on Kalos Launch
+// stKalos: Kalos's $KALOS lock-staking (1, 4 or 12 weeks), on Elysium only. Part of the $KALOS pools' fees goes to
+// KalosBuyBurn, which buys $KALOS and gives part of it to stakers (fees/kalos-launch in dimension-adapters).
+const STKALOS = '0x0F972A7C0F901c77D9CE1D24B2a83911720ec5a0'
 
 const poolCreatedAbi = 'event PoolCreated(bytes32 indexed id, address indexed coin, address indexed factory, address pair, uint160 sqrtPriceX96, uint8 tier, uint24 fee, uint24 protocolFee, uint24 antiSnipeFee, uint16 antiSnipeSeconds, address[] recipients, uint16[] shares)'
 
@@ -60,11 +63,13 @@ async function tvl(api) {
 
 async function staking(api) {
   await addPairSide(api, (await getPools(api)).filter(isKalosPair))
+  // the $KALOS held by stKalos: the stakes, plus the rewards it holds for its stakers until they claim them
+  if (api.chain === 'elysium') await api.sumTokens({ owner: STKALOS, tokens: [KALOS] })
 }
 
 module.exports = {
   doublecounted: true, // the pools live in the Uniswap v4 PoolManager, which the uniswap-v4 adapter counts too
-  methodology: 'TVL is the native coin and USDC in Kalos Launch pools, the Uniswap v4 pools of coins launched on Kalos Launch (found from the KalosLaunchHook\'s PoolCreated events; reserves rebuilt on chain from tick liquidity and the current price via StateView), plus buyers\' deposits held by the Kalos Launch factory for launch co-buys. The launched coins\' own supply, seeded by the hook as a locked single-sided position, and fees not yet collected are not counted. $KALOS (Kalos\'s own token) used as the pair asset in launch pools is counted as staking. The pools sit in the Uniswap v4 PoolManager, so the TVL is double counted with Uniswap v4.',
+  methodology: 'TVL is the native coin and USDC in Kalos Launch pools, the Uniswap v4 pools of coins launched on Kalos Launch (found from the KalosLaunchHook\'s PoolCreated events; reserves rebuilt on chain from tick liquidity and the current price via StateView), plus buyers\' deposits held by the Kalos Launch factory for launch co-buys. The launched coins\' own supply, seeded by the hook as a locked single-sided position, and fees not yet collected are not counted. Staking is the $KALOS (Kalos\'s own token) held by stKalos, Kalos\'s $KALOS staking contract on Elysium (the stakes and the rewards it holds for stakers), plus $KALOS used as the pair asset in launch pools. The pools sit in the Uniswap v4 PoolManager, so the TVL is double counted with Uniswap v4.',
   start: '2026-12-06',
 }
 
