@@ -1,5 +1,3 @@
-// DefiLlama TVL Adapter for CIDE Network (Wrapped CIDE wCIDE Uniswap V3 Liquidity)
-// Target PR path: projects/cide-network/index.js
 const { sumTokens2 } = require('../helper/unwrapLPs');
 
 const WCIDE = '0xBAaC12868348DCCAA67E4cEC2D42fea5A6bD1133';
@@ -8,7 +6,7 @@ const POOLS_ETH = [
   '0x557C25B184075495a0c6E3c3447f4DFF8704A302', // wCIDE / WETH 0.3%
 ];
 
-async function tvl(api) {
+async function pool2(api) {
   return sumTokens2({
     api,
     owners: POOLS_ETH,
@@ -21,6 +19,9 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: 'Counts locked liquidity in official Ethereum Uniswap V3 wCIDE pools backed 1:1 by CIDE Layer-1 reserve.',
-  ethereum: { tvl },
+  methodology: 'Counts wCIDE/USDT and wCIDE/WETH Uniswap V3 liquidity pools under pool2 per DefiLlama guidelines.',
+  ethereum: {
+    tvl: () => ({}),
+    pool2,
+  },
 };
