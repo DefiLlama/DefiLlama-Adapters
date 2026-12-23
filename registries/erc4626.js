@@ -557,8 +557,17 @@ const configs = {
   },
   'ace-pro': {
     start: '2026-09-29',
-    methodology: 'Counts LP assets reported by totalAssets() in the Ace.Pro V5 shared HYPE and USDC liquidity vaults on HyperEVM. Excludes round escrow, claimable payouts and protocol revenue held for the team and treasury, Lucky Draw prize pools and legacy vaults.',
+    methodology: 'Counts LP assets reported by totalAssets() in the Ace.Pro V5 shared liquidity vaults on HyperEVM (HYPE and USDC) and BNB Chain (BNB and USDT). Excludes round escrow, claimable payouts, team and treasury revenue, Lucky Draw prize pools and legacy vaults.',
     hyperliquid: ['0xd39C426bd1a40b5cdB89B8CEb8464C4f78AbB29d', '0xf725Ac947c7B3EF790a3E68e2Ca2Fb48ce4023eD'],
+    bsc: {
+      tvl: async (api) => {
+        // BNB Chain activated at block 139030706, after the HyperEVM launch.
+        if (api.timestamp < 1797130996) return {}
+        return sumERC4626VaultsExport2({
+          vaults: ['0xd7553095d498B3997fa50eCc0cCf58A1Be3Fe581', '0x698090dBb3Ff51b0e5663B1A69818163E72813E7'],
+        })(api)
+      },
+    },
   },
   'wstdiem': {
     start: '2026-06-11',
