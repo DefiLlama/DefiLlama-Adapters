@@ -113,6 +113,8 @@ const UNPRICED_VAULTS = [
     '0x7778192c7e2c22a27c63d63485699888148d5919', // Superform MSFTC
     '0x02b12a394f0a98b80e53d85f6831041932f1b621', // Superform SPCXC
     '0xde09e16675b667b6abb6d7910d6e009f630bcb96', // IPOR Nvidia Carry Trade Tezos
+    '0x61aef0bb9ad09c0d736b047f2b7bc69e566467ea', // IPOR Google Carry Trade Tezos
+    '0x5014a72ecffe45477359eb0afd97fb03ecd6c9e8', // IPOR Meta Carry Trade Tezos
 ];
 
 // Wallet holds the share token. convertToAssets lives on the Machine, not the share.
