@@ -19,6 +19,11 @@ const templePool2Contract = '0x10460d02226d6ef7B2419aE150E6377BdbB7Ef16'
 const TEMPLE_FRAX_LP = '0x6021444f1706f15465bee85463bcc7d7cc17fc03'
 const TEMPLE = "0x470ebf5f030ed85fc1ed4c2d36b9dd02e77cf1b7";
 const auraLocker = '0x3Fa73f1E5d8A792C80F426fc8F84FBF7Ce9bBCAC';
+const AURA_BOOSTER = '0x7818A1DA7BD1E64c199029E86Ba244a9798eEE10';
+const auraBoosterAbi = {
+  poolLength: 'uint256:poolLength',
+  poolInfo: 'function poolInfo(uint256) view returns (address lptoken, address token, address gauge, address crvRewards, address stash, bool shutdown)',
+}
 
 const templeTreasuryContract = "0x5c8898f8e0f9468d4a677887bc03ee2659321012";
 const FRAX = ADDRESSES.ethereum.FRAX;
@@ -47,12 +52,87 @@ async function treasuryTvl(api) {
   const auraLockerDetails = await api.call({ target: auraLocker, params: [temepleGnosisAddress], abi: abi.balances });
   api.add(AURA, auraLockerDetails.locked);
   await sumTokens2({ api, owner: temepleGnosisAddress, resolveUniV3: true, })
+  await addAuraStakedPositions(api)
 
   return sumTokens2({ api, owner: temepleGnosisAddress, tokens: [
     '0x3835a58ca93cdb5f912519ad366826ac9a752510',
     '0xfb6b1c1a1ea5618b3cfc20f81a11a97e930fa46b',
     '0x173063a30e095313eee39411f07e95a8a806014e',
-  ]})
+  ], permitFailure: true })
+}
+
+async function addAuraStakedPositions(api) {
+  let poolLength
+  try {
+    poolLength = Number(await api.call({ target: AURA_BOOSTER, abi: auraBoosterAbi.poolLength }))
+  } catch (e) {
+    return
+  }
+  if (!poolLength) return
+  const poolInfos = await api.multiCall({
+    calls: Array.from({ length: poolLength }, (_, pid) => ({ target: AURA_BOOSTER, params: [pid] })),
+    abi: auraBoosterAbi.poolInfo,
+    permitFailure: true,
+  })
+  const pools = poolInfos.filter(pool => pool && pool.crvRewards)
+  const balances = await api.multiCall({
+    calls: pools.map(pool => ({ target: pool.crvRewards, params: [temepleGnosisAddress] })),
+    abi: 'erc20:balanceOf',
+    permitFailure: true,
+  })
+  for (let i = 0; i < pools.length; i++) {
+    const balance = balances[i]
+    if (!balance || BigInt(balance) === 0n) continue
+    await addAuraUnderlying(api, pools[i].lptoken, balance)
+  }
+}
+
+async function addAuraUnderlying(api, token, balance) {
+  let poolId, vault
+  try {
+    ;[poolId, vault] = await api.batchCall([
+      { target: token, abi: 'function getPoolId() view returns (bytes32)' },
+      { target: token, abi: 'address:getVault' },
+    ])
+  } catch (e) {
+    api.add(token, balance)
+    return
+  }
+  if (!poolId || !vault) {
+    api.add(token, balance)
+    return
+  }
+  let tokens, poolBalances
+  try {
+    ;[tokens, poolBalances] = await api.call({
+      target: vault,
+      abi: 'function getPoolTokens(bytes32) view returns (address[], uint256[], uint256)',
+      params: poolId,
+    })
+  } catch (e) {
+    api.add(token, balance)
+    return
+  }
+  const selfIndex = tokens.findIndex(t => t.toLowerCase() === token.toLowerCase())
+  if (selfIndex === -1) {
+    api.add(token, balance)
+    return
+  }
+  let totalSupply
+  try {
+    totalSupply = BigInt(await api.call({ target: token, abi: 'erc20:totalSupply' }))
+  } catch (e) {
+    api.add(token, balance)
+    return
+  }
+  const circulatingSupply = totalSupply - BigInt(poolBalances[selfIndex])
+  if (circulatingSupply <= 0n) return
+  const userBalance = BigInt(balance)
+  for (let i = 0; i < tokens.length; i++) {
+    if (i === selfIndex) continue
+    const share = (userBalance * BigInt(poolBalances[i])) / circulatingSupply
+    if (share > 0n) api.add(tokens[i], share.toString())
+  }
 }
 
 async function getCvxPoolValue({ api, owner, pool }) {
