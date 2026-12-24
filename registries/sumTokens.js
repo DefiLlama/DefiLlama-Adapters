@@ -21235,6 +21235,19 @@ const configs = {
       }
     },
   },
+  "numo": {
+    methodology: 'USDC, cNGN and EURC deposited as collateral in the Numo margin engine (cash asset and collateral escrows) on Base.',
+    start: '2026-07-15',
+    "base": {
+      "tokensAndOwners": [
+        [ADDRESSES.base.USDC, "0xA74E49b4Ed7cb176bc02ef4D8a1A3240C9aD4272"], // CASH
+        ["0x46C85152bFe9f96829aA94755D9f915F9B10EF5F", "0x37c976bb5d4887a714ef19AF6B83e34fe2f37c98"], // cNGN collateral
+        ["0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42", "0xfD2AFbF4eF6E7a7f34A04D16Ff6da249Ca086cD9"], // EURC collateral
+        [ADDRESSES.base.USDC, "0x364058aFF6f36E01505fB2Cc870f8B6BD4835e84"], // spot market collateral (delisted, still withdrawable)
+        ["0x46C85152bFe9f96829aA94755D9f915F9B10EF5F", "0x9D806fD040a719D27a8E5E77dc5aE0ED1e089493"], // Spot wcNGN
+      ]
+    }
+  },
   "nuon": {
     "arbitrum": {
       "owner": "0x27788F93eEbB53728b887f13c16AdA286e1b6e92",
