@@ -66,6 +66,19 @@ const STATIC = {
     "1CtCVztmq8gKJtPpcSPhkUqujpshygCU3X", "12REWGeFkYw5bouibpXndu2oRLjrd6d3mh",
     "13gARQQzhejPDmkeUNqPjRvZTAaedsieEp", "1JNoPvhh79LKvwu1JfaQk7AuiZZsJ7CYUd",
     "16MBo1VsD5yTX1fiPzQ4xaJUoKNHL2i4jn", "1AwJJECEXzn439gERjD6S1wKSTD4qF2V6N",
+    "bc1qlgey0885cs5drw2rxp4dd2j2easdy3nuqz8nw8", "bc1qjyxquhyw0tl0hf384dw378sqkcg28gsmh73q89",
+    "bc1q9rp2ee96kqhknvzgfwfy8mz74fjvsuzljmgp86", "bc1qanvckmax8a665sd806mu84vdmlpgtucnfacqet",
+    "bc1qsuvfrs5ff4l89k3dw302trsul6kp6qfeys79rv", "bc1q286wrp7c36tdf80kluatwmr0s95mxwkgusqzg2",
+    "bc1qdrjyep8ycwn7pa3j0h8ewqdwm0qhjy8wq2ysvm", "bc1qc9vwvhfjl6y40qx4v7z24wvz9ucggfkls6x23p",
+    "bc1qpqku4qkdct76qr26l7ttfsg46tpj8jj7xk2r6h", "bc1qtaf8jjjkg9kg7pd3ufn5d8j0cy5dvcy528ygpl",
+    "bc1q4x3jgcexftd480ndxdq5g3sh30zupw7jrq57dl", "bc1qyhnq4655yzm2l9f0zez5w60mvu7mzg9ylpnu3c",
+    "bc1qyknalv5rm5yk440nlangqdfc9jjef6azekgp3y", "bc1qer4fmp7y5q9m79epcxxc5jyzxghv5vlglcnlgf",
+    "bc1q7mhvf50mj3raxch55cm8hy8az3z3mf0vlv3f9w", "bc1q689v4maf7hn53anznhwynjpm24jfzq329fncyt",
+    "bc1qarqs989z79kl8msa5rftqm05uu3d67wa4x4e9y", "bc1qn93ddngwm9dwpkr60hepls50fv5md42tq7dsrs",
+    "bc1qtqhvcv09s9kcy7hm0xzsjyhrcslssaxypdu07y", "bc1q0tx33lg26q0uplsavtckzwsq5xe93nrqhg3k5v",
+    "bc1qzlx8v790uyw8pq2pkgehm0uhzphs6ktkghdlnr", "bc1q4ymjfyxamwp42xfgc0lah8c9z4xh4uvcty648d",
+    "bc1qzx8404hk0rj9skrxtcavgn36fc58pyar5cddrz", "bc1q96l7sgxudsr0mhew0hky8fclwn5c0aweallu80",
+    "bc1q4tn3sfrdnz97xecqfnuv2glv9zp39jvr3qyfcm", "bc1qn88m87s5frtzq278adpd9wp04a0rccz64mqu7t",
   ],
 };
 
@@ -77,11 +90,14 @@ const fetchPoR = (asset) => async () => {
   return reserveAddresses.map(r => r.address).filter(Boolean);
 };
 
-const tvl = (fetchOwners, staticKey) => async (api) => {
+const tvl = (fetchOwners, staticKey, { mergeStatic = false } = {}) => async (api) => {
   let owners = await fetchOwners().catch(() => []);
+  const staticOwners = STATIC[staticKey] || [];
   if (!owners.length) {
     sdk.log(`coinbase ${staticKey}: no live reserve addresses resolved, falling back to static snapshot`);
-    owners = STATIC[staticKey] || [];
+    owners = staticOwners;
+  } else if (mergeStatic) {
+    owners = [...new Set([...owners, ...staticOwners])];
   }
   if (!owners.length) throw new Error(`coinbase ${staticKey}: no reserve addresses resolved`);
   return sumTokensExport({ owners })(api);
@@ -90,7 +106,7 @@ const tvl = (fetchOwners, staticKey) => async (api) => {
 module.exports = {
   methodology:
     "TVL is the reserves backing Coinbase's wrapped assets (cbBTC/cbXRP/cbDOGE/cbADA/cbLTC), read from each asset's Coinbase proof-of-reserves and summed on-chain across the disclosed custody addresses.",
-  bitcoin:  { tvl: tvl(bitcoinBook.coinbasebtc, 'coinbasebtc') },
+  bitcoin:  { tvl: tvl(bitcoinBook.coinbasebtc, 'coinbasebtc', { mergeStatic: true }) },
   litecoin: { tvl: tvl(bitcoinBook.coinbaseltc, 'coinbaseltc') },
   ripple:   { tvl: tvl(fetchPoR('cbxrp'),  'cbxrp')  },
   doge:     { tvl: tvl(fetchPoR('cbdoge'), 'cbdoge') },
