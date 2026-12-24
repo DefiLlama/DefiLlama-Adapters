@@ -25099,6 +25099,16 @@ const configs = {
         "DBVxmQC82dCLh2WoGd4EBCPWS2VMLV13yd"
       ]
     },
+    "firo": {
+      "owners": [
+        "aEF6fyd5jjCPcbiEBZJ2g8583caUme8T7Y"
+      ]
+    },
+    "handshake": {
+      "owners": [
+        "hs1qmkedeud3es5qhs45k7ft64gpddld599t7c79jf"
+      ]
+    },
   },
   "roulana": {
     "start": "2026-10-01",
