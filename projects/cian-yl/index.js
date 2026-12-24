@@ -60,7 +60,10 @@ const config = {
 };
 
 const abis = {
-  getVaultParams: "function getVaultParams() view returns (tuple(address underlyingToken, string name, string symbol, uint256 marketCapacity, uint256 managementFeeRate, uint256 managementFeeClaimPeriod, uint256 maxPriceUpdatePeriod, uint256 revenueRate, uint256 exitFeeRate, address admin, address rebalancer, address feeReceiver, address redeemOperator))"
+  getVaultParams: "function getVaultParams() view returns (tuple(address underlyingToken, string name, string symbol, uint256 marketCapacity, uint256 managementFeeRate, uint256 managementFeeClaimPeriod, uint256 maxPriceUpdatePeriod, uint256 revenueRate, uint256 exitFeeRate, address admin, address rebalancer, address feeReceiver, address redeemOperator))",
+  strategies: "function strategies() view returns (address[])",
+  strategyNetAssets: "function getNetAssets() view returns (uint256)",
+  l1Receiver: "function L1Receiver() view returns (address)",
 }
 
 const tvl = async (api) => {
@@ -110,6 +113,49 @@ const tvl = async (api) => {
   
   if (api.chain === 'ethereum') {
     await api.sumTokens({ token: '0xc152d5A599F83B3d0098cbAdb23FcE95F27Ff30B', owner: '0x821d2e44984168d278C698fD742d5138c01bAAA2' })
+  }
+
+  if (api.chain === 'mantle') {
+    // Mantle vaults bridge funds to L1 receivers on Ethereum and to a CEX, so
+    // underlyingTvl() includes assets that are not held on Mantle. Count only the
+    // local part: subtract strategies with an L1Receiver and add back any asset
+    // tokens those strategies still hold on Mantle.
+    const [assets, underlyingTvls, strategyLists] = await Promise.all([
+      api.multiCall({ abi: 'address:asset', calls: vaults }),
+      api.multiCall({ abi: 'uint256:underlyingTvl', calls: vaults }),
+      api.multiCall({ abi: abis.strategies, calls: vaults, permitFailure: true }),
+    ])
+
+    for (let i = 0; i < vaults.length; i++) {
+      const asset = assets[i]
+      if (!asset) continue
+
+      let localTvl = BigInt(underlyingTvls[i])
+      const strategies = strategyLists[i] || []
+      if (strategies.length) {
+        const l1Receivers = await api.multiCall({
+          abi: abis.l1Receiver,
+          calls: strategies,
+          permitFailure: true,
+        })
+        const remoteStrategies = strategies.filter((_, j) => l1Receivers[j])
+        if (remoteStrategies.length) {
+          const [remoteNetAssets, remoteLocalBalances] = await Promise.all([
+            api.multiCall({ abi: abis.strategyNetAssets, calls: remoteStrategies }),
+            api.multiCall({
+              abi: 'erc20:balanceOf',
+              calls: remoteStrategies.map((strategy) => ({ target: asset, params: [strategy] })),
+            }),
+          ])
+          remoteNetAssets.forEach((value) => { localTvl -= BigInt(value) })
+          remoteLocalBalances.forEach((value) => { localTvl += BigInt(value) })
+        }
+      }
+
+      if (localTvl > 0n) api.add(asset, localTvl.toString())
+    }
+
+    return api.getBalances()
   }
   
   const calls = [...vaults, ...preVaults]
