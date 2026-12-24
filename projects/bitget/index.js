@@ -164,6 +164,7 @@ const config = {
       "7ScZfANFtjzDZWk94DLb2eZUs8zBgYmnotYrsDd1MfYv", // add on 21/10/2026
       "HnxVDcZamsojYy3AFZndHEtQ9y5sf1H1V1pyLYyWk3BN", // add on 21/10/2026
       "H4QWaqSy5TDXvy5hCRWRvQ2LfwF24r8q8aSCpHqBxEU4", // add on 09/11/2026
+      "2B6LPPUeuuEHWJw4GRcYABA9sBeqNdBpTEj1EVQaha6U", // add on 24/12/2026
     ],
   },
   doge: {

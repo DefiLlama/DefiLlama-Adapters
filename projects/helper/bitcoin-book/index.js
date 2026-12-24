@@ -447,6 +447,12 @@ module.exports = {
     "bc1pk0ynqw5zt36sep3eq5qe3c70w7vcwremwv092e02e0htm9wlm7zsf4dvt6", // add on 21/10/2026
     "19E7ErLwXbACKhfNoBAngYK6DBPukmx9V1", // add on 09/11/2026
     "1EDu33g4TfWtQHktDK9uNS6GvhqhrmqP2q", // add on 09/11/2026
+    "bc1qzq59tf7jxah3zdgc8y5p2uzdgsqnmma39wzltm", // add on 24/12/2026
+    "bc1q53mpynyadu8tg2jynhyv74tkk96whpgkeff084", // add on 24/12/2026
+    "bc1qullphdh963gnqk7ke38ccua9d73htw7acgg2jm", // add on 24/12/2026
+    "12US8Zpaz4kDccmsQMhxTCEBkjQdjysDDk", // add on 24/12/2026
+    "1FzbGDDHXbHuQeeVQDTmDuhS8XttdXaLhA", // add on 24/12/2026
+    "1N9fW4j4MhyFap4CoRuo1t13QMQXruu1ff", // add on 24/12/2026
   ],
   bitmake: [
     // wallet provide by a bitmake team
