@@ -1,5 +1,6 @@
 const { uniV3Export } = require("../helper/uniswapV3");
 const { cachedGraphQuery, getConfig, } = require('../helper/cache');
+const { sumOwnerTokensLowValue } = require('../helper/cache/lowValue');
 const { sumTokens2 } = require("../helper/unwrapLPs");
 const factory = "0xc35dadb65012ec5796536bd9864ed8773abc74c4"
 
@@ -80,6 +81,7 @@ const uniV3Config = {
   base: {
     factory,
     fromBlock: 1759510,
+    useLowValueCache: true,
     blacklistedTokens: [
       '0xcfca86136af5611e4bd8f82d83c7800ca65d875b',
       '0x0b0fd8317735dd9fe611fbc7e1d138149f8ebcea',
@@ -101,8 +103,8 @@ const uniV3Config = {
   // ~5.5k pools, nearly all of them an unpriced token with next to nothing in it, and the chain's multicall chunk is 50:
   // a pool worth under $100 is stored and read again once a week (helper/cache/lowValue.js)
   katana: { factory: "0x203e8740894c8955cB8950759876d7E7E45E04c1", fromBlock: 1858973, useLowValueCache: true, },
-  robinhood: { factory: "0xE51960f1B45f1C9FB6D166E6a884F866fC70433B", fromBlock: 6292626, },
-  arc: { factory: "0x7282249282902e1f99c2CB0A04230091bd30FE3A", fromBlock: 21006899 },
+  robinhood: { factory: "0xE51960f1B45f1C9FB6D166E6a884F866fC70433B", fromBlock: 6292626, useLowValueCache: true, },
+  arc: { factory: "0x7282249282902e1f99c2CB0A04230091bd30FE3A", fromBlock: 21006899, useLowValueCache: true, },
 }
 
 Object.values(uniV3Config).forEach(i => i.permitFailure = true) // allow failure for all chains
@@ -132,7 +134,8 @@ Object.keys(config).forEach(chain => {
     tvl: async (api) => {
       const { pools } = await cachedGraphQuery('sushiswap-v3/' + chain, endpoint, query, { api, })
       const ownerTokens = pools.map(i => [[i.token0.id, i.token1.id], i.id])
-      return api.sumTokens({ ownerTokens, permitFailure: true, })
+      await sumOwnerTokensLowValue({ api, project: 'sushiswap-v3', ownerTokens })
+      return api.getBalances()
     }
   }
 })

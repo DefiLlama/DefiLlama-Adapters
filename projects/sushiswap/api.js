@@ -73,14 +73,14 @@ function getChainTVL() {
 
 const factory = '0xc35DADB65012eC5796536bD9864eD8773aBc74C4'
 const tvl = getUniTVL({
-  factory, useDefaultCoreAssets: true, blacklist: [
+  factory, useDefaultCoreAssets: true, useLowValueCache: true, blacklist: [
     '0xed0b4b0f0e2c17646682fc98ace09feb99af3ade', // RVRS
     '0x00598f74DA03489d4fFDb7Fde54db8E3D3AA9a61', // GSHIB
     '0xE38928cd467AD7347465048b3637893124187d02', // GSHIB
     '0xc0e39cbac6a5c5cdcdf2c1a1c29cbf5917754943', // GSHIB
   ],
 })
-const tvl2 = getUniTVL({ factory: '0xB45e53277a7e0F1D35f2a77160e91e25507f1763', useDefaultCoreAssets: true, })
+const tvl2 = getUniTVL({ factory: '0xB45e53277a7e0F1D35f2a77160e91e25507f1763', useDefaultCoreAssets: true, useLowValueCache: true, })
 
 module.exports = {
   ethereum: { tvl: eth, },
@@ -107,7 +107,7 @@ module.exports = {
   //moved kava to trident adapter
   //kava: {  //  tvl: kavaTridentTvl,  //},
   base: {
-    tvl: getUniTVL({ factory: '0x71524B4f93c58fcbF659783284E38825f0622859', useDefaultCoreAssets: true, }),
+    tvl: getUniTVL({ factory: '0x71524B4f93c58fcbF659783284E38825f0622859', useDefaultCoreAssets: true, useLowValueCache: true, }),
   },
   scroll: { tvl: tvl2, },
   kava: {
@@ -118,7 +118,7 @@ module.exports = {
   },
   bittorrent: { tvl: tvl2, },
   filecoin: {
-    tvl: getUniTVL({ factory: '0x9B3336186a38E1b6c21955d112dbb0343Ee061eE', useDefaultCoreAssets: true, }),
+    tvl: getUniTVL({ factory: '0x9B3336186a38E1b6c21955d112dbb0343Ee061eE', useDefaultCoreAssets: true, useLowValueCache: true, }),
   },
   zeta: {
     tvl: getUniTVL({ factory: '0x33d91116e0370970444B0281AB117e161fEbFcdD', useDefaultCoreAssets: true, }),

@@ -166,6 +166,7 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
       const firstFresh = Math.max(0, indices.length - freshCount)
       const older = indices.slice(0, firstFresh)
       const fresh = indices.slice(firstFresh)
+      const freshSet = new Set(fresh.map(i => cache.pairs[i].toLowerCase()))
       const pendingSet = new Set(lowValue.filter(older.map(i => cache.pairs[i].toLowerCase())))
       const toRead = older.filter(i => pendingSet.has(cache.pairs[i].toLowerCase())).concat(fresh)
 
@@ -188,6 +189,7 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
         }
 
         const results = []
+        const freshResults = []
         group.forEach((i, idx) => {
           const dat = groupReserves[idx]
           if (!dat) return
@@ -206,8 +208,10 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
           } else if (isCore1) {
             held[t1] = (BigInt(dat._reserve1) * 2n).toString()
           }
-          results.push([pool, held])
+          if (freshSet.has(pool)) freshResults.push([pool, held])
+          else results.push([pool, held])
         })
+        lowValue.count(freshResults)
         await lowValue.record(results)
         if (waitBetweenCalls) await sleep(waitBetweenCalls)
       }

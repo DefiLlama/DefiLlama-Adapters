@@ -139,7 +139,7 @@ const ARBITRUM_MORPHO_POOLS = {
     'Steakhouse High Yield USDC': '0x5c0C306Aaa9F877de636f4d5822cA9F2E81563BA',
     'Yearn Degen': '0x36b69949d60d06ECcC14DE0Ae63f4E00cc2cd8B9',
     'Steakhouse High Yield USDT': '0xbeeff77CE5C059445714E6A3490E273fE7F2492F',
-    'KPK USDC Yield' : '0x5837e4189819637853a357aF36650902347F5e73',
+    'KPK USDC Yield': '0x5837e4189819637853a357aF36650902347F5e73',
     'Steakhouse USDG Pro': '0xbeeFf72B77e7584a450E887125F25E8D8819016a',
     'Gauntlet USDG Premium': '0x390c1bb01F3F627144a40617e287d4cE3D5aBCfa',
 };
@@ -211,11 +211,11 @@ const plasmaPoolTokens = [
 ]
 
 const TOKENS = {
-  base: baseTokens,
-  arbitrum: arbitrumPoolTokens,
-  plasma: plasmaPoolTokens,
-  ethereum: ethereumPoolTokens,
-  sonic: sonicTokens,
+    base: baseTokens,
+    arbitrum: arbitrumPoolTokens,
+    plasma: plasmaPoolTokens,
+    ethereum: ethereumPoolTokens,
+    sonic: sonicTokens,
 };
 
 // Llama drops these share tokens (no coins.llama.fi price). convertToAssets into the underlying, which is priced.
@@ -316,12 +316,12 @@ const WALLETS_PER_GROUP = 500
 
 // Every wallet is checked against every pool token (about 95 reads per wallet on Base) while most wallets hold next to
 // nothing. A wallet worth under $100 is stored with its balances, counted from the store, and read again once a day.
-// Wallets go through in groups and the store is saved after each one, so a run that is cut short keeps what it read.
+// Wallets go through in groups and checkpoint every 2000 wallets so a cut-short run keeps its progress without rewriting S3 every group.
 async function tvl(api) {
-    const owners = await getConfig('zyfai/'+api.chain, `https://api.zyf.ai/api/v1/data/active-wallets?chainId=${api.chainId}`);
+    const owners = await getConfig('zyfai/' + api.chain, `https://api.zyf.ai/api/v1/data/active-wallets?chainId=${api.chainId}`);
     const cleanOwners = [...new Set(owners.filter(o => o !== '').map(o => o.toLowerCase()))];
 
-    const lowValue = await getLowValueCache({ api, project: 'zyfai', key: `${api.chain}-v2`, checkpointEvery: 1, recheckSeconds: 24 * 60 * 60 });
+    const lowValue = await getLowValueCache({ api, project: 'zyfai', key: `${api.chain}-v2`, checkpointEvery: 2000, recheckSeconds: 24 * 60 * 60 });
     for (const group of sliceIntoChunks(lowValue.filter(cleanOwners), WALLETS_PER_GROUP)) {
         const held = {};
         group.forEach(owner => held[owner] = {});
@@ -362,6 +362,7 @@ async function tvl(api) {
 
 module.exports = {
     doublecounted: true,
+    isHeavyProtocol: true,
     methodology: 'Counts the TVL of all smart wallet accounts deployed by ZyFAI protocol across multiple DeFi protocols. Receipt tokens that Llama prices are summed directly, including priced Aave V4 spokes. Shares Llama does not price use the existing convertToAssets path. Makina share balances use the makina-finance valuation: convertToAssets on the Machine into the accounting token. Morpho Blue supply shares are converted with the market totals and added as the loan token.',
     sonic: { tvl },
     base: { tvl },

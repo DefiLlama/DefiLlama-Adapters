@@ -67,7 +67,7 @@ function splitPairs(pairs) {
 async function tvl(api) {
   const chain = api.chain;
   const pairs = await fetch(chains[chain]);
-  let cache = getCache(project, chain) || {};
+  let cache = await getCache(project, chain) || {};
 
   const { tokensAndOwners, uniV3NFTHolders } = splitPairs(pairs);
 

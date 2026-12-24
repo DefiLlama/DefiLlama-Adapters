@@ -1,7 +1,6 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const sdk = require("@defillama/sdk");
-const { getCache, setCache, getConfig } = require("../helper/cache");
-const ethers = require("ethers");
+const { getConfig } = require("../helper/cache");
 const config = {
   "ethereum": [
     {
@@ -53,80 +52,6 @@ const CHAIN_TO_API_NETWORK = {
 
 const SPECTRA_API_BASE = "https://api.spectra.finance/v1";
 
-const LOG_CACHE_FOLDER = "logs";
-
-/**
- * Cached wrapper for sdk.getEventLogs with noTarget (no contract address filter).
- * Modeled after the existing getLogs helper – generates a stable cache key from
- * chain + eventAbi, persists fetched logs, and only fetches the delta on
- * subsequent runs.
- */
-async function getCachedEventLogs({ chain, fromBlock, toBlock, eventAbi }) {
-  const iface = new ethers.Interface([eventAbi]);
-  const fragment = iface.fragments[0];
-  const topic = `${fragment.name}(${fragment.inputs.map((i) => i.type).join(",")})`;
-  const key = `${chain}/noTarget-${topic}`;
-
-  let cache = await getCache(LOG_CACHE_FOLDER, key);
-  if (!cache || !cache.logs || fromBlock < cache.fromBlock) {
-    cache = { logs: [], fromBlock, toBlock: undefined };
-  }
-
-  const parseLogs = (rawLogs) =>
-    rawLogs.map((l) => {
-      try {
-        const parsed = iface.parseLog(l);
-        // Spread named args (owner, infraVault, wrapper) to top-level
-        // so consuming code can access log.owner / log.args[0] etc.
-        const named = {};
-        parsed.fragment.inputs.forEach((input, idx) => {
-          named[input.name] = parsed.args[idx];
-        });
-        return { ...named, args: Array.from(parsed.args), blockNumber: l.blockNumber };
-      } catch {
-        return l; // already parsed or different format
-      }
-    });
-
-  // If we already have logs up to (or near) the requested toBlock, just filter
-  if (cache.toBlock && cache.toBlock + 2 >= toBlock) {
-    const filtered = cache.logs.filter(
-      (l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock
-    );
-    return parseLogs(filtered);
-  }
-
-  // Fetch only the new range (delta)
-  const fetchFrom = cache.toBlock ?? fromBlock;
-  const newLogs = await sdk.getEventLogs({
-    chain,
-    fromBlock: fetchFrom,
-    toBlock,
-    noTarget: true,
-    eventAbi,
-    entireLog: true,
-  });
-
-  cache.logs = cache.logs.concat(newLogs);
-  cache.toBlock = toBlock;
-
-  // Deduplicate by transactionHash + logIndex
-  const seen = new Set();
-  cache.logs = cache.logs.filter((l) => {
-    const id = (l.transactionHash ?? l.hash) + (l.logIndex ?? l.index);
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-
-  await setCache(LOG_CACHE_FOLDER, key, cache);
-
-  const filtered = cache.logs.filter(
-    (l) => l.blockNumber >= fromBlock && l.blockNumber <= toBlock
-  );
-  return parseLogs(filtered);
-}
-
 const abi = {
   metavaultRegistry: {
     chainsCount: "function chainsCount(address metavault) view returns (uint256)",
@@ -141,8 +66,6 @@ const abi = {
 };
 
 const ZERO_ADDRESS = ADDRESSES.null;
-const metavaultWrapperInitializedEventAbi =
-  "event MetaVaultWrapperInitialized(address indexed owner, address indexed infraVault, address indexed wrapper)";
 
 const isMetavaultCountValid = (count) => {
   if (count === null || count === undefined) return false;
@@ -253,41 +176,18 @@ function computeSpectraAllocation(metavault) {
 const getMetavaultTVL = async (api, metavaultSources) => {
   if (!metavaultSources.length) return;
 
-  const metavaultFromBlock = Math.min(
-    ...metavaultSources.map(({ fromBlock }) => fromBlock)
-  );
-  let toBlock = api.block;
-  if (!toBlock) {
-    try {
-      toBlock = await api.getBlock();
-    } catch (e) {
-      sdk.log(`spectra-metavaults: failed to get block for ${api.chain}:`, e.message);
-      throw e;
-    }
-  }
-  // Use a small buffer to avoid race conditions where the RPC node
-  // hasn't synced the very latest block yet (observed on katana)
-  toBlock = toBlock - 10;
-
-  // Fetch API metavault data (for Spectra allocation deduction)
+  // Fetch API metavault data (provides metavault addresses/wrappers and Spectra allocation deduction).
+  // Previously this scanned all chain blocks with noTarget eth_getLogs only to filter by apiOwnerMap below.
   const apiOwnerMap = await fetchMetavaultOwnerMap(api.chain);
-
-  const logs = await getCachedEventLogs({
-    chain: api.chain,
-    fromBlock: metavaultFromBlock,
-    toBlock,
-    eventAbi: metavaultWrapperInitializedEventAbi,
-  });
-
   const wrappersMap = {};
-  logs.forEach((log) => {
-    const owner = log.owner ?? log?.args[0];
-    const wrapper = log.wrapper ?? log?.args[2];
-    const infraVaultFromEvent = log.infraVault ?? log?.args[1];
-
-    if (!owner || !wrapper) return;
-    wrappersMap[wrapper.toLowerCase()] = { owner, wrapper, infraVaultFromEvent };
-  });
+  for (const mv of Object.values(apiOwnerMap)) {
+    const owner = mv.address;
+    const wrapper = mv.vault;
+    const infraVaultFromApi = mv.infraVault;
+    if (!owner || (!wrapper && !infraVaultFromApi)) continue;
+    const key = (wrapper || infraVaultFromApi).toLowerCase();
+    wrappersMap[key] = { owner, wrapper, infraVaultFromApi };
+  }
 
   const wrappers = Object.values(wrappersMap);
   if (!wrappers.length) return;
@@ -317,14 +217,14 @@ const getMetavaultTVL = async (api, metavaultSources) => {
   // Track infraVault to owner address for API lookup
   const uniqueInfraVaults = {};
   const infraVaultToOwner = {};
-  validWrappers.forEach(({ owner, wrapper, infraVaultFromEvent }, i) => {
+  validWrappers.forEach(({ owner, infraVaultFromApi }, i) => {
     let infraVault = wrapperInfraVaults[i];
     if (!infraVault || infraVault.toLowerCase() === ZERO_ADDRESS)
-      infraVault = infraVaultFromEvent;
+      infraVault = infraVaultFromApi;
     if (!infraVault || infraVault.toLowerCase() === ZERO_ADDRESS) return;
     const infraKey = infraVault.toLowerCase();
     uniqueInfraVaults[infraKey] = infraVault;
-    // owner from the event is the metavault identity (matches API mv.address)
+    // owner matches API mv.address
     infraVaultToOwner[infraKey] = (typeof owner === 'string' ? owner : '').toLowerCase();
   });
 
