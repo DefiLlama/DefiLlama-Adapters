@@ -880,7 +880,7 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
   if (api) {
     chain = api.chain ?? chain
     block = api.block ?? block
-    if (!block && api.timestamp && api.timestamp <= (Date.now() / 1e3 - 3600)) {
+    if (!block && api.timestamp && api.timestamp <= (Date.now() / 1e3 - 2 * 3600)) {
       block = await api.getBlock()
     }
     if (!balances) balances = api.getBalances()
@@ -1065,7 +1065,7 @@ async function sumTokens2({
 
   const useCurrentBalances = !api?.timestamp || api?.timestamp > (Date.now() / 1e3 - 3600)  // if timestamp field is missing or within the last hour, we use current balances
 
-  if (!block && !useCurrentBalances) {
+  if (!block && api.timestamp && api.timestamp <= (Date.now() / 1e3 - 2 * 3600)) {
     block = await api.getBlock()
   }
 
