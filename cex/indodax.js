@@ -118,6 +118,7 @@ module.exports = {
   sui: {
     owners: [
       "0xf0fb50fc82f0468b8c3ab5d7d03e03dd98f7bb46ba8efa4239d8e647643dd58d",
+      "0xa352bf4fe60cafac96ad09b010b01e8928cb297f2d0a511ec02e828801823a02",
     ],
   },
   stellar: {
