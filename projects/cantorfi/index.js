@@ -56,6 +56,6 @@ async function borrowed(api) {
 
 module.exports = {
   methodology: 'TVL is the balance of the tokens held by CantorFi contracts on Base: the lending vaults of CantorFi and of the applications built on it (deposits that are not borrowed), the USDC vaults that lend against listed tokens, the USDC of bonding curves and raises, and the USDC held in escrow for wagers, prediction markets, bonds and trades. Raises opened through Sjothr are counted in the Sjothr listing. Protocol fees are not counted. Borrowed is the debt outstanding in the lending vaults.',
-  start: '2026-12-14',
+  start: '2026-12-25',
   base: { tvl, borrowed },
 }
