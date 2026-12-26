@@ -33,6 +33,12 @@ const uniV2Configs = {
     methodology: 'Sum of token0 and token1 reserves in every Gerbami V2 factory pool on HyperEVM. LP receipts, wallet balances, bridge custody and external DEX pools are excluded. Tokens without DefiLlama prices remain unvalued; no quote-side doubling is used.',
     hyperliquid: '0xdf26F34f6908d534fBFD5933167adf538Db5087B',
   },
+  'receh-dex': {
+    _options: { useDefaultCoreAssets: false },
+    misrepresentedTokens: true,
+    methodology: 'Sum of token0 and token1 reserves in all Receh DEX factory pools on RecehChain.',
+    receh: '0x41BCe424d4A8081ad8070567D75DF98b9ba52eA6',
+  },
   'mayaswap': {
     start: '2026-11-14',
     methodology: 'Value of the reserves in MayaSwap pools on MAYA CHAIN, discovered from the factory. Uses the standard core-asset reserve valuation.',

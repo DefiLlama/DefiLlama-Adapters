@@ -131,6 +131,7 @@ const DEFAULTS = {
   KUSAMA_ASSETHUB_SUBSTRATE_RPC: 'https://kusama-asset-hub-rpc.polkadot.io,https://statemine.api.onfinality.io/public',
   QOM_CHAIN_RPC: 'https://rpc.qomx.io',
   QOM_CHAIN_RPC_CHAIN_ID: '33303',
+  RECEH_RPC_MULTICALL_V3: '0xA131F04149CFA29b3f05d361EA807e737C9b1D95',
 }
 
 const ENV_KEYS = [
