@@ -237,6 +237,36 @@ function keepVault(vault, vaultBlacklist) {
   return !vaultBlacklist.has(vault.toLowerCase())
 }
 
+const nullAddress = "0x0000000000000000000000000000000000000000";
+
+// Lagoon Safes can hold shares of other counted Lagoon vaults; take the value of those shares out of the issuer once.
+async function vaultsTvl(api, vaults) {
+  const [assets, totalAssets, supplies, safes] = await Promise.all([
+    api.multiCall({ abi: "address:asset", calls: vaults }),
+    api.multiCall({ abi: "uint256:totalAssets", calls: vaults }),
+    api.multiCall({ abi: "erc20:totalSupply", calls: vaults }),
+    api.multiCall({ abi: "address:safe", calls: vaults, permitFailure: true }),
+  ]);
+  api.addTokens(assets, totalAssets);
+  const owners = {};
+  vaults.forEach((vault, i) => {
+    const safe = safes[i]?.toLowerCase();
+    if (!safe || safe === nullAddress || BigInt(totalAssets[i]) === 0n) return;
+    (owners[safe] ??= new Set()).add(vault.toLowerCase());
+  });
+  const pairs = [];
+  vaults.forEach((vault, i) => {
+    if (BigInt(supplies[i]) === 0n) return;
+    // a Safe used only by this vault holds its own shares, which no other counted vault includes
+    Object.entries(owners).forEach(([safe, set]) => { if (!(set.size === 1 && set.has(vault.toLowerCase()))) pairs.push({ i, safe }); });
+  });
+  const shares = await api.multiCall({ abi: "erc20:balanceOf", calls: pairs.map(({ i, safe }) => ({ target: vaults[i], params: [safe] })) });
+  const held = pairs.map(({ i }, j) => ({ i, shares: shares[j] })).filter(({ shares }) => BigInt(shares) > 0n);
+  // size the overlap with the vault's own share accounting (convertToAssets includes Lagoon's virtual offset)
+  const nested = await api.multiCall({ abi: "function convertToAssets(uint256) view returns (uint256)", calls: held.map(({ i, shares }) => ({ target: vaults[i], params: [shares] })), permitFailure: true });
+  held.forEach(({ i }, k) => { if (nested[k]) api.add(assets[i], -BigInt(nested[k])); });
+}
+
 Object.keys(config).forEach((chain) => {
   let { vaults, beaconFactory, optinProxyFactory } = config[chain];
 
@@ -260,11 +290,14 @@ Object.keys(config).forEach((chain) => {
       }
 
       vaults = getUniqueAddresses(vaults)
-      return await api.erc4626Sum2({ calls: vaults })
+      await vaultsTvl(api, vaults)
+      return api.getBalances()
     }
   }
 }
 )
+
+module.exports.methodology = "Sums totalAssets of Lagoon vaults, minus shares of counted vaults held by other counted vaults' Safes.";
 
 
 
