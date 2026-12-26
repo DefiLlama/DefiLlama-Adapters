@@ -29,7 +29,8 @@ async function gusdgMarkets(api) {
 
 // gUSDG: its idle USDG (on the vault and any place), plus each lending market's cash (supplied minus borrowed).
 // That cash covers gUSDG's own supply and anyone else lending USDG into the same market. The borrowed part is left out:
-// gHOOD3x's engine borrowed it and minted gHOOD shares with it, so it is already in gHOOD's book (projects/goldstein).
+// the 3x funds' engines borrowed it and bought gHOOD or gAIX shares with it, so it is already in those funds' books
+// (projects/goldstein).
 async function tvl(api) {
   if (GUSDG.fromBlock >= await api.getBlock()) return
   const { places, totals } = await gusdgMarkets(api)
@@ -41,6 +42,6 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: 'TVL is the idle USDG held by the gUSDG ERC-4626 savings vault and its lending places, plus the available cash (supplied minus borrowed) in each Morpho-style lending market it supplies. Borrowed USDG is excluded because it is borrowed by Goldstein\'s gHOOD3x engine to mint gHOOD shares, which are already counted in the main Goldstein adapter.',
+  methodology: 'TVL is the idle USDG held by the gUSDG ERC-4626 savings vault and its lending places, plus the available cash (supplied minus borrowed) in each Morpho-style lending market it supplies. Borrowed USDG is excluded because it is borrowed by the engines of Goldstein\'s 3x funds (gHOOD3x, gAI3x) to buy gHOOD and gAIX shares, which are already counted in the main Goldstein adapter.',
   robinhood: { tvl },
 }
