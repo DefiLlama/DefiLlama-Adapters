@@ -29386,6 +29386,20 @@ const configs = {
       }
     },
   },
+  "umbra-privacy-v3": {
+    start: '2026-12-24',
+    methodology: 'TVL is the sum of the token balances held by the Umbra V3 shielded pool on Solana, read directly from chain state. V3 custodies every SPL token deposit in token accounts owned by a single vault authority, and native SOL deposits as the lamport balance of a single program-owned vault. Nothing is borrowed, lent or rehypothecated by Umbra itself. UMBRA in the pool is not staked: it is an ordinary user deposit like any other token, with no lockup and no rewards. It appears under staking only because DefiLlama reports a protocol\'s own token there.',
+    "solana": {
+      "tvl": {
+        "owner": "5LEv3ajp7bs8aNfTuNahh9gJtsCGU967VXEQ57dH6w79", 
+        "solOwners": ["88RD7cvkA5bczCKnU9G7JhcAa5tnXBwtSjgLUyNXQDkd"], 
+        "blacklistedTokens": ["PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta"] // UMBRA
+      },
+      "staking": {
+        "tokensAndOwners": [["PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta", "5LEv3ajp7bs8aNfTuNahh9gJtsCGU967VXEQ57dH6w79"]]
+      }
+    }
+  },
   "usdd-io": {
     "tron": {
       "tokensAndOwners": [
