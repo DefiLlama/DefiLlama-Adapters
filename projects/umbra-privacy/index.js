@@ -27,6 +27,8 @@ async function staking(api) {
 
 module.exports = {
   timetravel: false,
+  // V1 was superseded by V2 in October 2026 and is deprecated; its program has been disabled since this date
+  deadFrom: '2026-12-25',
   methodology:
     'TVL is the sum of the SPL token balances held in the token account of each Umbra shielded pool on Solana, read directly from chain state. Every pool custodies user deposits in a single token account owned by the pool PDA, so the balance of that account is the pool\'s outstanding deposits. Nothing is borrowed, lent or rehypothecated by Umbra itself, and Umbra\'s own token is counted under staking where users have actually deposited it into the UMBRA pool.',
   solana: { tvl, staking },
