@@ -3,6 +3,15 @@ const { uniV3Export } = require('../projects/helper/uniswapV3')
 const { buildProtocolExports } = require('./utils')
 
 const uniV3Configs = {
+  'blotswap-v3': {
+    start: '2026-03-25',
+    methodology: 'Token balances of every BlotSwap V3 (concentrated liquidity) pool on Ink, discovered from factory PoolCreated events. Staking counts the BLOT held by the two Blot staking contracts (perp boost and Reflections) and is not part of TVL.',
+    ink: {
+      factory: '0x8FAacd578f247650dB8e8d6dEa8D4Cf0EEee5277',
+      fromBlock: 40962646,
+      staking: [['0x4f921D5A54272586ebbf548984a5501Cc75A01E7', '0xaDfC128A1bE6E0aDC56251Ac8bc07840856D40b4'], '0x05cF7fD68D07bFE5157b19d899e2efdF3ab11C63'], // BLOT
+    },
+  },
   'peddleswap-v3': {
     start: '2026-09-12',
     methodology: 'Token balances in PeddleSwap V3 pools on Robinhood Chain, Base, Arc, Anubis, BNB Chain and Elysium, discovered from factory PoolCreated events.',

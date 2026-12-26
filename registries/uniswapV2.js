@@ -26,6 +26,11 @@ function uniV2ExportFn(chainConfigs, options = {}) {
 }
 
 const uniV2Configs = {
+  'blotswap-v2': {
+    start: '2026-02-18',
+    methodology: 'Value of the token reserves in every BlotSwap V2 pool on Ink, discovered from the factory.',
+    ink: '0x3644DeFa41A60a8DC4DeE8e317138E2446A54cCd',
+  },
   'gerbami-v2': {
     start: '2026-11-25',
     // Return both reserve balances; leave any unpriced token unvalued.
