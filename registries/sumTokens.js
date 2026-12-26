@@ -16440,6 +16440,13 @@ const configs = {
       "token": ADDRESSES.null
     },
   },
+  "huahua-p2p": {
+    "chihuahua": {
+      timetravel: false,
+      methodology: 'Tokens held in escrow by the exchange contract for offers that are not filled, cancelled or returned.',
+      "owner": "chihuahua1h9etpw4a3k0dtzktdzznk7rhnkxcg48datcns47fz42hpehfesvqu0jh8x"
+    }
+  },
   "hypefuel": {
     "methodology": "Counts the native HYPE and USDC held by the HypeFuel contract. HYPE is the inventory sold to users, and USDC is proceeds from fills awaiting the next rebalance back into HYPE.",
     "hyperliquid": {
