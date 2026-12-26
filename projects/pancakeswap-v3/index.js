@@ -39,6 +39,12 @@ module.exports = {
         '0xd24616870ca41bc01074446988faeb0085a71190',
         '0xb4357054c3dA8D46eD642383F03139aC7f090343', // PORT3 - hack
         '0x5f980533b994c93631a639deda7892fc49995839', // COSA - value higher than the token mcap
+        '0x69633de1d26d6fbe7cf47b96bc12c410d50618d8', // USDX - $71.3M TVL, but only ~$2K of real liquidity to sell into
+        '0xe446f07238d4a472cc9ea2905d24e057c9f786f0', // RZUSD - implausible $1T market cap; top 10 wallets hold ~100% of supply
+        '0xe5c9e94b697cae5827a388b44dd404da689f5d85', // FINDEXY - implausible $61B market cap; top 10 wallets hold 99.99% of supply
+        '0x7fd94b91dc084ff75e63e373578c9312107eb64b', // CrabAI - $6.1M TVL, but only ~$6K of real liquidity to sell into
+        '0x9daf1a070f882d870a8d58d7a27041c752f3b88d', // MHORSE - $1.5M TVL, but only ~$2K of real liquidity to sell into
+        '0xb8a1ed561c914f22bd69b0bb4558ad5a89feaae1', // ART - $1.1M TVL, but only ~$4K of real liquidity to sell into
       ]
     },
     ethereum: {
