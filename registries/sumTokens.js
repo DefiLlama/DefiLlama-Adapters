@@ -10459,6 +10459,15 @@ const configs = {
       ]
     },
   },
+  "canborsa": {
+    "timetravel": false,
+    "methodology": "TVL is the Canton Coin (CC) held by the Canborsa custody party on Canton Network, where user deposits are kept. Other assets and deposits on other chains are not included.",
+    "canton": {
+      "owners": [
+        "canborsa-vault-1::122056522877d74ffc2938195dfea95c1bea9bd9174968a81294591429d6a5cdc49d"
+      ]
+    },
+  },
   "coffin-meme": {
     "methodology": "Counts Coffin.Meme smartcontract TON & jettons balance as TVL.",
     "ton": {
