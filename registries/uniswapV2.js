@@ -26,6 +26,13 @@ function uniV2ExportFn(chainConfigs, options = {}) {
 }
 
 const uniV2Configs = {
+  'linklooot-dex': {
+    misrepresentedTokens: true,
+    _options: {
+      fetchBalances: true,
+    },
+    lltc: '0x7fB244Eb94e0f7E97e4B99cBfF43D1FbF52EE5b1',
+  },
   'gerbami-v2': {
     start: '2026-11-25',
     // Return both reserve balances; leave any unpriced token unvalued.
