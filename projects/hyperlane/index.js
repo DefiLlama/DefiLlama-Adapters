@@ -1,5 +1,7 @@
 const { getConfig } = require('../helper/cache')
+const { PublicKey } = require('@solana/web3.js')
 const { sumTokens2 } = require('../helper/unwrapLPs')
+const { sumTokens2: sumSolanaTokens } = require('../helper/solana')
 const ADDRESSES = require('../helper/coreAssets.json')
 
 const REGISTRY_URL = 'https://raw.githubusercontent.com/hyperlane-xyz/hyperlane-registry/main/deployments/warp_routes/warpRouteConfigs.yaml'
@@ -22,6 +24,10 @@ const LOCKBOXES_COUNTED_BY_CCIP = new Set([
 ])
 
 const NATIVE_STANDARDS = new Set(['EvmHypNative'])
+
+// Solana warp programs keep deposits in accounts derived from the program id (addressOrDenom)
+const SOLANA_COLLATERAL_STANDARDS = new Set(['SealevelHypCollateral', 'SealevelHypCrossCollateral'])
+const SOLANA_NATIVE_STANDARD = 'SealevelHypNative'
 
 const CHAIN_MAP = {
   avalanche: 'avax',
@@ -95,6 +101,25 @@ async function tvl(api) {
   return sumTokens2({ api, tokensAndOwners })
 }
 
+function getSolanaVault(program, name) {
+  const seeds = ['hyperlane_token', '-', name].map(i => Buffer.from(i))
+  return PublicKey.findProgramAddressSync(seeds, new PublicKey(program))[0].toString()
+}
+
+async function solanaTvl(api) {
+  const registry = await fetchRegistry()
+  const tokenAccounts = new Set()
+  const solOwners = new Set()
+  for (const { tokens } of Object.values(registry)) {
+    for (const { chainName, standard, addressOrDenom } of tokens) {
+      if (chainName !== 'solanamainnet') continue
+      if (SOLANA_COLLATERAL_STANDARDS.has(standard)) tokenAccounts.add(getSolanaVault(addressOrDenom, 'escrow'))
+      else if (standard === SOLANA_NATIVE_STANDARD) solOwners.add(getSolanaVault(addressOrDenom, 'native_collateral'))
+    }
+  }
+  return sumSolanaTokens({ api, tokenAccounts: [...tokenAccounts], solOwners: [...solOwners] })
+}
+
 // All chains that have collateral/native warp routes in the registry
 const chains = [
   'arbitrum', 'avax', 'base', 'blast', 'bsc', 'celo', 'ethereum',
@@ -113,6 +138,8 @@ module.exports = {
 chains.forEach(chain => {
   module.exports[chain] = { tvl }
 })
+
+module.exports.solana = { tvl: solanaTvl }
 
 deadChains.forEach(chain => {
   module.exports[chain] = { tvl: () => ({}) }
