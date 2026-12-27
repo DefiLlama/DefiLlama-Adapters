@@ -46,11 +46,6 @@ const ibcMappings = {
 }
 
 const fixBalancesTokens = {
-  // AnyChain (chain 5108): USDT released by the AnyChain bridge against USDT
-  // locked in the bridge contract on BSC.
-  anc: {
-    '0x0c7b197f6aa88375c2b4921271cf66e574d364a3': { coingeckoId: 'tether', decimals: 18 },
-  },
   // OmniCoin L1 (chain 88008): USDC arrives as an ICTT ERC20TokenRemote minted
   // 1:1 against collateral on Avalanche; the coins service has no price for the
   // bridged address on this chain.
