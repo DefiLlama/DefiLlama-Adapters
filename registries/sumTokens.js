@@ -1446,6 +1446,7 @@ const configs = {
       owners: [
         '0xdAafA03dE2D4aC854AbB7Ec7b3D05060F3f6cb3d', // v2.4
         '0x2f8858F82e72E11E340d469adeaEB197f3bF6638', // v2.5
+        '0x07f75be10dFba1a67f945Bb9D35F9d01f231ADBE', // v2.6
       ],
       tokens: [ADDRESSES.arbitrum.USDC_CIRCLE],
     },
