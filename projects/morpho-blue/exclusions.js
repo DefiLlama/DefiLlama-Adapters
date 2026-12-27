@@ -2,7 +2,7 @@ const sdk = require('@defillama/sdk')
 const { getConfig, getCache } = require('../helper/cache')
 const { get } = require('../helper/http')
 
-// Morpho's own exclusion feed, now the only source: every id we used to hardcode is covered by it,
+// Morpho's own exclusion feed, the main source: every id we used to hardcode is covered by it,
 // the six markets missing from markets.csv included - those are excluded by an assets.csv row on a leg.
 const BASE_URL = 'https://api.morpho.org/reporting/v1/exclusions'
 // required columns per file: a response that does not carry them is not a CSV we understand,

@@ -147,6 +147,9 @@ const config = {
   pharos: {
     morphoBlue: "0x18573fA18fd17dDfD790B4a5B5b2977aad3b4Efb",
     fromBlock: 4202147,
+    blacklistedMarketIds: [
+      '0xce1289aec8983c9361ce7b6c139682f78ef84d37afd0b9d44eca161092dbf347', // bfBTC/WPROS (38.5% LLTV) market, one account holds all the collateral and borrows almost nothing
+    ],
   },
   avax: {
     morphoBlue: "0x895383274303AA19fe978AFB4Ac55C7f094f982C",

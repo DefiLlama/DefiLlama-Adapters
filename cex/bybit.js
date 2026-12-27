@@ -11,13 +11,13 @@ const BASE = 'https://api2.bybit.com/common-static/por'
 // Bybit PoR chain suffix -> chain slug
 const CHAIN_MAP = {
   Ethereum: 'ethereum', BSC: 'bsc', Arbitrum: 'arbitrum', ARBINOVA: 'arbitrum_nova',
-  AVAXC: 'avax', Optimism: 'optimism', Polygon: 'polygon', Mantle: 'mantle', BASE: 'base', 
+  AVAXC: 'avax', Avalanche: 'avax', Optimism: 'optimism', Polygon: 'polygon', Mantle: 'mantle', BASE: 'base',
   Solana: 'solana', Aptos: 'aptos', SUI: 'sui', TON: 'ton', ZKSync: 'era', ZKSyncEra: 'era',
   TRX: 'tron', Tron: 'tron', XRP: 'ripple', Scroll: 'scroll', TAIKO: 'taiko', LINEA: 'linea',
   Manta: 'manta', Litecoin: 'litecoin', Dogecoin: 'doge', Cosmos: 'cosmos', Celo: 'celo',
   Polkadot: 'polkadot', KLAY: 'klaytn', KAIA: 'klaytn', KAVAEVM: 'kava', EOS: 'eos', Dydx: 'dydx', Sonic: 'sonic',
   HyperEVM: 'hyperliquid', PLASMA: 'plasma', MONAD: 'monad', Cardano: 'cardano', Starknet: 'starknet',
-  SEIEVM: 'sei', HBAR: 'hedera', STABLE: 'stable', Bera: 'berachain', CODEX: 'codex',
+  SEIEVM: 'sei', HBAR: 'hedera', STABLE: 'stable', Bera: 'berachain', CODEX: 'codex', IMMUTABLE: 'imx',
 }
 
 async function fetchLatestCsv() {

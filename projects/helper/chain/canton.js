@@ -13,11 +13,22 @@ function getApiConfig() {
   return { baseUrl: url.toString().replace(/\/$/, ''), headers: { Authorization: `Bearer ${key}` } }
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 // total CC (Canton Coin) held by a party, locked + unlocked
-async function getPartyBalance(party) {
+// The api fails the odd request (KuCoin's third party, about one run in five, 2026-12), and one failed party fails
+// the whole chain, so a failed read is tried again before giving up.
+async function getPartyBalance(party, attempts = 3) {
   const { baseUrl, headers } = getApiConfig()
-  const { balance } = await get(`${baseUrl}/parties/${party}/balance`, { headers })
-  return Number(balance.total_coin_holdings)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { balance } = await get(`${baseUrl}/parties/${party}/balance`, { headers })
+      return Number(balance.total_coin_holdings)
+    } catch (e) {
+      if (attempt >= attempts) throw e
+      await sleep(2000 * attempt)
+    }
+  }
 }
 
 async function sumTokens({ balances = {}, owners = [], api }) {

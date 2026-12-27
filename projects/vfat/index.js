@@ -4,7 +4,7 @@ const chains = {
   ethereum: 1, optimism: 10, cronos: 25, telos: 40, bsc: 56,
   unichain: 130, polygon: 137, monad: 143, sonic: 146, fraxtal: 252,
   pulse: 369, wc: 480, bot: 677, hyperliquid: 999,
-  metall2: 1750, soneium: 1868, peaq: 3338, tempo: 4217, megaeth: 4326,
+  soneium: 1868, peaq: 3338, tempo: 4217, megaeth: 4326,
   robinhood: 4663, mantle: 5000, arc: 5042, base: 8453,
   plasma: 9745, mode: 34443, arbitrum: 42161, celo: 42220, etlk: 42793,
   hemi: 43111, avax: 43114, ink: 57073, linea: 59144, berachain: 80094,
@@ -57,7 +57,8 @@ module.exports = {
 for (const [chain, chainId] of Object.entries(chains))
   module.exports[chain] = { tvl: api => tvl(api, chainId) };
 
-// fantom, lisk, and zeta dropped out of the API response, keep the exports so historical TVL stays in the API
+// fantom, lisk, metall2, and zeta dropped out of the API response, keep the exports so historical TVL stays in the API
 module.exports.fantom = { tvl: () => ({}) };
 module.exports.lisk = { tvl: () => ({}) };
+module.exports.metall2 = { tvl: () => ({}) };
 module.exports.zeta = { tvl: () => ({}) };

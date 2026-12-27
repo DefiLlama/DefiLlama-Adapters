@@ -43,7 +43,11 @@ const DEFAULTS = {
   MEGAETH_ARCHIVAL_RPC: 'https://megaeth.blockscout.com/api/eth-rpc',
   SHIDO_RPC: 'https://shidoscan.net/api/eth-rpc',
   ACE_RPC: 'https://explorer-endurance.fusionist.io/api/eth-rpc',
-  BITKUB_RPC: 'https://www.kubscan.com/api/eth-rpc',
+  // kubscan alone lost 10-50% of the hourly runs ("No RPCs available for bitkub"), and the dimensions runner gets 403 from it
+  // and from the dataseed hosts. rpc.bitkubchain.io leads and thirdweb, a different operator, backs it up.
+  BITKUB_RPC: 'https://rpc.bitkubchain.io,https://96.rpc.thirdweb.com,https://www.kubscan.com/api/eth-rpc',
+  // the SDK only knows 8822.rpc.thirdweb.com for IOTA EVM, which answers 429 under load; this is the chain's own archive RPC
+  IOTAEVM_RPC: 'https://json-rpc.evm.iotaledger.net,https://8822.rpc.thirdweb.com',
   REI_RPC: 'https://scan.rei.network/api/eth-rpc',
   PEPU_RPC: 'https://pepuscan.com/api/eth-rpc',
   // dwellir throttles queryStorageAt bursts across both bifrost endpoints (same key) which stalled bifrost-dex; polkadot side moved to liebi
@@ -118,6 +122,8 @@ const DEFAULTS = {
   MERLIN_RPC_MULTICALL_V3: '0x46063722c010AF39E465d286B84936A12aFb81F0',
   // evm.mantrachain.io pruned its block results ("height N is not available, lowest height is 19.7M"), so logs before that only come from the archive node
   MANTRA_ARCHIVAL_RPC: 'https://evm.archive.mantrachain.io,https://blockscout.mantrascan.io/api/eth-rpc',
+  // Dexalot L1 has no Multicall3, so every multiCall goes out as single calls, and its two public rpcs answer 429 to a burst of them
+  DEXALOT_RPC_MAX_PARALLEL: '2',
   // Elysium (chainId 99901): the SDK only knows rpc.elysium.kinetiq.xyz, which answers 429 to a single adapter run
   ELYSIUM_RPC: 'https://elysium.drpc.org,https://rpc.elysium.kinetiq.xyz',
   // BSV: the SDK only knows whatsonchain, which answers 429 with an HTML page to the production runner; bitails serves the same `/address/<a>/balance` shape

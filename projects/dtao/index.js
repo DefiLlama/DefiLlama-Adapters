@@ -5,9 +5,11 @@ const SUBNET_TAO = '0x658faa385070e074c85bf6b568cf05557a57dce016211512d170056106
 // Excluded netuids:
 // - 0 (Root) holds the network's root stake, not an AMM pool; counting it
 //   would book native staking as DEX liquidity.
+// - 8 (Vanta Network) is tracked by its own adapter (projects/vanta-network);
+//   skipping it here keeps chain totals free of double counts.
 // - 64 (Chutes) is tracked by its own adapter (projects/chutes), which counts
 //   both pool legs; skipping it here keeps chain totals free of double counts.
-const EXCLUDED_NETUIDS = new Set([0, 64])
+const EXCLUDED_NETUIDS = new Set([0, 8, 64])
 
 const PAGE = 500
 
@@ -47,7 +49,7 @@ module.exports = {
   doublecounted: true, // excluded from defi tvl as not all deposits are from users
   timetravel: false,
   methodology:
-    'TVL is the TAO reserve of every subnet dTAO liquidity pool (SubtensorModule.SubnetTAO across all netuids), read from public chain RPC at a single finalized block. Root (netuid 0) is excluded because it is network staking rather than an AMM pool. Subnets whose pools are tracked by their own DefiLlama adapter (currently Chutes, netuid 64) are excluded to avoid double counting. Alpha-side reserves are not counted since most alpha tokens have no listed price.',
+    'TVL is the TAO reserve of every subnet dTAO liquidity pool (SubtensorModule.SubnetTAO across all netuids), read from public chain RPC at a single finalized block. Root (netuid 0) is excluded because it is network staking rather than an AMM pool. Subnets whose pools are tracked by their own DefiLlama adapter (currently Vanta Network, netuid 8, and Chutes, netuid 64) are excluded to avoid double counting. Alpha-side reserves are not counted since most alpha tokens have no listed price.',
   bittensor: {
     tvl,
   },

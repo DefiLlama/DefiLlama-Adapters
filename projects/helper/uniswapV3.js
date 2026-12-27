@@ -1,7 +1,7 @@
 const { sumTokens2 } = require('./unwrapLPs')
 const { getLogs } = require('./cache/getLogs')
 const { cachedGraphQuery } = require('./cache')
-const { getLowValueCache } = require('./cache/lowValue')
+const { getLowValueCache, sumOwnerTokensLowValue } = require('./cache/lowValue')
 const { sliceIntoChunks } = require('./utils')
 const sdk = require('@defillama/sdk')
 const { getCoreAssets } = require('./tokenMapping')
@@ -166,6 +166,16 @@ function uniV3Export(config) {
         if (minQuoteBalances)
           return sumAboveQuoteMinimum({ api, target, logs, minQuoteBalances, useLowValueCache, blacklistedTokens, blacklistedOwners, permitFailure: permitFailure ?? logs.length > 2000, sumChunkSize, sumChunkSleep, })
 
+        // useLowValueCache alone: for factories with tens of thousands of pools of which most hold next to nothing.
+        // A pool worth under $100 is stored with its priced balances and read again once a week, the rest is read as usual
+        if (useLowValueCache) {
+          const lvOpts = typeof useLowValueCache === 'object' ? useLowValueCache : {}
+          return sumOwnerTokensLowValue({
+            api, project: 'univ3', key: `${api.chain}-${target.toLowerCase()}-pools`, ownerTokens: logs.map(i => [[i.token0, i.token1], i.pool]),
+            blacklistedTokens, blacklistedOwners, freshCount: lvOpts.freshCount ?? 2000, groupSize: lvOpts.groupSize, thresholdUSD: lvOpts.thresholdUSD, recheckSeconds: lvOpts.recheckSeconds,
+          })
+        }
+
         return sumTokens2({ api, ownerTokens: logs.map(i => [[i.token0, i.token1], i.pool]), blacklistedTokens, blacklistedOwners, permitFailure: permitFailure ?? logs.length > 2000, sumChunkSize, sumChunkSleep, })
       }
     }
@@ -175,7 +185,7 @@ function uniV3Export(config) {
   return exports
 }
 
-function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 0, poolName = 'pools'}) {
+function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 0, poolName = 'pools', token0Field = 'token0', token1Field = 'token1' }) {
   return async (api) => {
     if (!name) throw new Error('name is required for uniV3GraphExport')
     const size = 1000
@@ -188,8 +198,8 @@ function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 
     query poolQuery($lastId: String, $block: Int) {
       pools(block: { number: $block } first:${size} where: {id_gt: $lastId totalValueLockedUSD_gt: ${minTVLUSD}}) {
         id
-        token0 { id }
-        token1 { id }
+        ${token0Field} { id }
+        ${token1Field} { id }
       }
     }
   `
@@ -197,14 +207,14 @@ function uniV3GraphExport({ blacklistedTokens = [], graphURL, name, minTVLUSD = 
     query poolQuery($lastId: String) {
       ${poolName}(first:${size} where: {id_gt: $lastId ${minTvlFilter}}) {
         id
-        token0 { id }
-        token1 { id }
+        ${token0Field} { id }
+        ${token1Field} { id }
       }
     }
   `
     // const graphQueryPaged = api.block ? graphQueryPagedWithBlock : graphQueryPagedWithoutBlock
     const pools  = await cachedGraphQuery(name, graphURL, graphQueryPagedWithoutBlock, { api, useBlock: false, fetchById: true, })
-    const ownerTokens = pools.map(i => [[i.token0.id, i.token1.id], i.id])
+    const ownerTokens = pools.map(i => [[i[token0Field].id, i[token1Field].id], i.id])
     await sumTokens2({ api, ownerTokens, blacklistedTokens })
   }
 }

@@ -1,22 +1,32 @@
 
-const { cachedGraphQuery } = require("../helper/cache");
+const { getConfig } = require("../helper/cache");
 const { sumTokens2, nullAddress } = require('../helper/unwrapLPs')
+const http = require('../helper/http')
 
 const MORPHO_BLUE_ADDRESS = "0x24147243f9c08d835C218Cda1e135f8dFD0517D0";
 
-const BERACHAIN_API = "https://api.berachain.com";
+const BEEP_BEND_VAULTS = "https://beep.berachain.com/v1/bend/vaults";
+const BEEP_CLIENT_ID = "defillama.tvl-adapters";
+const VAULT_PAGE_SIZE = 300;
 
 const getWhitelistedVaults = async () => {
-  const data = await cachedGraphQuery('bera-bend', BERACHAIN_API, `
-      {
-          polGetRewardVaults(where: {protocolsIn: ["Bend"], includeNonWhitelisted: false}) {
-              vaults {
-                  stakingTokenAddress
-              }
-          }
+  return getConfig('bera-bend/vaults', undefined, {
+    fetcher: async () => {
+      const vaults = []
+      for (let page = 1; page <= 20; page++) {
+        const params = new URLSearchParams({
+          page: String(page),
+          perPage: String(VAULT_PAGE_SIZE),
+          status: "whitelisted",
+          "client-id": BEEP_CLIENT_ID,
+        });
+        const { items, total } = await http.get(`${BEEP_BEND_VAULTS}?${params}`);
+        vaults.push(...(items || []).map((v) => v.address));
+        if (!items || items.length === 0 || vaults.length >= total) break;
       }
-  `);
-  return data.polGetRewardVaults.vaults.map(v => v.stakingTokenAddress);
+      return vaults;
+    },
+  });
 }
 
 const getMarketFromWhitelistedVaults = async (api) => {

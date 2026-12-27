@@ -1,3 +1,13 @@
+const ADDRESSES = require('../helper/coreAssets.json');
+
+// https://github.com/Lunarbase-Lab/LunarBaseIntegrations/blob/main/mainnet/diamond-v2.json
+const V2_CORE = '0x00008A130e1a6B9195c17818cACF5d9990AA1B99';
+const V2_ASSETS = [
+  ADDRESSES.null, // native BNB
+  ADDRESSES.bsc.USDT,
+  ADDRESSES.bsc.BTCB,
+  '0x02fca66c1d1afb4e2a7884261eb00f63598a7436', // NVDAB
+];
 
 const POOLS = {
   base: [
@@ -19,12 +29,15 @@ async function tvl(api) {
   const tokenXs = await api.multiCall({ abi: 'address:X', calls: pools });
   const tokenYs = await api.multiCall({ abi: 'address:Y', calls: pools });
   const ownerTokens = pools.map((pool, i) => [[tokenXs[i], tokenYs[i]].filter(Boolean), pool]).filter(([tokens]) => tokens.length);
+  if (api.chain === 'bsc') {
+    ownerTokens.push([V2_ASSETS, V2_CORE]);
+  }
   return api.sumTokens({ ownerTokens });
 }
 
 module.exports = {
   methodology:
-    "TVL is the total value of tokens held across LunarBase PMM pool contracts.",
+    "TVL includes V1 pool balances and token balances held in the shared BSC V2 contract.",
   ...Object.keys(POOLS).reduce((acc, chain) => {
     acc[chain] = { tvl };
     return acc;

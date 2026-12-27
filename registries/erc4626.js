@@ -102,7 +102,7 @@ const configs = {
   'earngrid': {
     methodology: 'Automated USDC yield vault on Base — aggregates MetaMorpho strategies. TVL via totalAssets().',
     doublecounted: true,
-    base: ['0x8694D7D44309665D51Cb5002fceC0454f1c233dE', '0xbDacA8B7782C66cc0ee32Cf70F835EBe86cb20D3'],
+    base: ['0xd3f4b7044ee61F38541668d5FBcdCbd6cb90D745'],
   },
   'eva': {
     ethereum: [
@@ -298,6 +298,12 @@ const configs = {
   'xax': {
     ethereum: ['0xc452B6D5bf3a7712A9AF9F70BF32f37A531ff220'],
     methodology: 'Counts USDT backing the XAUSD ERC-4626 vault.'
+  },
+  'xax-v2': {
+    misrepresentedTokens: true,
+    methodology: 'TVL is totalAssets() of the XAUSD ERC-4626 vault: idle USDT plus USDT allocated to an off-chain trading strategy. Strategy funds are not verifiable on-chain.',
+    start: '2026-08-21', // V2 deploy block 25802758
+    ethereum: ['0xd3dCB074C007DeB82b511E263d15966A05E6ef92'],
   },
   'arcis': {
     base: ['0x00325d9da832b38179ed2f0dabd4062d93e325a7'],
@@ -551,8 +557,9 @@ const configs = {
   },
   'ace-pro': {
     start: '2026-09-29',
-    methodology: 'Counts LP assets reported by totalAssets() in the Ace.Pro V5 shared HYPE and USDC liquidity vaults on HyperEVM. Excludes round escrow, claimable payouts and protocol revenue held for the team and treasury, Lucky Draw prize pools and legacy vaults.',
+    methodology: 'Counts LP assets reported by totalAssets() in the Ace.Pro V5 shared liquidity vaults on HyperEVM (HYPE and USDC) and BNB Chain (BNB and USDT). Excludes round escrow, claimable payouts, team and treasury revenue, Lucky Draw prize pools and legacy vaults.',
     hyperliquid: ['0xd39C426bd1a40b5cdB89B8CEb8464C4f78AbB29d', '0xf725Ac947c7B3EF790a3E68e2Ca2Fb48ce4023eD'],
+    bsc: ['0xd7553095d498B3997fa50eCc0cCf58A1Be3Fe581', '0x698090dBb3Ff51b0e5663B1A69818163E72813E7']
   },
   'wstdiem': {
     start: '2026-06-11',
@@ -610,6 +617,16 @@ const configs = {
     doublecounted: true,
     elysium: [
       '0x5B550c1DAd656B688Da2422baBb11470f5f419B0', // liquidHYPE (kHYPE)
+    ],
+  },
+  'kalos-liquid-usdc': {
+    // Kalos Liquid USDC (https://www.kalos.fun), a child of Kalos: kylUSDC is an ERC-4626 vault over USDC that keeps a USDC
+    // reserve for instant exits and supplies the rest to HyperLend on Elysium (tracked as hyperlend), hence doublecounted
+    methodology: "Counts the kylUSDC vault's own totalAssets() on Elysium, in USDC: its idle USDC reserve plus the USDC it has supplied to HyperLend, with HyperLend's interest. The supplied USDC is also counted in HyperLend's TVL.",
+    start: '2026-12-18',
+    doublecounted: true,
+    elysium: [
+      '0x5204eF185E92A00a4f070B3EfEcb2aB6d99b7234', // kylUSDC (USDC), deployed in block 27002662
     ],
   },
 }

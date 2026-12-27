@@ -3,7 +3,6 @@ const sdk = require('@defillama/sdk')
 const coreTokensAll = require('../coreAssets.json')
 const { transformBalances } = require('../portedTokens')
 const { log, getUniqueAddresses, sliceIntoChunks, sleep } = require('../utils')
-const { GraphQLClient } = require("graphql-request");
 
 const aptos = sdk.chains.aptos
 
@@ -99,8 +98,36 @@ async function getBalance(account, token, chain = 'aptos') {
   return aptos.get({ chain, path: `/v1/accounts/${account}/balance/${token}` })
 }
 
-const FA_BALANCES_QUERY = `query SumTokensFaBalances($addresses: [String!]!) {
-  current_fungible_asset_balances(where: { owner_address: { _in: $addresses } }) {
+// The aptoslabs indexer limits anonymous callers to 40000 compute units per 300s per IP ("Per anonymous IP rate
+// limit exceeded"). Every indexer query goes through the sdk transport, which sends APTOS_API_KEY when it is set,
+// rotates over the indexer endpoints and retries; a rate limit that outlasts those retries is waited out here.
+const INDEXER_RATE_LIMIT_WAITS = [10, 20, 40, 80] // seconds
+
+async function withIndexerRetry(fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= INDEXER_RATE_LIMIT_WAITS.length || !sdk.chains.rpc.isRateLimitError(e)) throw e
+      await sleep(INDEXER_RATE_LIMIT_WAITS[attempt] * 1000)
+    }
+  }
+}
+
+// GraphQL query against the chain's indexer, returns `data`
+async function indexerQuery(query, variables = {}, chain = 'aptos') {
+  return withIndexerRetry(() => aptos.indexerQuery({ chain, query, variables }))
+}
+
+// The indexer answers at most 100 rows per query whatever `limit` asks for (checked: limit 1000 -> 100 rows), so a
+// query without paging silently drops the rest. Filtering on the wanted assets keeps wallets full of airdropped
+// tokens from needing dozens of pages.
+const INDEXER_PAGE_SIZE = 100
+const FA_BALANCES_QUERY = `query SumTokensFaBalances($owners: [String!]!, $tokens: [String!]!, $offset: Int!, $limit: Int!) {
+  current_fungible_asset_balances(
+    where: { owner_address: { _in: $owners }, asset_type: { _in: $tokens } }
+    offset: $offset, limit: $limit, order_by: [{ owner_address: asc }, { asset_type: asc }]
+  ) {
     amount
     asset_type
   }
@@ -115,13 +142,19 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
   // a single query (asset_type is the coin type for coin-standard assets, matching the REST /balance result),
   // so we avoid the O(owners * tokens) per-call REST loop. Other chains (e.g. movement) have no such indexer.
   if (chain === 'aptos') {
-    const tokenSet = new Set(validTokens)
-    for (const ownerChunk of sliceIntoChunks(uniqueOwners, 50)) {
-      const { current_fungible_asset_balances: rows } = await graphQLClient.request(FA_BALANCES_QUERY, { addresses: ownerChunk })
-      rows.forEach(({ amount, asset_type }) => {
-        if (!tokenSet.has(asset_type)) return;
-        sdk.util.sumSingleBalance(balances, asset_type, amount);
-      })
+    if (!validTokens.length) return transformBalances(chain, balances)
+    // the indexer stores owners in the 64-hex form; FA asset_types may be queried in short or 64-hex form
+    const paddedOwners = [...new Set(uniqueOwners.map(owner => aptos.normalizeAddress(owner)))]
+    const queryTokens = [...new Set(validTokens.flatMap(token =>
+      token.includes('::') || !/^0x[0-9a-fA-F]+$/.test(token) ? [token] : [token, aptos.normalizeAddress(token)]
+    ))]
+    for (const ownerChunk of sliceIntoChunks(paddedOwners, 50)) {
+      // the indexer never returns more than INDEXER_PAGE_SIZE rows, so every chunk is paged until a short page
+      for (let offset = 0; ; offset += INDEXER_PAGE_SIZE) {
+        const { current_fungible_asset_balances: rows } = await indexerQuery(FA_BALANCES_QUERY, { owners: ownerChunk, tokens: queryTokens, offset, limit: INDEXER_PAGE_SIZE })
+        rows.forEach(({ amount, asset_type }) => sdk.util.sumSingleBalance(balances, asset_type, amount))
+        if (rows.length < INDEXER_PAGE_SIZE) break
+      }
     }
     return transformBalances(chain, balances)
   }
@@ -157,8 +190,6 @@ function sumTokensExport(options) {
   return async (api) => sumTokens({ ...api, api, ...options })
 }
 
-const graphQLClient = new GraphQLClient("https://api.mainnet.aptoslabs.com/v1/graphql");
-
 // Given a timestamp (Date or unix seconds), returns the last ledger version at or before it.
 const timestampToVersion = async (timestamp, minBlock = 0, chain = 'aptos') => {
   if (chain !== 'aptos') throw new Error('Unsupported chain');
@@ -178,6 +209,7 @@ module.exports = {
   sumTokensExport,
   getTableData,
   function_view,
+  indexerQuery,
   hexToString,
   timestampToVersion
 };

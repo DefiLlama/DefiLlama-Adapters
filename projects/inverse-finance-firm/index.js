@@ -6,12 +6,123 @@ const abi = {
     "AddMarket": "event AddMarket(address indexed market)"
   };
 const { getLogs } = require('../helper/cache/getLogs')
+const { getCache, setCache } = require('../helper/cache')
 const sdk = require("@defillama/sdk")
+const ethers = require("ethers")
 const { staking } = require('../helper/staking')
 
 // Firm
 const firmStart = 16159015;
 const DBR = '0xAD038Eb671c44b853887A7E32528FaB35dC5D710';
+const CREATE_ESCROW_IFACE = new ethers.Interface([abi.CreateEscrow])
+const CREATE_ESCROW_TOPIC = CREATE_ESCROW_IFACE.getEvent('CreateEscrow').topicHash
+const CACHE_PROJECT = 'inverse-finance-firm'
+const CACHE_KEY = 'ethereum-escrows-v1'
+const MAX_BATCH_RANGE = 2000
+
+async function getEscrowsAndTokens(api, markets) {
+  const now = Math.floor(Date.now() / 1000)
+  const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
+  const toBlock = await api.getBlock()
+
+  if (!isCurrentRun) {
+    const escrows = (await Promise.all(
+      markets.map(async (m) => {
+        const logs = await getLogs({
+          api,
+          target: m,
+          topic: "CreateEscrow(address,address)",
+          fromBlock: firmStart,
+          eventAbi: abi.CreateEscrow,
+        })
+        return logs.map(i => i.args.escrow)
+      })
+    )).flat()
+    const tokens = await api.multiCall({ abi: 'address:token', calls: escrows })
+    return { escrows, tokens }
+  }
+
+  // Instead of 56+ separate getLogs calls (one per market) on every run, store known market escrows and
+  // their immutable token addresses, and scan all known markets together in a single batched eth_getLogs delta.
+  const cache = await getCache(CACHE_PROJECT, CACHE_KEY)
+  const marketEscrows = cache.marketEscrows ?? {}
+  const escrowTokens = cache.escrowTokens ?? {}
+  let changed = false
+
+  const newMarkets = markets.filter(m => !marketEscrows[m.toLowerCase()])
+  const knownMarkets = markets.filter(m => marketEscrows[m.toLowerCase()])
+
+  if (newMarkets.length) {
+    const newResults = await Promise.all(
+      newMarkets.map(async (m) => {
+        const logs = await getLogs({
+          api,
+          target: m,
+          topic: "CreateEscrow(address,address)",
+          fromBlock: firmStart,
+          eventAbi: abi.CreateEscrow,
+        })
+        return [m.toLowerCase(), [...new Set(logs.map(i => i.args.escrow.toLowerCase()))]]
+      })
+    )
+    newResults.forEach(([m, list]) => { marketEscrows[m] = list })
+    changed = true
+  }
+
+  if (knownMarkets.length && cache.toBlock && toBlock > cache.toBlock) {
+    if (toBlock - cache.toBlock <= MAX_BATCH_RANGE * 5) {
+      const provider = sdk.getProvider(api.chain)
+      for (let from = cache.toBlock + 1; from <= toBlock; from += MAX_BATCH_RANGE) {
+        const end = Math.min(from + MAX_BATCH_RANGE - 1, toBlock)
+        const rawLogs = await provider.getLogs({
+          address: knownMarkets,
+          topics: [CREATE_ESCROW_TOPIC],
+          fromBlock: from,
+          toBlock: end,
+        })
+        for (const log of rawLogs) {
+          const parsed = CREATE_ESCROW_IFACE.parseLog(log)
+          const market = log.address.toLowerCase()
+          const escrow = parsed.args.escrow.toLowerCase()
+          if (!marketEscrows[market].includes(escrow)) {
+            marketEscrows[market].push(escrow)
+          }
+        }
+      }
+      changed = true
+    } else {
+      // large gap: refresh via indexer-backed getLogs
+      const refreshed = await Promise.all(
+        knownMarkets.map(async (m) => {
+          const logs = await getLogs({
+            api,
+            target: m,
+            topic: "CreateEscrow(address,address)",
+            fromBlock: firmStart,
+            eventAbi: abi.CreateEscrow,
+          })
+          return [m.toLowerCase(), [...new Set(logs.map(i => i.args.escrow.toLowerCase()))]]
+        })
+      )
+      refreshed.forEach(([m, list]) => { marketEscrows[m] = list })
+      changed = true
+    }
+  }
+
+  const escrows = markets.flatMap(m => marketEscrows[m.toLowerCase()] ?? [])
+  const missingTokenEscrows = escrows.filter(e => !escrowTokens[e])
+  if (missingTokenEscrows.length) {
+    const resolved = await api.multiCall({ abi: 'address:token', calls: missingTokenEscrows })
+    missingTokenEscrows.forEach((e, i) => { escrowTokens[e] = resolved[i].toLowerCase() })
+    changed = true
+  }
+
+  if (changed || cache.toBlock !== toBlock) {
+    await setCache(CACHE_PROJECT, CACHE_KEY, { toBlock, marketEscrows, escrowTokens })
+  }
+
+  return { escrows, tokens: escrows.map(e => escrowTokens[e]) }
+}
 
 async function tvl(api) {
   const logs = await getLogs({
@@ -25,28 +136,7 @@ async function tvl(api) {
 
   // unique markets
   const markets = [...new Set(logs.map(i => i.args.market))]
-  const collateral = await api.multiCall({ abi: 'address:collateral', calls: markets })
-  const symbols = await api.multiCall({ abi: 'string:name', calls: collateral })
-  const versions = await api.multiCall({ abi: 'string:version', calls: collateral, permitFailure: true })
-
-  let escrows = await Promise.all(
-    markets.map(async (m, idx) => {
-      const symbol = symbols[idx]
-      const token = collateral[idx]
-
-      const logs = await getLogs({
-        api,
-        target: m,
-        topic: "CreateEscrow(address,address)",
-        fromBlock: firmStart,
-        eventAbi: abi.CreateEscrow,
-      })
-
-      return logs.map(i => i.args.escrow)
-    })
-  );
-  escrows = escrows.flat()
-  const tokens = await api.multiCall({ abi: 'address:token', calls: escrows })
+  const { escrows, tokens } = await getEscrowsAndTokens(api, markets)
   const tokenBalances = await api.multiCall({ abi: 'uint256:balance', calls: escrows })
   const balancesTemp = {}
   tokens.forEach((t, i) => {

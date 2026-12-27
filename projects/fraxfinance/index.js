@@ -10,6 +10,13 @@ const T_3CRV = '0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490'
 
 const veFXS_StakingContract = "0xc8418aF6358FFddA74e09Ca9CC3Fe03Ca6aDC5b0";
 const INVESTOR_AMO = '0xb1748c79709f4ba2dd82834b8c82d4a505003f27'
+const WTGXX = '0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179'
+const USTB = '0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e'
+const WTGXX_START_BLOCK = 20750716
+const USTB_START_BLOCK = 18725909
+const FRAX_3CRV_VAULT_START_BLOCK = 12724227
+const YFRAX_3CRV_VAULT_START_BLOCK = 12402552
+const CVX_FXS_FRAX_BP_START_BLOCK = 15308990
 
 const POOL_STAKING_CONTRACTS = [
   "0xD875628B942f8970De3CcEaf6417005F68540d4f",
@@ -113,51 +120,66 @@ async function addUSDCPools(api, balances) {
   })
 }
 
-async function addInvestorAMO(api, balances) {
+const INVESTOR_AMO_TOKENS = [
+  ['0x0f2d719407fdbeff09d87557abb7232601fd9f29', 13025432], // Synapse
+  [ADDRESSES.ethereum.WBTC, 0], // Wrapped BTC
+  [ADDRESSES.ethereum.USDC, 0], // USD Coin
+  ['0x8e870d67f660d95d5be530380d0ec0bd388289e1', 0], // PAX
+  ['0xc91a71a1ffa3d8b22ba615ba1b9c01b2bbbf55ad', 14958731], // ZigZag
+  ['0x0ab87046fbb341d058f17cbc4c1133f25a20a52f', 13676133], // Governance OHM
+  ['0xbcca60bb61934080951369a648fb03df4f96263c', 0], // Aave interest bearing USDC
+  ['0xbc396689893d065f41bc2c6ecbee5e0085233447', 0], // Perpetual
+  ['0xc5102fe9359fd9a28f877a67e36b0f050d81a3cc', 14923678], // Hop
+  ['0xc18360217d8f7ab5e7c516566761ea12ce7f9d72', 13533418], // Ethereum Name Service
+  ['0x6c3f90f043a72fa612cbac8115ee7e52bde6e490', 0], // Curve.fi DAI/USDC/USDT
+  ['0xf1dc500fde233a4055e25e5bbf516372bc4f6871', 13624970], // Saddle DAO
+  [nullAddress, 0], // Ether
+  [ADDRESSES.ethereum.TUSD, 0], // TrueUSD
+  ['0x15b7c0c907e4c6b9adaaaabc300c08991d6cea05', 13171881], // Gelato Network Token
+  ['0x4da27a545c0c5b758a6ba100e3a049001de870f5', 0], // Staked Aave
+  [ADDRESSES.ethereum.CVX, 12451002], // Convex Token
+  [ADDRESSES.ethereum.CRV, 0], // Curve DAO Token
+  ['0x0d02755a5700414b26ff040e1de35d337df56218', 14415232], // Bend Token
+  [ADDRESSES.ethereum.BUSD, 0], // Binance USD
+  ['0xbc6da0fe9ad5f3b0d58160288917aa56653660e9', 11937214], // Alchemix USD
+  ['0xaa0c3f5f7dfd688c6e646f66cd2a6b66acdbe434', 16444686], // Staked CvxCrv
+]
+
+async function addInvestorAMO(api, balances, block) {
+  const tokens = INVESTOR_AMO_TOKENS
+    .filter(([, startBlock]) => block >= startBlock)
+    .map(([token]) => token)
   return sumTokens2({
     balances,
     api, owner: INVESTOR_AMO,
-    tokens: Object.values({
-      Synapse: '0x0f2d719407fdbeff09d87557abb7232601fd9f29',
-      'Wrapped BTC': ADDRESSES.ethereum.WBTC,
-      'USD Coin': ADDRESSES.ethereum.USDC,
-      'PAX': '0x8e870d67f660d95d5be530380d0ec0bd388289e1',
-      ZigZag: '0xc91a71a1ffa3d8b22ba615ba1b9c01b2bbbf55ad',
-      'Governance OHM': '0x0ab87046fbb341d058f17cbc4c1133f25a20a52f',
-      'Aave interest bearing USDC': '0xbcca60bb61934080951369a648fb03df4f96263c',
-      Perpetual: '0xbc396689893d065f41bc2c6ecbee5e0085233447',
-      Hop: '0xc5102fe9359fd9a28f877a67e36b0f050d81a3cc',
-      'Ethereum Name Service': '0xc18360217d8f7ab5e7c516566761ea12ce7f9d72',
-      'Curve.fi DAI/USDC/USDT': '0x6c3f90f043a72fa612cbac8115ee7e52bde6e490',
-      'Saddle DAO': '0xf1dc500fde233a4055e25e5bbf516372bc4f6871',
-      Ether: nullAddress,
-      TrueUSD: ADDRESSES.ethereum.TUSD,
-      'Gelato Network Token': '0x15b7c0c907e4c6b9adaaaabc300c08991d6cea05',
-      'Staked Aave': '0x4da27a545c0c5b758a6ba100e3a049001de870f5',
-      'Convex Token': ADDRESSES.ethereum.CVX,
-      'Curve DAO Token': ADDRESSES.ethereum.CRV,
-      'Bend Token': '0x0d02755a5700414b26ff040e1de35d337df56218',
-      'Binance USD': ADDRESSES.ethereum.BUSD,
-      'Alchemix USD': '0xbc6da0fe9ad5f3b0d58160288917aa56653660e9',
-      'Staked CvxCrv': '0xaa0c3f5f7dfd688c6e646f66cd2a6b66acdbe434',
-    }),
+    tokens,
   })
 }
 
 const ethereumTvl = async (api) => {
+  const block = await api.getBlock();
   let balances = {};
 
-  await Promise.all([
-    addFrax3CRV(api, balances),
-    addyFrax3CRV(api, balances),
+  const tasks = [
     addUSDCPools(api, balances),
-    addInvestorAMO(api, balances),
-    addCvxFXSFRAX_BP(api, balances),
-  ])
-  await sumTokens2({ balances, api, tokensAndOwners: [
-    ['0x1feCF3d9d4Fee7f2c02917A66028a48C6706c179', '0x860cc723935fc9a15ff8b1a94237a711dfef7857'],  // WTGXX
-    ['0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e', '0x5fbAa3A3B489199338fbD85F7E3D444dc0504F33'], // USTB
-  ], })
+    addInvestorAMO(api, balances, block),
+  ]
+  if (block >= FRAX_3CRV_VAULT_START_BLOCK)
+    tasks.push(addFrax3CRV(api, balances))
+  if (block >= YFRAX_3CRV_VAULT_START_BLOCK)
+    tasks.push(addyFrax3CRV(api, balances))
+  if (block >= CVX_FXS_FRAX_BP_START_BLOCK)
+    tasks.push(addCvxFXSFRAX_BP(api, balances))
+
+  await Promise.all(tasks)
+
+  const tokensAndOwners = []
+  if (block >= WTGXX_START_BLOCK)
+    tokensAndOwners.push([WTGXX, '0x860cc723935fc9a15ff8b1a94237a711dfef7857'])
+  if (block >= USTB_START_BLOCK)
+    tokensAndOwners.push([USTB, '0x5fbAa3A3B489199338fbD85F7E3D444dc0504F33'])
+  if (tokensAndOwners.length)
+    await sumTokens2({ balances, api, tokensAndOwners })
   return balances
 };
 

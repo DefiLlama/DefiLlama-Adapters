@@ -164,6 +164,7 @@ const config = {
       "7ScZfANFtjzDZWk94DLb2eZUs8zBgYmnotYrsDd1MfYv", // add on 21/10/2026
       "HnxVDcZamsojYy3AFZndHEtQ9y5sf1H1V1pyLYyWk3BN", // add on 21/10/2026
       "H4QWaqSy5TDXvy5hCRWRvQ2LfwF24r8q8aSCpHqBxEU4", // add on 09/11/2026
+      "2B6LPPUeuuEHWJw4GRcYABA9sBeqNdBpTEj1EVQaha6U", // add on 24/12/2026
     ],
   },
   doge: {
@@ -293,8 +294,18 @@ const config = {
   },
   bitcoincash: { owners: ["18G6Xwo3rD4Rqf1c9QVZKmWfrhPtRhjozX"] }, // add on 09/11/2026
   stellar: { owners: ["GBD6CUO335LQMOIZ53CE3L6QJ3X3DAQVC7F5TWE2BKI7AQWTHDUHFNJ4"] },
-  hedera: { owners: ["0.0.4735544"] },
-  kaspa: { owners: ["kaspa:qqywx2wszmnrsu0mzgav85rdwvzangfpdj9j3ady9jpr7hu4u8c2wl9wqgd6j"] },
+  hedera: {
+    owners: [
+      "0.0.4735544",
+      "0.0.10939123",
+    ],
+  },
+  kaspa: {
+    owners: [
+      "kaspa:qqywx2wszmnrsu0mzgav85rdwvzangfpdj9j3ady9jpr7hu4u8c2wl9wqgd6j",
+      "kaspa:qypl3h6fr7s4ucajp9ufhq9rsf8ncghsu3y6jskdq5puceen52v77yqpwapwtp9",
+    ],
+  },
   polkadot: {
     owners: [
       "1hBczpJHSWrEejKT5hevU3h2oBKNBpY26zPo7jTpVanj3JV",

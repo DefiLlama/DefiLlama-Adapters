@@ -1,5 +1,9 @@
-const { queryV1Beta1, sumTokens } = require('./helper/chain/cosmos')
+const { queryV1Beta1, getBalance2 } = require('./helper/chain/cosmos')
 const ADDRESSES = require('./helper/coreAssets.json')
+const { getLowValueCache } = require('./helper/cache/lowValue')
+const { getChainTransform, transformBalances } = require('./helper/portedTokens')
+const { sliceIntoChunks, sleep } = require('./helper/utils')
+const { PromisePool } = require('@supercharge/promise-pool')
 
 const coreAssets = new Set()
 Object.values(ADDRESSES.osmosis).forEach(i => coreAssets.add(i))
@@ -33,7 +37,27 @@ async function tvl(api) {
       default: throw new Error('Unknown pool type' + i['@type'])
     }
   })
-  return sumTokens({ balances: api.getBalances(), chain, owners, blacklistedTokens: [...blacklistedTokens], })
+
+  // A concentrated liquidity pool does not report its reserves, so each one is a bank query for the pool address, and
+  // most of the ~650 hold next to nothing. A pool worth less than $100 is stored with its balances, counted from the
+  // store, and read again once a week (helper/cache/lowValue.js). A denom with no price counts as $0 there and stays in
+  // the stored balances: a third of the pools hold one, and would otherwise be read on every run.
+  const blacklist = [...blacklistedTokens]
+  const lowValue = await getLowValueCache({ api, project: 'osmosis-dex', key: 'cl-pools', priceKey: getChainTransform(chain), checkpointEvery: 100, ignoreUnpriced: true, keepUnpriced: true })
+  const pending = lowValue.filter(owners)
+  for (const group of sliceIntoChunks(pending, 50)) {
+    const results = []
+    const { errors } = await PromisePool.withConcurrency(5).for(group).process(async (owner) => {
+      const held = {}
+      await getBalance2({ api: { add: (denom, amount) => { held[denom] = amount } }, owner, chain, blacklistedTokens: blacklist, })
+      results.push([owner, held])
+      if (pending.length > 100) await sleep(3000) // the public lcd rate limits long bursts
+    })
+    if (errors.length) throw errors[0]
+    await lowValue.record(results)
+  }
+  await lowValue.save()
+  return transformBalances(chain, api.getBalances())
 
   function addCLPool(i) {
     owners.push(i.address)

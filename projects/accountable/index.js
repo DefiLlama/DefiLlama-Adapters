@@ -6,6 +6,7 @@ const FACTORIES = {
         '0x2f5CAc28cf80D465d7C8D67a49c8e36710a4B83B',
         '0x4927Ce3402035b801A1bEdDC498b7fb2fe9eA181',
         '0x9f1EB2be7b6a7e611c270bbdb0A3358786769518', // yield factory
+        '0x8731e1caf2b8159C9dbcd496C07211A20B5f277A', // collateral fixed term factory
     ],
     ethereum: [
         '0x333a12e2B519DA16EBE75012d54574C16ef4463f',
@@ -98,7 +99,8 @@ const EXCLUDED_STRATEGIES = {
         '0x2554f1c6b93c0b87ffacf8ca1e477074093e09cb',
         '0xf5e7d3b685bbcc26ab9b7dfcf3e0198e2a2d4de2',
         '0xeee62e5b2b8d2ada52dc5b0302a5da0bc0f5dd18',
-        '0x1fffe9320afe3b7a8ff11ad08fb30affdcedfdfb',
+        '0x017d3dc2f035347a1f5c6896a9ea3960b0fbc0c7',
+        '0xda3fd06abd7e947b71ac332ae81e684c8ddcc99c',
     ],
     base: [
         '0x7a0a0428f34661dd4d2130791e2c70ff96e28150',
@@ -106,6 +108,9 @@ const EXCLUDED_STRATEGIES = {
     ],
     robinhood: [
         '0xad4ab78af9d9f566c38197f2b41910ea7bcea21a',
+    ],
+    citrea: [
+        '0x57452cbdafd62fb520c9ec1df929d9a3d0595306',
     ],
 }
 

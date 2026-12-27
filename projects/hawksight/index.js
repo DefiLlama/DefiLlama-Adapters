@@ -14,11 +14,15 @@ const DLMM_POSITION_BASE_SIZE = 8120 // resized positions append 112 bytes per e
 const DLMM_EXTRA_BIN_SIZE = 112
 
 const CACHE_PROJECT = 'hawksight'
-const CACHE_KEY = 'solana-dlmm-empty-owners'
-const EMPTY_OWNER_RECHECK_SECONDS = 7 * 24 * 3600
-// Progress is saved by time, not by owner count: under RPC rate limits a run did not reach 500 owner checks before the
-// runner's 20 minute timeout, so nothing was ever saved, every cached entry expired and each run started from zero.
+const CACHE_KEY = 'solana-dlmm-positions'
+const LEGACY_CACHE_KEY = 'solana-dlmm-empty-owners' // { emptyOwners: { owner: checkedAt } } of the previous approach, used as a seed
+// The runner kills the adapter after 20 minutes. Owner scans stop well before that so the run always ends by itself,
+// and progress is saved by time so a killed run still leaves the next one less to do.
+const BOOTSTRAP_SCAN_BUDGET_MS = 16 * 60 * 1000
+const SCAN_BUDGET_MS = 8 * 60 * 1000
 const CHECKPOINT_INTERVAL_MS = 60 * 1000
+const MIN_RECHECK_SECONDS = 6 * 3600
+const ACTIVE_OWNER_WEIGHT = 8 // owners holding a position are re-checked this many times as often as empty ones
 
 const readU128 = (data, offset) => data.readBigUInt64LE(offset) + (data.readBigUInt64LE(offset + 8) << 64n)
 
@@ -30,27 +34,46 @@ async function getUserPdas(connection) {
   return accounts.map(({ pubkey }) => pubkey.toBase58())
 }
 
-// Positions are fetched per owner: scanning all DLMM positions exceeds the RPC's scan limit, even sharded by owner byte.
-// ~95% of user PDAs hold no position, so owners found empty are cached and only re-checked once a week;
-// owners with positions and new owners are checked every run.
+// Positions can only be found per owner: scanning all DLMM positions exceeds the RPC's scan limit, even sharded by owner
+// byte, and one owner scan takes seconds on the production RPC (~170 scans fit in a 20 minute run, there are ~26k owners).
+// So the positions found are remembered and read by address on every run, which is cheap, while the owner scans that
+// discover new positions go round all owners over many runs: never-checked owners first, then the ones checked longest
+// ago, owners that hold a position 8x as often.
+// The previous version re-scanned every owner that holds a position (~1.5k) on every run, which alone is hours of scans,
+// so no run ever finished.
+// Until every owner has been checked once the adapter throws instead of reporting a partial tvl; the progress is kept.
 async function getPositionAccounts(connection) {
   const owners = await getUserPdas(connection)
-  const { emptyOwners = {} } = await getCache(CACHE_PROJECT, CACHE_KEY)
-  const now = Math.floor(Date.now() / 1000)
-  const stillEmpty = {}
-  const toCheck = []
-  for (const owner of owners) {
-    if (now - emptyOwners[owner] < EMPTY_OWNER_RECHECK_SECONDS) stillEmpty[owner] = emptyOwners[owner]
-    else toCheck.push(owner)
+  const ownerSet = new Set(owners)
+  let cache = await getCache(CACHE_PROJECT, CACHE_KEY)
+  if (!cache.checked) {
+    const { emptyOwners = {} } = await getCache(CACHE_PROJECT, LEGACY_CACHE_KEY)
+    cache = { checked: emptyOwners, positions: {}, bootstrapped: false }
   }
+  const checked = {} // owner -> last scan (unix seconds)
+  for (const owner of owners) if (cache.checked[owner]) checked[owner] = cache.checked[owner]
+  const positions = {} // position address -> owner
+  for (const [position, owner] of Object.entries(cache.positions ?? {})) if (ownerSet.has(owner)) positions[position] = owner
+  let bootstrapped = !!cache.bootstrapped
 
+  const now = Math.floor(Date.now() / 1000)
+  const activeOwners = new Set(Object.values(positions))
+  const dueness = (owner) => checked[owner] === undefined ? Infinity : (now - checked[owner]) * (activeOwners.has(owner) ? ACTIVE_OWNER_WEIGHT : 1)
+  const queue = owners
+    .filter(owner => checked[owner] === undefined || now - checked[owner] > MIN_RECHECK_SECONDS / (activeOwners.has(owner) ? ACTIVE_OWNER_WEIGHT : 1))
+    .map(owner => [owner, dueness(owner)])
+    .sort((a, b) => b[1] - a[1])
+    .map(([owner]) => owner)
+
+  const save = () => setCache(CACHE_PROJECT, CACHE_KEY, { checked, positions, bootstrapped })
+  const fetched = {} // position address -> account, for the positions found in this run
+  const budget = bootstrapped ? SCAN_BUDGET_MS : BOOTSTRAP_SCAN_BUDGET_MS
+  const start = Date.now()
+  let lastCheckpoint = start
+  let scanned = 0
   // One owner at a time: parallel scans get rate-limited (429) by the RPC.
-  // With a cold cache this is ~25k calls and will not finish in one run, so the empties found so far are saved
-  // every CHECKPOINT_INTERVAL_MS: a run that is killed still leaves the next one less to check, until one completes.
-  const positionAccounts = []
-  let checked = 0
-  let lastCheckpoint = Date.now()
-  for (const owner of toCheck) {
+  for (const owner of queue) {
+    if (Date.now() - start > budget) break
     // no dataSize filter: resized positions are larger than the base PositionV2 account
     const rows = await connection.getProgramAccounts(DLMM_PROGRAM, {
       filters: [
@@ -58,22 +81,39 @@ async function getPositionAccounts(connection) {
         { memcmp: { offset: 40, bytes: owner } },
       ],
     })
-    for (const { account } of rows) positionAccounts.push(account)
-    if (!rows.length) {
-      // first-time empties get a random age so the weekly re-checks are spread across runs instead of landing on one
-      const firstSeen = emptyOwners[owner] === undefined
-      stillEmpty[owner] = firstSeen ? now - Math.floor(Math.random() * EMPTY_OWNER_RECHECK_SECONDS) : now
+    for (const [position, positionOwner] of Object.entries(positions)) if (positionOwner === owner) delete positions[position]
+    for (const { pubkey, account } of rows) {
+      positions[pubkey.toBase58()] = owner
+      fetched[pubkey.toBase58()] = account
     }
-    checked++
+    checked[owner] = Math.floor(Date.now() / 1000)
+    scanned++
     if (Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
-      sdk.log(`hawksight: checked ${checked}/${toCheck.length} owners, ${positionAccounts.length} positions so far`)
-      await setCache(CACHE_PROJECT, CACHE_KEY, { emptyOwners: stillEmpty })
+      sdk.log(`hawksight: scanned ${scanned}/${queue.length} due owners, ${Object.keys(positions).length} positions known`)
+      await save()
       lastCheckpoint = Date.now()
     }
   }
 
-  await setCache(CACHE_PROJECT, CACHE_KEY, { emptyOwners: stillEmpty })
-  return positionAccounts
+  const neverChecked = owners.filter(owner => checked[owner] === undefined).length
+  if (!neverChecked) bootstrapped = true
+  if (!bootstrapped) {
+    await save()
+    throw new Error(`hawksight: first scan of the position owners is still in progress (${owners.length - neverChecked}/${owners.length} owners checked), tvl is reported once it completes`)
+  }
+
+  // positions found in earlier runs are read by address, a closed one comes back empty and is forgotten
+  const known = Object.keys(positions).filter(position => !fetched[position])
+  const infos = await getMultipleAccounts(known)
+  infos.forEach((info, i) => {
+    const stillOwned = info && info.owner.equals(DLMM_PROGRAM) && info.data.length >= DLMM_POSITION_BASE_SIZE
+      && new PublicKey(info.data.subarray(40, 72)).toBase58() === positions[known[i]]
+    if (stillOwned) fetched[known[i]] = info
+    else delete positions[known[i]]
+  })
+  await save()
+  sdk.log(`hawksight: ${Object.keys(positions).length} positions, ${scanned} owners scanned this run, ${queue.length - scanned} still due`)
+  return Object.keys(positions).map(position => fetched[position])
 }
 
 async function tvl(api) {

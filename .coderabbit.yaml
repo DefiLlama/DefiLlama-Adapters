@@ -129,7 +129,20 @@ reviews:
         chains, for example `<chain>: null` in registries/uniswapV2.js and
         `<chain>: { tvl: () => ({}) }` in registries/uniswapV3.js. Do not suggest `{}` unless
         the file already uses it.
-
+    - path: "projects/helper/tokenMapping.js"
+      instructions: |
+        Do not allow PRs to add new entries to `fixBalancesTokens` or `transformTokens` (this mapping 
+        method is deprecated). If the PR author is not a maintainer and edits `fixBalancesTokens` 
+        to map a chain token or unpriced token:
+        - Ask them to revert the changes to `projects/helper/tokenMapping.js`.
+        - Explain that token pricing/mapping is handled separately on the coins side, not in this
+          file.
+        - Tell them that if the token needs pricing, they should request it in the PR description
+          when the token is either:
+          1. listed on CoinGecko (include the CoinGecko ID/link), or
+          2. has an on-chain liquidity pool with at least $30k in liquidity (include the chain,
+             token address, and pool address/link).
+        If neither condition is met, the token showing as 0 is expected.
     - path: "package.json"
       instructions: |
         Adapter PRs must not add npm dependencies or edit package.json, pnpm-lock.yaml or

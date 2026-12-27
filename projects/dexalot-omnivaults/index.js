@@ -22,24 +22,38 @@ const getTokens = () => getConfig('dexalot/tokens', `${dexalotAPI}/privapi/tradi
 const getCoingeckoIds = () => getConfig('dexalot-omnivaults/coingeckoids', `${dexalotAPI}/api/stats/coingeckoids`)
 
 // Vaults from the OmniVaultManager on the Dexalot chain. A vault's executor and DexalotRFQ have the same address on
-// every chain it runs on
-async function getVaults(api) {
-  let dexalotApi = api
-  if (api.chain !== 'dexalot') {
-    dexalotApi = new sdk.ChainApi({ chain: 'dexalot', timestamp: api.timestamp })
-    await dexalotApi.getBlock()
-  }
+// every chain it runs on.
+// The Dexalot chain has no Multicall3 (nothing at the canonical address), so the multiCall below goes out as single
+// calls, and the chain's two public rpcs answer a burst of them with 429: that failed all five chains of this adapter
+// in about four runs out of ten (2026-12). So:
+// - the list is read once per run, for all five chains
+// - it is read at the latest block, with no block lookup on the Dexalot chain: ids are only ever added, and a vault
+//   that did not exist yet holds nothing at an older block
+// - when the read fails, getConfig hands back the list of the last successful run
+// - helper/env.js limits the Dexalot chain to two requests at a time
+async function getVaults() {
+  const vaults = await getConfig('dexalot-omnivaults/vaults', undefined, { fetcher: readVaults })
+  if (!Array.isArray(vaults) || !vaults.length) throw new Error('dexalot-omnivaults: the vault list could not be read and none is cached yet')
+  return vaults
+}
+
+async function readVaults() {
+  const dexalotApi = new sdk.ChainApi({ chain: 'dexalot' })
   const count = await dexalotApi.call({ target: OMNIVAULT_MANAGER, abi: 'uint256:vaultIndex' })
-  const vaults = await dexalotApi.multiCall({ target: OMNIVAULT_MANAGER, abi: VAULT_DETAILS_ABI, calls: [...Array(Number(count)).keys()] })
+  const vaults = await dexalotApi.multiCall({ target: OMNIVAULT_MANAGER, abi: VAULT_DETAILS_ABI, calls: [...Array(Number(count)).keys()], permitFailure: true })
+  // a vault whose read failed must not drop out of the cached list, so an incomplete read counts as a failed one
+  if (vaults.some((v) => !v)) throw new Error('dexalot-omnivaults: incomplete vault list')
   // status 0 is an unused id, paused and deprecated vaults can still hold funds
-  return vaults.filter((v) => Number(v.status) !== 0)
+  return vaults
+    .filter((v) => Number(v.status) !== 0)
+    .map((v) => ({ executor: v.executor, dexalotRFQ: v.dexalotRFQ, chainIds: v.chainIds.map(Number) }))
 }
 
 // Mainnets: each vault holds its inventory in its DexalotRFQ contract, deposits land on its executor
 function mainnetTvl(chainId, env) {
   return async (api) => {
-    const [vaults, tokens] = await Promise.all([getVaults(api), getTokens()])
-    const owners = vaults.filter((v) => v.chainIds.map(Number).includes(chainId)).flatMap((v) => [v.executor, v.dexalotRFQ])
+    const [vaults, tokens] = await Promise.all([getVaults(), getTokens()])
+    const owners = vaults.filter((v) => v.chainIds.includes(chainId)).flatMap((v) => [v.executor, v.dexalotRFQ])
     const tokenAddresses = tokens.filter((t) => t.env === env).map((t) => t.address)
     return sumTokens2({ api, owners, tokens: [ADDRESSES.null, ...tokenAddresses], permitFailure: true })
   }
@@ -47,17 +61,20 @@ function mainnetTvl(chainId, env) {
 
 // Dexalot L1: the executors' PortfolioSub balances, including funds in open orders
 async function dexalotTvl(api) {
-  const [vaults, tokens, coingeckoIds] = await Promise.all([getVaults(api), getTokens(), getCoingeckoIds()])
+  const [vaults, tokens, coingeckoIds] = await Promise.all([getVaults(), getTokens(), getCoingeckoIds()])
   const executors = vaults.map((v) => v.executor)
   const balances = await api.multiCall({
     target: PORTFOLIO_SUB,
     abi: 'function getBalances(address _owner, uint256 _pageNo) view returns (bytes32[] symbols, uint256[] total, uint256[] available)',
     calls: executors.map((executor) => ({ params: [executor, 0] })),
+    permitFailure: true,
   })
   const decimalsBySymbol = Object.fromEntries(tokens.map((t) => [t.subnet_symbol, t.l1_decimals]))
   const cgIdBySymbol = Object.fromEntries(coingeckoIds.map((c) => [c.symbol, c.coingecko_id]))
 
-  for (const { symbols, total } of balances) {
+  for (const balance of balances) {
+    if (!balance) continue
+    const { symbols, total } = balance
     symbols.forEach((s, i) => {
       const symbol = ethers.decodeBytes32String(s)
       const cgId = cgIdBySymbol[symbol]

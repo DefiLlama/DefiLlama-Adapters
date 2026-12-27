@@ -3,7 +3,8 @@ const ADDRESSES = require('../coreAssets.json')
 // export names and shapes plus the TVL helpers (dexExport, sumTokens).
 const sdk = require('@defillama/sdk')
 const { transformDexBalances } = require('../portedTokens')
-const { getUniqueAddresses } = require('../utils')
+const { getUniqueAddresses, sliceIntoChunks } = require('../utils')
+const { getCache, setCache } = require('../cache')
 
 const sui = sdk.chains.sui
 
@@ -35,8 +36,29 @@ async function getObject(objectId) {
   return sui.getObject({ chain: 'sui', objectId })
 }
 
+// The public Sui GraphQL endpoint answers bursts with 429 and the sdk gives up after 1.5s of retries, which used to
+// fail the whole adapter on one throttled page. Big lists are therefore read in batches: a throttled batch waits and
+// is retried on its own, the batches already read are kept.
+const OBJECT_BATCH_SIZE = 1000
+const RATE_LIMIT_RETRY_DELAYS = [5_000, 15_000, 30_000]
+const isRateLimited = e => /\[429\]|\b429\b|rate limit|too many requests/i.test(String(e?.message ?? e))
+
+async function withRateLimitRetry(fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= RATE_LIMIT_RETRY_DELAYS.length || !isRateLimited(e)) throw e
+      await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_RETRY_DELAYS[attempt]))
+    }
+  }
+}
+
 async function getObjects(objectIds, { sleep, skipLayout = false } = {}) {
-  return sui.getObjects({ chain: 'sui', objectIds, skipLayout, sleep, concurrency: 20 })
+  const objects = []
+  for (const batch of sliceIntoChunks(objectIds, OBJECT_BATCH_SIZE))
+    objects.push(...await withRateLimitRetry(() => sui.getObjects({ chain: 'sui', objectIds: batch, skipLayout, sleep, concurrency: 10 })))
+  return objects
 }
 
 async function getObjectsByType(type, { transform } = {}) {
@@ -72,6 +94,31 @@ async function getDynamicFieldObjects({ parent, cursor = null, limit = 48, items
   return items
 }
 
+// Pool ids announced by a creation event. The events are append-only, so the ids are cached and a run only walks
+// the events emitted since the newest one it has seen (the window is inclusive, the id set drops the overlap)
+// instead of paging through the whole history every time.
+async function getPoolIdsFromEvents({ eventType, eventTransform = i => i }) {
+  const cacheKey = eventType.replace(/[^a-zA-Z0-9]+/g, '-')
+  const cache = await getCache('sui-dex-pools', cacheKey)
+  const poolIds = Array.isArray(cache.poolIds) ? cache.poolIds : []
+  const known = new Set(poolIds)
+  const prevLastTimestamp = poolIds.length ? cache.lastTimestamp : undefined
+  let lastTimestamp = prevLastTimestamp
+
+  const events = await withRateLimitRetry(() => sui.queryEvents({ chain: 'sui', eventType, skipLayout: true, withMetadata: true, startTimestamp: lastTimestamp }))
+  let added = 0
+  events.forEach(({ json, timestamp }) => {
+    if (timestamp > (lastTimestamp ?? 0)) lastTimestamp = timestamp
+    const id = eventTransform(json)
+    if (known.has(id)) return
+    known.add(id)
+    poolIds.push(id)
+    added++
+  })
+  if (added || lastTimestamp !== prevLastTimestamp) await setCache('sui-dex-pools', cacheKey, { lastTimestamp, poolIds })
+  return poolIds
+}
+
 function dexExport({
   account,
   poolStr,
@@ -92,8 +139,7 @@ function dexExport({
         if (!eventType) {
           pools = await getDynamicFieldObjects({ parent: account, idFilter: i => poolStr ? i.objectType.includes(poolStr) : i })
         } else {
-          pools = await queryEvents({ eventType, transform: eventTransform })
-          pools = await getObjects(pools)
+          pools = await getObjects(await getPoolIdsFromEvents({ eventType, eventTransform }))
         }
         sdk.log(`[sui] Number of pools: ${pools.length}`)
         pools.forEach(i => {

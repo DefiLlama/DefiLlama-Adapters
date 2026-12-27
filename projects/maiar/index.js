@@ -1,5 +1,7 @@
 const { default: PromisePool } = require('@supercharge/promise-pool')
 const { call, queryContractWithAbi, getTokenData, toBech32 } = require("../helper/chain/elrond");
+const { getLowValueCache } = require('../helper/cache/lowValue')
+const { sliceIntoChunks } = require('../helper/utils')
 
 // https://github.com/multiversx/mx-exchange-sc
 const ROUTER = 'erd1qqqqqqqqqqqqqpgqq66xk9gfr4esuhem3jru86wg5hvp33a62jps2fy57p'
@@ -53,15 +55,28 @@ async function runQueries(items, fn) {
 // Most pairs are TOKEN/WEGLD or TOKEN/USDC and the long tail of TOKENs is unpriced or mispriced,
 // so a pair with a core side is valued as twice that side, the same way sumUnknownTokens does on EVM
 const CORE_TOKENS = ['WEGLD-bd4d79', 'USDC-c76f1f', 'USDT-f8c08c']
+//
+// Reading a pair is one vm query, paced at ~2 a second by the public api, and most of the ~380 pairs hold next to
+// nothing. A pair worth less than $100 is stored with the balances it added, counted from the store, and read again
+// once a week (helper/cache/lowValue.js). A token with no price counts as $0 there and stays in the stored balances.
 async function tvl(api) {
   const pairs = await queryContractWithAbi({ target: ROUTER, funcName: 'getAllPairContractMetadata', outputType: 'PairContractMetadata', abiTypes: PAIR_METADATA_TYPES, multiValue: true })
-  await runQueries(pairs, async ({ first_token_id, second_token_id, address }) => {
-    const [reserve0, reserve1] = await call({ target: toBech32(address), abi: 'getReservesAndTotalSupply', responseTypes: ['number', 'number', 'number'] })
-    const reserves = [[first_token_id, reserve0], [second_token_id, reserve1]]
-    const core = reserves.find(([token]) => CORE_TOKENS.includes(token))
-    if (core) return api.add(core[0], BigInt(core[1]) * 2n)
-    reserves.forEach(([token, reserve]) => api.add(token, reserve))
-  })
+  const byAddress = Object.fromEntries(pairs.map(pair => [toBech32(pair.address), pair]))
+  const lowValue = await getLowValueCache({ api, project: 'xexchange', key: 'pairs', ignoreUnpriced: true, keepUnpriced: true, checkpointEvery: 50 })
+  const pending = lowValue.filter(Object.keys(byAddress))
+
+  for (const group of sliceIntoChunks(pending, 50)) {
+    const results = []
+    await runQueries(group, async (pairAddress) => {
+      const { first_token_id, second_token_id } = byAddress[pairAddress]
+      const [reserve0, reserve1] = await call({ target: pairAddress, abi: 'getReservesAndTotalSupply', responseTypes: ['number', 'number', 'number'] })
+      const reserves = [[first_token_id, reserve0], [second_token_id, reserve1]]
+      const core = reserves.find(([token]) => CORE_TOKENS.includes(token))
+      results.push([pairAddress, core ? { [core[0]]: (BigInt(core[1]) * 2n).toString() } : Object.fromEntries(reserves)])
+    })
+    await lowValue.record(results)
+  }
+  await lowValue.save()
 }
 
 // Locking MEX burns it and mints xMEX 1:1, so the outstanding xMEX supply is the locked MEX.

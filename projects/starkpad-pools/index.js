@@ -16,7 +16,8 @@ const REGISTERED = '0x1d2e174878da0d37d30e459c46a086c396c158c8b5d33d7ec5b32e7790
 // Bonding-curve pad: a graduated curve's STRK goes into a full-range Positions NFT the pad keeps.
 const PAD = '0x047736b80d5bc29516bb11bca8a473127510b960606597b2e04d15083ebacc89'
 const FULL_RANGE = 88712960 // curve pad ekubo.cairo full_range_bounds: floor(MAX_TICK 88722883 / 19802) * 19802
-const STARKPAD = '0x039db4cc1c98ebb3e7dbf74b9af26f551a114e8de10dadce764b070386acc779' // the project's own token, never TVL
+const STARKPAD = '0x039db4cc1c98ebb3e7dbf74b9af26f551a114e8de10dadce764b070386acc779' // the project's own token: reported as staking, never as TVL
+const isOwn = (quote) => same(quote, STARKPAD)
 
 const abi = (name, inputs, outputs) => ({
   name, type: 'function', customInput: 'address',
@@ -58,7 +59,7 @@ function amounts(liquidity, sqrt, lower, upper) {
   return { amount0: L * (upper - p) / (p * upper) * Q128, amount1: L * (p - lower) / Q128 }
 }
 
-async function feeLockerPositions(api) {
+async function feeLockerPositions(api, own) {
   const count = Number(await call({ target: FEE_LOCKER, abi: ABIS.launchCount }))
   if (!count) return
   const calls = Array.from({ length: count }, (_, i) => ({ params: [i + 1] })) // launch ids start at 1
@@ -70,7 +71,7 @@ async function feeLockerPositions(api) {
   })
   positions.forEach((p, i) => {
     if (!same(p.extension, FEE_LOCKER)) throw new Error('Unexpected STARKPad fee-locker pool')
-    if (same(p.quote, STARKPAD)) return
+    if (isOwn(p.quote) !== own) return
     const sqrt = Number(BigInt(prices[i].sqrtLow) + (BigInt(prices[i].sqrtHigh) << 128n))
     const { amount0, amount1 } = amounts(states[i].liquidity, sqrt,
       tickToSqrt(p.lowerMag, p.lowerSign), tickToSqrt(p.upperMag, p.upperSign))
@@ -86,7 +87,7 @@ async function nftPositions(api, nfts) {
   infos.forEach((info, i) => api.add(nfts[i].quote, nfts[i].quoteIsToken0 ? info.amount0 : info.amount1))
 }
 
-async function legacyLockerPositions(api) {
+async function legacyLockerPositions(api, own) {
   const nfts = []
   for (const { target, fromBlock } of LEGACY_LOCKERS) {
     const logs = await getLogs({ target, fromBlock, topics: [REGISTERED] })
@@ -94,7 +95,7 @@ async function legacyLockerPositions(api) {
     if (!ids.length) continue
     const positions = await multiCall({ target, abi: ABIS.position, calls: ids.map((id) => ({ params: [id] })) })
     positions.forEach((p, i) => {
-      if (same(p.quote, STARKPAD)) return
+      if (isOwn(p.quote) !== own) return
       nfts.push({
         quote: hex(p.quote), quoteIsToken0: same(p.quote, p.token0),
         params: [ids[i], p.token0, p.token1, p.fee, p.tickSpacing, p.extension, p.lowerMag, p.lowerSign, p.upperMag, p.upperSign].map(hex),
@@ -121,15 +122,21 @@ async function graduatedCurvePositions(api) {
 }
 
 async function tvl(api) {
-  await feeLockerPositions(api)
-  await legacyLockerPositions(api)
+  await feeLockerPositions(api, false)
+  await legacyLockerPositions(api, false)
   await graduatedCurvePositions(api)
 }
 
+// STARKPAD held as the quote side of launch pools paired with it. Graduated curves are STRK only.
+async function staking(api) {
+  await feeLockerPositions(api, true)
+  await legacyLockerPositions(api, true)
+}
+
 module.exports = {
-  methodology: 'Counts only the quote-token side (STRK) of the Ekubo liquidity that STARKPad launches lock forever: positions held by the STARKPad fee locker, by the earlier v3/v4 lockers, and by the bonding-curve pad for graduated tokens. Launched tokens, STARKPAD and uncollected fees are not counted. Ekubo also counts these pools.',
+  methodology: 'Counts only the quote-token side (STRK) of the Ekubo liquidity that STARKPad launches lock forever: positions held by the STARKPad fee locker, by the earlier v3/v4 lockers, and by the bonding-curve pad for graduated tokens. Launched tokens and uncollected fees are not counted. STARKPAD on the quote side of launch pools paired with it is reported under staking, not TVL. Ekubo also counts these pools.',
   doublecounted: true,
   timetravel: false,
   start: '2026-10-11',
-  starknet: { tvl },
+  starknet: { tvl, staking },
 }

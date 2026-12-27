@@ -7,7 +7,9 @@ const FACTORY_FROM_BLOCK = 26157501
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
 const ACCOUNT_MARGIN_SUMMARY = '0x000000000000000000000000000000000000080F'
 const PERP_DEX_INDEX = 0
-const CHUNK = 50 // accounts per Multicall3 batch (tune to the RPC's eth_call gas cap)
+// accounts per Multicall3 batch. The precompile read is gas heavy and its cost varies: 50 per batch ran past the
+// 50M eth_call gas cap of the HyperEVM RPCs on some runs ("out of gas: gas required exceeds: 50000000")
+const CHUNK = 20
 
 const coder = AbiCoder.defaultAbiCoder()
 const AGGREGATE3 = 'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)'
@@ -26,13 +28,25 @@ async function tvl(api) {
   //    The precompile takes raw abi(uint32 perpDexIndex, address) — NO function selector —
   //    and returns (int64 accountValue, uint64 marginUsed, uint64 ntlPos, int64 rawUsd).
   let total = 0n
-  for (let i = 0; i < traders.length; i += CHUNK) {
-    const calls = traders.slice(i, i + CHUNK).map((t) => [
+  // a batch that still runs out of gas is split in two and read again, down to a single account
+  const queue = []
+  for (let i = 0; i < traders.length; i += CHUNK) queue.push(traders.slice(i, i + CHUNK))
+  while (queue.length) {
+    const batch = queue.shift()
+    const calls = batch.map((t) => [
       ACCOUNT_MARGIN_SUMMARY,
       true, // allowFailure
       coder.encode(['uint32', 'address'], [PERP_DEX_INDEX, t]),
     ])
-    const results = await api.call({ target: MULTICALL3, abi: AGGREGATE3, params: [calls] })
+    let results
+    try {
+      results = await api.call({ target: MULTICALL3, abi: AGGREGATE3, params: [calls] })
+    } catch (e) {
+      if (batch.length === 1) throw e
+      const mid = Math.ceil(batch.length / 2)
+      queue.unshift(batch.slice(0, mid), batch.slice(mid))
+      continue
+    }
     for (const r of results) {
       const success = r[0] ?? r.success
       const returnData = r[1] ?? r.returnData

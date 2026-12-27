@@ -400,6 +400,8 @@ module.exports = {
     "3PYizTwdQy34GbpzC2D5QmfatUeetc2sEE",
     "bc1q8pmj4kgvmg0yqpjhqwr9gqxhktlndzultkwaaz",
     "bc1qlz4as7vs8jr5glhxtee3a0vr40j56uslg24r0w",
+    "bc1qdca77e2gr5wsatvpe2narhmskvpcz4szvpv8q3",
+    "bc1q7dyf3uqpr4s5a87a4gkcw7t74u0rxzr76mgmxv",
   ],
   bigone: [
     "bc1qu02z43yduyjx6saeea4l54qqulvz568qnzgaes",
@@ -445,6 +447,12 @@ module.exports = {
     "bc1pk0ynqw5zt36sep3eq5qe3c70w7vcwremwv092e02e0htm9wlm7zsf4dvt6", // add on 21/10/2026
     "19E7ErLwXbACKhfNoBAngYK6DBPukmx9V1", // add on 09/11/2026
     "1EDu33g4TfWtQHktDK9uNS6GvhqhrmqP2q", // add on 09/11/2026
+    "bc1qzq59tf7jxah3zdgc8y5p2uzdgsqnmma39wzltm", // add on 24/12/2026
+    "bc1q53mpynyadu8tg2jynhyv74tkk96whpgkeff084", // add on 24/12/2026
+    "bc1qullphdh963gnqk7ke38ccua9d73htw7acgg2jm", // add on 24/12/2026
+    "12US8Zpaz4kDccmsQMhxTCEBkjQdjysDDk", // add on 24/12/2026
+    "1FzbGDDHXbHuQeeVQDTmDuhS8XttdXaLhA", // add on 24/12/2026
+    "1N9fW4j4MhyFap4CoRuo1t13QMQXruu1ff", // add on 24/12/2026
   ],
   bitmake: [
     // wallet provide by a bitmake team
@@ -600,6 +608,7 @@ module.exports = {
   coinw: [
     "14Z9KSmCo1UjvBiXj2j9er35GmGmaFxsmE",
     "1KYBKqRjGbRynSiyoiHndULssXrEeWhvU8",
+    "bc1q42kvqt0e3f27qhd2ucnprarl5ywpuj7tu0h9v2",
   ],
   cryptoCom: [
     "bc1qpy4jwethqenp4r7hqls660wy8287vw0my32lmy",
@@ -939,6 +948,7 @@ module.exports = {
     "19EgVpboqNjortWyhJSDAGRvHDtduqiSfr",
     "19AtrEvJv7UY75tvWkXMxLUAYibxpZhFfN",
     "17PpCEuQUT7xxP1ocfhvFdwQyrB5dG1dQP",
+    "bc1qauuwm79lmmhyddqe0j5y3dd3t65k50ge003ssw",
   ],
   robinhood: [
     "bc1qprdf80adfz7aekh5nejjfrp3jksc8r929svpxk",
@@ -974,6 +984,8 @@ module.exports = {
     "bc1qqdme8aca3xrpuy6y5nn2rxpyqwsm52sy89pup5",
     "bc1q6ln9rpknwmvaur2qrfeqztz7kjz003kzr3h30n",
     "bc1qzzr6f2yh649nytecxt8z9nlex0nxrkxletelf0eqdf56tfuzn3wshthqg9",
+    "bc1q6qy9na6gqx44kpfdhn586hdecuzxa53snyurq4",
+    "bc1quvvgsuyky3lccuhdwte0jyq7d0d7lvmkrv7p7u",
   ],
   indiaCovid: ["bc1q220k2449fau0pxu9hfn28q3w4k99ep9hwsa5fa"],
   wooCEX: [
@@ -1113,6 +1125,11 @@ module.exports = {
     "bc1qn4xndkgx0df9jwv79uwrlreaq3luwh3thu5s2traqp3z9kufst6qqwh5tf",
   ],
   tothemoon: ["bc1q50uxvgu5paqj22fg27s352wggev70xs9f8lhnk"],
+  brasilBitcoin: [
+    "bc1qz2e9mgn0awjwmwxxkzlj0s42yegqtkktys6t7w",
+    "bc1qpy7j4ck2ytthl8lcu5cm6ryjeu0nr7sk76q4zx",
+    "1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J",
+  ],
   indodax: [
     "bc1q38fx9nxc0urh6dln2950j3eetedhwml0xhlfce",
     "bc1qvnk8xkw9esmujpjz00hs4706j3803s9nf5z2px",

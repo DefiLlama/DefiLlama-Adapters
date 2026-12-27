@@ -753,6 +753,13 @@ const uniV3Configs = {
       permitFailure: true, // pools with hyperliquid pseudo-token addresses (0x333..., 0xccc...) revert balanceOf
     },
   },
+  'hyperswap-v3': {
+    methodology: 'Counts the token balances held by every HyperSwap V3 concentrated-liquidity pool on Hyperliquid. Pools are discovered from PoolCreated events emitted by the HyperSwap V3 factory',
+    hyperliquid: {
+      factory: '0xB1c0fa0B789320044A6F623cFe5eBda9562602E3',
+      fromBlock: 15337,
+    },
+  },
   'icecreamswap-v3': {
     core: {
       factory: '0xa8a3AAD4f592b7f30d6514ee9A863A4cEFF6531D',
@@ -852,7 +859,11 @@ const uniV3Configs = {
     hyperliquid: {
       factory: '0x40059A6F242C3de0E639693973004921B04D96AD',
       fromBlock: 592235,
-      blacklistedTokens: ['0x1d25eeeee9b61fe86cff35b0855a0c5ac20a5feb'],
+      blacklistedTokens: [
+        '0x1d25eeeee9b61fe86cff35b0855a0c5ac20a5feb',
+        '0x0000000000000000000000000000000000000001', // a pool was created against the ecrecover precompile, balanceOf reverts
+      ],
+      permitFailure: true,
     },
   },
   'liberty-swap': {
@@ -2010,6 +2021,7 @@ const uniV3Configs = {
     base: { factory: '0xCe4a761e8673928E40F9C573777590b7d7e2212D', fromBlock: 68237882 },
     soneium: { factory: '0x4F93440A790c7356715A99Bfe6482e4c22CDf1bc', fromBlock: 31935876 },
     astar: { factory: '0xB9bFE0b79c1F4f3D2aca857b47270292Bd827e8E', fromBlock: 15857659 },
+    ethereum: { factory: '0x9873067f133cA54a93D6627a09F26c5BF1702093', fromBlock: 26718057 },
   },
 }
 

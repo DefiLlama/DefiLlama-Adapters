@@ -14,6 +14,12 @@
 ---
 ## (Needs to be filled only for new listings)
 
+##### Are you part of the project's core team, or a community member? (core team / community):
+<!--
+- Core team: you work on the project. Create a DefiLlama team with your project email and claim this listing at https://defillama.com/team so we can verify you.
+- Community: you use or follow the project but don't work on it.
+-->
+
 ##### Name (to be shown on DefiLlama):
 
 ##### Twitter Link:

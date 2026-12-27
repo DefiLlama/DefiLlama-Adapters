@@ -735,7 +735,9 @@ tokensAndOwners [
     [token, owner] - eg ["0xaaa", "0xbbb"]
 ]
 */
-async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereum", transformAddress, { resolveLP = false, unwrapAll = false, blacklistedLPs = [], skipFixBalances = false, abis = {}, permitFailure = false, sumChunkSize = undefined, sumChunkSleep = 3000 } = {}) {
+// multiCallChunkSize: balanceOf calls per multicall request, when the chain default (300) is too small for a long
+// owners x tokens list. A batch that turns out too heavy is split by the SDK and retried.
+async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereum", transformAddress, { resolveLP = false, unwrapAll = false, blacklistedLPs = [], skipFixBalances = false, abis = {}, permitFailure = false, sumChunkSize = undefined, sumChunkSleep = 3000, multiCallChunkSize = undefined } = {}) {
   if (!transformAddress)
     transformAddress = getChainTransform(chain)
 
@@ -778,6 +780,7 @@ async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereu
       abi: 'erc20:balanceOf',
       block,
       chain,
+      chunkSize: multiCallChunkSize,
     })
 
     let balanceOfTokens
@@ -877,6 +880,9 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
   if (api) {
     chain = api.chain ?? chain
     block = api.block ?? block
+    if (!block && api.timestamp && api.timestamp <= (Date.now() / 1e3 - 2 * 3600)) {
+      block = await api.getBlock()
+    }
     if (!balances) balances = api.getBalances()
   } else {
     api = new sdk.ChainApi({ chain, block })
@@ -1021,6 +1027,7 @@ async function sumTokens2({
     // onlyUseExistingCache
   },
   sumChunkSize = undefined,
+  multiCallChunkSize = undefined,
   uniV3ExtraConfig = {
     // positionIds
     // nftAddress
@@ -1058,6 +1065,12 @@ async function sumTokens2({
 
   const useCurrentBalances = !api?.timestamp || api?.timestamp > (Date.now() / 1e3 - 3600)  // if timestamp field is missing or within the last hour, we use current balances
 
+  if (!block && api.timestamp && api.timestamp <= (Date.now() / 1e3 - 2 * 3600)) {
+    block = await api.getBlock()
+  }
+
+  if (owner) owners.push(owner)
+
   if (fetchCoValentTokens && !useCurrentBalances) {
     const chainMap = {
       avax: 'avalanche',
@@ -1076,7 +1089,6 @@ group by
     tokens = tokens.concat(alltokens.map(t => t.token_address)).concat([ADDRESSES.null])
   }
 
-  if (owner) owners.push(owner)
   if (token) tokens.push(token)
   tokens = getUniqueAddresses(tokens, chain)
   owners = getUniqueAddresses(owners, chain)
@@ -1178,7 +1190,7 @@ group by
   log(chain, 'summing tokens', tokensAndOwners.length)
 
 
-  await sumTokens(balances, tokensAndOwners, block, chain, transformAddress, { resolveLP, unwrapAll, blacklistedLPs, skipFixBalances: true, abis, permitFailure, sumChunkSize, sumChunkSleep, })
+  await sumTokens(balances, tokensAndOwners, block, chain, transformAddress, { resolveLP, unwrapAll, blacklistedLPs, skipFixBalances: true, abis, permitFailure, sumChunkSize, sumChunkSleep, multiCallChunkSize, })
 
 
   if (resolveIchiVault)

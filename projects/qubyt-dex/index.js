@@ -1,7 +1,12 @@
 const { call, multiCall, sumTokens } = require('../helper/chain/starknet')
 
 // Qubyt DEX, Qubyt's own exchange on Starknet: https://github.com/Qubytfun/qubyt-contracts/tree/main/dex
-const LAUNCHER = '0x254a3b61e824c8493275cf7d6520a9e6d0e87efb698cb484e33bef0ed3e3264' // QubytDexLauncher: one pool per coin
+// QubytDexLauncher v1, v2 (paused, pools still trade) and v3: one pool per coin
+const LAUNCHERS = [
+  '0x254a3b61e824c8493275cf7d6520a9e6d0e87efb698cb484e33bef0ed3e3264',
+  '0x5210ce26c6e33ec183d94eff53358f797d1e743ced8d7cedfecf311e229cefd',
+  '0x7ed4e7b071683adf6695688983450f0406663ed975065daf6a613eb56332011',
+]
 const FACTORY = '0x67f3070544f1370c169f8b6979e1d08be12870129a460c3a13c4efc5e1439f6' // QubytFactory: x*y=k pairs
 const QBYT = '0x44e0672fd5e50de73696693d3d9eebf3a06490d8b0012b6f0203c0d5325eccc'
 
@@ -40,12 +45,14 @@ async function getPairs() {
 async function tvl(api) {
   // Launch pools: the real quote the curve holds. The virtual starting quote, uncollected fees and the
   // launched coin itself are not counted. The pools have no withdraw function.
-  const count = await call({ target: LAUNCHER, abi: ABIS.launchCount })
-  if (Number(count)) {
-    const tokens = await multiCall({ target: LAUNCHER, abi: ABIS.launchAt, calls: range(count) })
-    const launches = await multiCall({ target: LAUNCHER, abi: ABIS.getLaunch, calls: tokens.map((t) => ({ params: [hex(t)] })) })
+  for (const launcher of LAUNCHERS) {
+    const count = await call({ target: launcher, abi: ABIS.launchCount })
+    if (!Number(count)) continue
+    const tokens = await multiCall({ target: launcher, abi: ABIS.launchAt, calls: range(count) })
+    const launches = await multiCall({ target: launcher, abi: ABIS.getLaunch, calls: tokens.map((t) => ({ params: [hex(t)] })) })
     const reals = await multiCall({ abi: ABIS.realQuote, calls: launches.map((l) => ({ target: hex(l.pool) })) })
     launches.forEach((launch, i) => {
+      if (BigInt(launch.quote) === BigInt(QBYT)) return // own token
       const real = BigInt(reals[i].low) + (BigInt(reals[i].high) << 128n)
       api.add(hex(launch.quote), real.toString())
     })
@@ -69,7 +76,7 @@ async function staking(api) {
 }
 
 module.exports = {
-  methodology: 'Real STRK held by each Qubyt DEX coin launch pool (the virtual starting reserve, uncollected fees and the launched coins are not counted), plus third-party reserves of QubytFactory pairs. QBYT held in QubytFactory pairs is counted under staking.',
+  methodology: 'Real quote (STRK or another allowed quote, QBYT excluded) held by each Qubyt DEX coin launch pool of launchers v1, v2 and v3 (the virtual starting reserve, uncollected fees and the launched coins are not counted), plus third-party reserves of QubytFactory pairs. QBYT held in QubytFactory pairs is counted under staking.',
   timetravel: false,
   start: '2026-12-11',
   starknet: { tvl, staking },

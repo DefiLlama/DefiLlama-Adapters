@@ -37,7 +37,7 @@ async function robinhoodTvl(api) {
 module.exports = {
   timetravel: false,
   methodology:
-    'TVL is the sum of the token balances held by the Umbra V2 shielded pools, read directly from chain state. On Solana, V2 custodies every SPL token deposit in token accounts owned by a single vault authority, and native SOL deposits as the lamport balance of a single program-owned vault. On Robinhood Chain, a single pool contract holds every allowed asset, with ETH held natively. Nothing is borrowed, lent or rehypothecated by Umbra itself, and Umbra\'s own token is counted under staking where users have deposited it into the pool.',
+    'TVL is the sum of the token balances held by the Umbra V2 shielded pools, read directly from chain state. On Solana, V2 custodies every SPL token deposit in token accounts owned by a single vault authority, and native SOL deposits as the lamport balance of a single program-owned vault. On Robinhood Chain, a single pool contract holds every allowed asset, with ETH held natively. Nothing is borrowed, lent or rehypothecated by Umbra itself. UMBRA in the pool is not staked: it is an ordinary user deposit like any other token, with no lockup and no rewards. It appears under staking only because DefiLlama reports a protocol\'s own token there.',
   solana: { tvl, staking },
   robinhood: { tvl: robinhoodTvl },
 }

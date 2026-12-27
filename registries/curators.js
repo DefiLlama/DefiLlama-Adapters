@@ -4,6 +4,17 @@ const { getCuratorExport } = require('../projects/helper/curators')
 // top-level metadata). Each entry holds the raw config object passed to getCuratorExport,
 // plus any extra top-level keys under _meta.
 const configs = {
+  "supro-finance": {
+    config: {
+      methodology: 'Counts USDT-denominated net assets of the supUSDT vault once via totalAssets(). Includes manager-valued offchain holdings and maritime receivables, not just USDT reserves. Also counted by Lagoon.',
+      start: 1791470008, // BSC deployment, block 126460638
+      blockchains: {
+        bsc: {
+          erc4626: ['0x2795f40bf9a20575125a8f42daa6461b4c0e5615'],
+        },
+      },
+    },
+  },
   "kamui": {
     config: {
       methodology: 'Counts the assets (totalAssets) held by the Kamui Stable, Balanced, Boosted, kGear and Pro (kPRO) vaults, ERC-4626 (ERC-7540) vaults on Lagoon infrastructure curated by Kamui. kGear is counted net of its Gearbox debt. Also counted under Lagoon.',
@@ -399,13 +410,28 @@ const configs = {
   },
   "cassa": {
     config: {
-      methodology: 'Count all assets are deposited in all vaults curated by Cassa.',
+      methodology: 'Counts assets in the Cassa RWA Euler Earn vault, its Cassa-governed Euler markets and the Symbiotic Liquid Lane USDC vault on Ethereum, with overlapping deposits counted once. On Monad, values the Accountable USD Yen Carry & Divergence vault in USDC using convertToAssets(totalSupply()).',
       blockchains: {
         ethereum: {
           euler: [
-            '0xBc79C4DA0452152D2C329ADE328C79705a964CEE',
-            '0x61332fE07Ee0faa8a087ba00f43d581871441139',
-            '0x6876374E4AC054bfCA389109570Ae15b4d25e279',
+            '0xBc79C4DA0452152D2C329ADE328C79705a964CEE', // Cassa RWA Euler Earn
+            // Cassa RWA market group: https://github.com/euler-xyz/euler-labels/blob/master/1/products.json
+            '0x7b3CAE4eACE26fF56Ac03cE6AD0e389f007375eA', // USPC collateral
+            '0xe9BA91e5EfDDdA4eE1ce99d4C7a8938924d47E7C', // AUSD against USPC
+            '0x9D341Dd568DA14F00f10CdEDa6c5cAFae916262b', // wSPYx collateral
+            '0xD5b4cd50dd2a7dbC74347E572f730fE1eB286a67', // AUSD against wSPYx
+            '0x61332fE07Ee0faa8a087ba00f43d581871441139', // wSTRCx collateral
+            '0xdFa6451EAC51c913003bfeb52418F55376996A64', // AUSD against wSTRCx
+            '0x6876374E4AC054bfCA389109570Ae15b4d25e279', // PT-reUSD-10DEC2026 collateral
+            '0xD5b786E64eB320940eEfB1570Fa4C82EC54dBf72', // AUSD against PT-reUSD-10DEC2026
+          ],
+          erc4626: [
+            '0xCed027AdBF0966447b25E16f943A10780D5D1c08', // Cassa Liquid Lane USDC
+          ],
+        },
+        monad: {
+          accountableVaults: [
+            '0xb0c4de2B510FA6958331407c5eCaBfb369e94c41', // YENCassa
           ],
         },
       },
@@ -1577,7 +1603,8 @@ const configs = {
             '0x79505efad14d289c84a71c28369b944ada25b131',
             '0x31744e44d6af88225c1dbefbe5df8308faea641b',
             '0xCd19f18884bf388b866D05cDd1ae351133821F01',
-            '0x01DBDB9748ECf71B1fFbb62f5cB41318531bA362'
+            '0x01DBDB9748ECf71B1fFbb62f5cB41318531bA362',
+            '0xB05aAB0b437a2776F84faE6EAD990420BE6FE98D', // Tokenized Stocks Yield (TAUTSYV)
           ]
         }
       }

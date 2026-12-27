@@ -14,6 +14,8 @@ const FUNDS = [
   { vault: '0x5BE5B092ad0D1f0C81f394F0E00086196115779c', lpRewards: '0xdc7C3a8bd003cE645EEB01b33456fb36B29af20a', fromBlock: 100084639 }, // gHOOD
   { vault: '0x6097C97446606F4D916286F73D381D032cDE7757', lpRewards: '0x6ee47D99Ba3975EF2c4312C838306E771c1a43C5', fromBlock: 113546476 }, // gsHOOD
   { vault: '0x6625D7704133CdF07dB1E01c3B597eBC8348E356', lpRewards: '0xE378C0Bf2560623EeCb5779e0266c29d5E04f395', fromBlock: 130146021 }, // gHOOD3x
+  { vault: '0x8c1d676da94B2e46A9320FDbd67b41F9f941b2d5', lpRewards: '0x53f448F3416fd1E062e3Af24fBcCAC3A6BA883F9', fromBlock: 134837016 }, // gAI3x
+  { vault: '0x241f864c87236C2AbaF87e9567F1f020362390b7', lpRewards: '0xbCbe200e0d8E58281F563ef6f009CBE45db929A0', fromBlock: 135814745 }, // gsAIX
 ]
 const FUND_SHARES = FUNDS.map(f => f.vault)
 
@@ -33,9 +35,10 @@ const liveFunds = async (api) => {
 }
 
 // Engines post collateral in a Morpho-style market:
-// - gsHOOD's short engines post USDG: counted here.
-// - gHOOD3x's long engine posts a wrapper of gHOOD fund shares (its FUND() is the gHOOD vault): skipped, because those shares'
-//   underlying is already counted in gHOOD's book. The USDG it borrows bought those gHOOD shares, so it is in gHOOD's book too.
+// - the short funds' engines (gsHOOD, gsAIX) post USDG: counted here.
+// - the 3x funds' long engines post a wrapper of fund shares (its FUND() is the gHOOD vault for gHOOD3x, the gAIX vault for
+//   gAI3x): skipped, because those shares' underlying is already counted in that fund's book. The USDG an engine borrows bought
+//   those shares, so it is in that book too.
 async function addEngineCollateral(api, engines) {
   const morphos = await api.multiCall({ abi: 'address:MORPHO', calls: engines })
   const markets = await api.multiCall({ abi: 'function marketParams() view returns (address, address, address, address, uint256)', calls: engines })
@@ -105,6 +108,6 @@ async function pool2(api) {
 }
 
 module.exports = {
-  methodology: 'TVL is the underlying assets of the G-Funds: every token held in each fund\'s book plus idle USDG awaiting creation. For the gsHOOD short fund, the USDG its engine holds and posts as collateral in its Morpho Blue market is counted. The gHOOD3x leveraged fund\'s engine posts gHOOD fund shares as collateral and borrows USDG to buy them; those shares are not counted again, because their underlying is already in gHOOD\'s book. Fund share tokens are not counted. Staking is GLDSTN in the staking contract and the GLDSTN staked, unstaking or owed as rewards in the Booster. Vesting is GLDSTN in the vested-stake contracts. Pool2 is the Uniswap v4 positions staked in the fund pools\' LP rewards contracts (USDG side only, the fund-share side is already in TVL). The protocol-owned GLD/GLDSTN positions are treasury and are counted in the treasury adapter, not here.',
+  methodology: 'TVL is the underlying assets of the G-Funds: every token held in each fund\'s book plus idle USDG awaiting creation. For the short funds (gsHOOD, gsAIX), the USDG their engines hold and post as collateral in their Morpho-style lending markets is counted. The leveraged funds\' engines (gHOOD3x, gAI3x) post gHOOD and gAIX fund shares as collateral and borrow USDG to buy them; those shares are not counted again, because their underlying is already in gHOOD\'s and gAIX\'s books. Fund share tokens are not counted. Staking is GLDSTN in the staking contract and the GLDSTN staked, unstaking or owed as rewards in the Booster. Vesting is GLDSTN in the vested-stake contracts. Pool2 is the Uniswap v4 positions staked in the fund pools\' LP rewards contracts (USDG side only, the fund-share side is already in TVL). The protocol-owned GLD/GLDSTN positions are treasury and are counted in the treasury adapter, not here.',
   robinhood: { tvl, staking, vesting, pool2 },
 }

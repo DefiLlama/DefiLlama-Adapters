@@ -1,4 +1,5 @@
 const ADDRESSES = require('../helper/coreAssets.json')
+const sdk = require('@defillama/sdk')
 const { post, get } = require('../helper/http')
 // MoreMarkets contract addresses
 const __inl_addresses = {
@@ -30,10 +31,9 @@ const __inl_addresses = {
   
   // RPC Endpoints
   RIPPLE_ENDPOINT: 'https://xrplcluster.com',
-  NEAR_ENDPOINT: 'https://rpc.mainnet.near.org',
   MORE_MARKETS_API: 'https://api.moremarkets.xyz/api',
 };
-const { XRP_MPC_ADDRESS, TERM_RLUSD_VAULT, RLUSD_TOKEN, RIPPLE_ENDPOINT, STNEAR_CONTRACT, NEAR_ACCOUNT, NEAR_ENDPOINT, MORE_MARKETS_API, HYPER_ETH, HYPER_BTC, HYPER_USD, FLARE_FXRP_TOKEN, FLARE_FXRP_LENS, FLARE_FXRP_ACCOUNTANT, HYPER_ETH_DATA_FEED, HYPER_BTC_DATA_FEED, HYPER_USD_DATA_FEED } = __inl_addresses;
+const { XRP_MPC_ADDRESS, TERM_RLUSD_VAULT, RLUSD_TOKEN, RIPPLE_ENDPOINT, STNEAR_CONTRACT, NEAR_ACCOUNT, MORE_MARKETS_API, HYPER_ETH, HYPER_BTC, HYPER_USD, FLARE_FXRP_TOKEN, FLARE_FXRP_LENS, FLARE_FXRP_ACCOUNTANT, HYPER_ETH_DATA_FEED, HYPER_BTC_DATA_FEED, HYPER_USD_DATA_FEED } = __inl_addresses;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MoreMarkets DeFiLlama adapter
@@ -182,30 +182,10 @@ async function getstNearBalance(api) {
   api.add(STNEAR_CONTRACT, balance);
 }
 
+// rpc.mainnet.near.org is deprecated and rate limited; the sdk rotates over the working NEAR endpoints
+// (NEAR_RPC env or its defaults) and retries
 async function getNearFtBalance(contractId, accountId) {
-  const body = {
-    jsonrpc: '2.0',
-    id: 'dontcare',
-    method: 'query',
-    params: {
-      request_type: 'call_function',
-      finality: 'final',
-      account_id: contractId,
-      method_name: 'ft_balance_of',
-      args_base64: Buffer.from(JSON.stringify({ account_id: accountId })).toString('base64')
-    }
-  };
-  
-  const res = await post(NEAR_ENDPOINT, body);
-  
-  if (res.result && res.result.result) {
-    // Parse the result from bytes to string
-    const resultString = Buffer.from(res.result.result).toString('utf-8');
-    // Remove quotes if present and return the balance
-    return resultString.replace(/"/g, '');
-  }
-  
-  return "0";
+  return sdk.chains.near.getTokenBalance({ token: contractId, account: accountId })
 }
 
 module.exports = {

@@ -6,6 +6,9 @@
 const coreAssets = require('../coreAssets.json')
 const sdk = require('@defillama/sdk');
 const { default: BigNumber } = require('bignumber.js');
+const { default: PromisePool } = require('@supercharge/promise-pool')
+const { sliceIntoChunks } = require('../utils')
+const { getLowValueCache } = require('../cache/lowValue')
 const algorand = sdk.chains.algorand
 const { getApplicationAddress } = algorand
 const stateCache = {}
@@ -47,12 +50,55 @@ async function searchAccountsAll({ appId, limit = 1000, searchParams = {}, sumTo
   return accounts
 }
 
-async function sumTokens({ owner, owners = [], tokens = [], token, balances, api, blacklistedTokens = [], tinymanLps = [], blacklistOnLpAsWell = false, tokensAndOwners = [], }) {
+// `lowValue: { project, key }`: for a long list of owners of which most hold next to nothing (one escrow per stream).
+// The indexer has no call for several accounts, so every owner is a request. An owner worth less than $100 is stored
+// with its balances, counted from the store, and read again once a week (helper/cache/lowValue.js).
+async function sumTokensLowValue({ owners, tokens, tokensAndOwners, balances, api, blacklistedTokens, lowValue }) {
+  const wanted = {} // owner -> the asset ids to count, or null for all of them
+  if (tokensAndOwners.length) tokensAndOwners.forEach(([token, owner]) => (wanted[owner] = wanted[owner] ?? new Set()).add(token))
+  else owners.forEach(owner => wanted[owner] = tokens.length ? new Set(tokens) : null)
+
+  const store = await getLowValueCache({
+    api: { chain: 'algorand', timestamp: api?.timestamp, add: (assetId, amount) => sdk.util.sumSingleBalance(balances, assetId, amount, 'algorand') },
+    project: lowValue.project, key: lowValue.key, checkpointEvery: 100,
+    // an asset with no price counts as $0 when sizing an owner, and stays in its stored balances
+    ignoreUnpriced: true, keepUnpriced: true,
+  })
+  const pending = store.filter(Object.keys(wanted))
+  for (const group of sliceIntoChunks(pending, 100)) {
+    const results = []
+    const { errors } = await PromisePool.withConcurrency(5).for(group).process(async (owner) => {
+      let assets = []
+      try {
+        assets = (await getAccountInfo(owner)).assets
+      } catch (e) {
+        if (!/account not found/i.test(e?.message)) throw e // a closed account holds nothing
+      }
+      const held = {}
+      assets.forEach(i => {
+        if (wanted[owner] && !wanted[owner].has(i['asset-id'])) return
+        if (blacklistedTokens.includes(i['asset-id'])) return
+        held[i['asset-id']] = BigNumber(i.amount).toFixed(0)
+      })
+      results.push([owner, held])
+    })
+    if (errors.length) throw errors[0]
+    await store.record(results)
+  }
+  await store.save()
+}
+
+async function sumTokens({ owner, owners = [], tokens = [], token, balances, api, blacklistedTokens = [], tinymanLps = [], blacklistOnLpAsWell = false, tokensAndOwners = [], lowValue, }) {
   if (!balances) {
     balances = api ? api.getBalances() : {}
   }
   if (owner) owners = [owner]
   if (token) tokens = [token]
+  if (lowValue) {
+    await sumTokensLowValue({ owners, tokens, tokensAndOwners, balances, api, blacklistedTokens, lowValue })
+    owners = []
+    tokensAndOwners = []
+  }
   if (tokensAndOwners.length) owners = tokensAndOwners.map(i => i[1])
   // closed accounts (balance 0, removed from the ledger) 404 on the indexer; they hold nothing, so count them as empty
   const accounts = await Promise.all(owners.map(async (owner) => {

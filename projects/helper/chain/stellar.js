@@ -5,6 +5,23 @@ const { stellar } = require('@defillama/sdk').chains
 
 const SOROBAN_RPC_URL = stellar.getSorobanEndpoints()[0]
 
+// The public Soroban RPCs answer simulateTransaction with the JSON-RPC error "preflight queue full; retry later"
+// whenever their simulation queue is saturated. It clears within seconds, but the sdk transport gives up after
+// 1.5s of retries, which failed the whole adapter. Wait longer here before giving up.
+const PREFLIGHT_RETRY_DELAYS = [2_000, 4_000, 8_000, 15_000, 30_000]
+const isPreflightQueueFull = e => /preflight queue full|retry later/i.test(String(e?.message ?? e))
+
+async function withPreflightRetry(fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= PREFLIGHT_RETRY_DELAYS.length || !isPreflightQueueFull(e)) throw e
+      await new Promise(resolve => setTimeout(resolve, PREFLIGHT_RETRY_DELAYS[attempt]))
+    }
+  }
+}
+
 // authorized + authorized_to_maintain_liabilities trustline balances (Horizon display units, 7 decimals)
 async function getAssetSupply(asset) {
   const [assetCode, assetIssuer] = asset.split('-')
@@ -21,7 +38,7 @@ const USDC = 'USDC-GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN'
 
 // USDC held by a Soroban contract (read through the asset's SAC)
 async function addUSDCBalance(api, account) {
-  const raw = await stellar.getTokenBalance({ asset: USDC, address: account })
+  const raw = await withPreflightRetry(() => stellar.getTokenBalance({ asset: USDC, address: account }))
   api.add(`${USDC}-1`, raw)
 }
 
@@ -46,7 +63,7 @@ async function sumTokens(config) {
     const tokens = config.tokens ?? []
     if (!tokens.length) console.log(`[stellar] ${owner} is a contract, pass the token contracts to read as tokens`)
     for (const token of tokens) {
-      const balance = await stellar.callSoroban({ contractId: token, method: 'balance', args: [owner] })
+      const balance = await callSoroban(token, 'balance', [owner])
       api.add(token, balance.toString())
     }
   } else {
@@ -114,7 +131,7 @@ function decodeStrKey(strKey) {
  * Returns the decoded ScVal (i128 / u64 -> bigint, addresses -> StrKey, vec -> array, map -> object)
  */
 async function callSoroban(contractId, fnName, args = []) {
-  return stellar.callSoroban({ contractId, method: fnName, args })
+  return withPreflightRetry(() => stellar.callSoroban({ contractId, method: fnName, args }))
 }
 
 /** Read a contract's instance storage via the Soroban RPC's `getLedgerEntries`

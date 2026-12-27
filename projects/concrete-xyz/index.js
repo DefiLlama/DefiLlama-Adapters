@@ -70,15 +70,18 @@ const tvl = async (api) => {
   const data = await getConfig('concrete-xyz/vaults', URL)
   const listed = Object.values(data[api.chainId]).filter(v => v.address)
   const concreteVaults = new Set(listed.map(v => v.address.toLowerCase()))
+  const isCurrent = !api.timestamp || api.timestamp > Date.now() / 1e3 - 3600
   const vaults = listed
-    .filter(v => Number(v.tvl) > 0 && !isTest(v))
+    // the API's tvl field is always current, so historic runs cannot use it to drop vaults closed since
+    .filter(v => !isTest(v) && (!isCurrent || Number(v.tvl) > 0))
     .filter(v => {
       const since = valuelessSince[`${api.chain}:${v.address.toLowerCase()}`]
       return !since || at <= Math.floor(new Date(since).getTime() / 1e3)
     })
 
   const addresses = vaults.map(v => v.address)
-  const assets = await api.multiCall({ calls: addresses, abi: abis.asset })
+  // vaults added to the API after the queried block have no code there, so their asset() call fails
+  const assets = await api.multiCall({ calls: addresses, abi: abis.asset, permitFailure: true })
   const totalAssets = await api.multiCall({ calls: addresses, abi: abis.totalAssets, permitFailure: true })
   // V2 totalAssets() reverts while the vault's accounting is stale or the vault is paused; cachedTotalAssets()
   // is the last valuation the vault accepted. V1 vaults have no cache, so those stay excluded.
@@ -88,7 +91,7 @@ const tvl = async (api) => {
 
   let apiTvl = 0
   for (let i = 0; i < vaults.length; i++) {
-    if (!totalAssets[i]) continue;
+    if (!assets[i] || !totalAssets[i]) continue;
     // a vault whose asset is another Concrete vault holds shares already counted at that vault
     if (concreteVaults.has(assets[i].toLowerCase())) continue;
     api.add(assets[i], totalAssets[i])
@@ -96,7 +99,7 @@ const tvl = async (api) => {
   }
 
   // throws if onchain tvl is >10% above API tvl (not thrown on historic runs since api tvl is always current)
-  if (!api.timestamp || api.timestamp > Date.now() / 1e3 - 3600) {
+  if (isCurrent) {
     const onchainTvl = await api.getUSDValue()
     if (onchainTvl > apiTvl * 1.1) throw new Error(`concrete-xyz ${api.chain}: onchain TVL $${onchainTvl.toFixed(0)} is >10% above API TVL $${apiTvl.toFixed(0)}`)
   }

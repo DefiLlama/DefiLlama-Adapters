@@ -16,6 +16,18 @@ const protocolDataHelper_old = '0xa874f66342a04c24b213BF0715dFf18818D24014'
 const exportsV1 = aaveExports('', addressesProviderRegistryXDAI, undefined, [protocolDataHelper])
 const exportsV2 = aaveExports('', addressesProviderRegistryXDAI_old, undefined, [protocolDataHelper_old])
 
+const WETH = '0x6a023ccd1ff6f2045c3309768ead9e68f978f6e1'
+
+async function borrowedV1(api) {
+  const balances = await exportsV1.borrowed(api)
+  // WETH stable debt compounds at an astronomical averageStableBorrowRate (~1.89e11 RAY),
+  // inflating borrowed WETH well past total WETH supply on Gnosis Chain (~2,364 WETH).
+  Object.keys(balances).forEach((key) => {
+    if (key.toLowerCase().endsWith(WETH)) delete balances[key]
+  })
+  return balances
+}
+
 module.exports = {
   // hallmarks: [
   //   ['2022-03-15', "Reentrancy attack"]
@@ -23,7 +35,7 @@ module.exports = {
   methodology: methodologies.lendingMarket,
   xdai: {
     tvl: sdk.util.sumChainTvls([exportsV1.tvl, exportsV2.tvl,]),
-    borrowed: sdk.util.sumChainTvls([exportsV1.borrowed,]),
+    borrowed: borrowedV1,
     staking: staking(agaveStakingContract, agaveTokenAddress)
   }
 }

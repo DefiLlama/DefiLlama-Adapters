@@ -39,7 +39,8 @@ async function get(endpoint, options = {}) {
     return data
   } catch (e) {
     sdk.log(e.message)
-    throw new Error(`Failed to get ${endpoint}`)
+    // the cause (status code, timeout, dns) goes in the error, the logs only keep this text
+    throw new Error(`Failed to get ${endpoint}: ${e.message}`)
   }
 }
 
@@ -53,7 +54,7 @@ async function post(endpoint, body, options) {
     return data
   } catch (e) {
     sdk.log(e.message)
-    throw new Error(`Failed to post ${endpoint}`)
+    throw new Error(`Failed to post ${endpoint}: ${e.message}`)
   }
 }
 

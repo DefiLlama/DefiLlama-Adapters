@@ -1,6 +1,6 @@
 const { sumTokens2, unwrapSlipstreamNFT } = require("../helper/unwrapLPs");
 const utils = require('../helper/utils')
-const { getCache, setCache } = require('../helper/cache')
+const { getCache, setCache, cachedGraphQuery } = require('../helper/cache')
 
 const config = {
   base: {
@@ -94,8 +94,41 @@ const config = {
     wsSlipNFT: "0xD74339e0F10fcE96894916B93E5Cc7dE89C98272".toLowerCase(),
     pools: [],
     resolveSlipstreamV2: false,
+    // api.arcadia.finance stopped serving Unichain (422: chain_id should be '8453', '10', '1' or '4663').
+    // The registry here never listed an ERC20 (its AssetAdded log holds only the LP position NFTs), and an
+    // account holds its positions itself, so spot accounts are read on-chain by owner instead.
+    spotAccountsOnChain: true,
+    uniV4Subgraph: 'Bd8UnJU8jCRJKVjcW16GHM3FNdfwTojmWb3QwSAmv8Uc',
   },
 };
+
+/**
+ * Uniswap V4 position ids held by a set of accounts. The V4 position manager cannot list the positions
+ * of an owner, so the ids come from the subgraph and ownership is confirmed on-chain.
+ * @param {object} api DefiLlama ChainApi
+ * @param {object} chainConfig entry of `config`
+ * @param {string[]} owners account addresses
+ * @returns {Promise<string[]>} position ids
+ */
+async function getUniV4IdsByOwners(api, chainConfig, owners) {
+  const { uniV4NFT, uniV4Subgraph } = chainConfig
+  if (!uniV4NFT || !uniV4Subgraph || !owners.length) return []
+  const ownerSet = new Set(owners.map(i => i.toLowerCase()))
+  const idSet = new Set()
+  const ownerChunks = utils.sliceIntoChunks([...ownerSet], 200)
+  for (let i = 0; i < ownerChunks.length; i++) {
+    const query = `query getIds($lastId: String!) {
+      positions(first: 1000 where: { id_gt: $lastId owner_in: ${JSON.stringify(ownerChunks[i])} }) { id }
+    }`
+    const cacheKey = i === 0 ? `${CACHE_PROJECT}/uni-v4-positions-${api.chain}` : `${CACHE_PROJECT}/uni-v4-positions-${api.chain}-${i}`
+    const data = await cachedGraphQuery(cacheKey, uniV4Subgraph, query, { fetchById: true })
+    if (Array.isArray(data)) data.forEach(item => idSet.add(item.id))
+  }
+  const ids = [...idSet]
+  // the subgraph, or the stored copy used when it is down, can lag: keep only what an account still holds
+  const holders = await api.multiCall({ abi: 'function ownerOf(uint256) view returns (address)', calls: ids, target: uniV4NFT, permitFailure: true })
+  return ids.filter((_, i) => holders[i] && ownerSet.has(holders[i].toLowerCase()))
+}
 
 async function unwrapArcadiaAeroLP({ api, ownerIds, chainConfig }) {
   const { wAeroNFT, sAeroNFT, sSlipNFT, sSlipV2NFT, sSlipV3NFT, wsSlipNFT, wsSlipV2NFT, wsSlipV3NFT, slipNFT, slipV2NFT, slipV3NFT, metadexCLNFT, sMetadexCLNFT, wsMetadexCLNFT, wMetadexNFT, sMetadexNFT, wMetadexSpotNFT, wsMetadexNFT } = chainConfig
@@ -301,7 +334,13 @@ async function tvl (api) {
   const emptyCacheKey = `empty-v2-accounts/${api.chain}`
   const { seenEmpty = {} } = isCurrentRun ? await getCache(CACHE_PROJECT, emptyCacheKey) : {}
   const firstFresh = v2Accounts.length - FRESH_ACCOUNTS
-  const v2ToFetch = v2Accounts.filter((account, i) => i >= firstFresh || !seenEmpty[account] || now - seenEmpty[account] >= EMPTY_RECHECK_SECONDS)
+  const v2ToFetch = chainConfig.spotAccountsOnChain ? [] : v2Accounts.filter((account, i) => i >= firstFresh || !seenEmpty[account] || now - seenEmpty[account] >= EMPTY_RECHECK_SECONDS)
+
+  if (chainConfig.spotAccountsOnChain) {
+    // V3 and Slipstream positions are listed by owner in the last sumTokens2 call, V4 ids come from the subgraph
+    accs.push(...v2Accounts)
+    uniV4Ids.push(...await getUniV4IdsByOwners(api, chainConfig, v2Accounts))
+  }
 
   for (let i = 0; i < v2ToFetch.length; i += addressesPerRequest) {
     const accountGroup = v2ToFetch.slice(i, i + addressesPerRequest);
@@ -329,7 +368,7 @@ async function tvl (api) {
     });
   }
   api.log(`[arcadia] asked the api about ${v2ToFetch.length} of ${v2Accounts.length} v2 accounts`);
-  if (isCurrentRun) await setCache(CACHE_PROJECT, emptyCacheKey, { seenEmpty })
+  if (isCurrentRun && !chainConfig.spotAccountsOnChain) await setCache(CACHE_PROJECT, emptyCacheKey, { seenEmpty })
 
   const assetDatasV1 = await api.multiCall({ abi: abi.generateAssetData, calls: v1Accounts, permitFailure: true })
   v1Accounts.forEach((account, i) => {
@@ -383,3 +422,5 @@ const abi = {
   positionState: 'function positionState(uint256 tokenId) view returns ((uint128 fee0PerLiquidity, uint128 fee1PerLiquidity, uint128 fee0, uint128 fee1, uint128 amountWrapped, address pool))',
   stakedAeroPositionState: 'function positionState(uint256 tokenId) view returns ((address pool, uint128 amountStaked, uint128 lastRewardPerTokenPosition, uint128 lastRewardPosition))'
 }
+
+module.exports.unichain.tvl = () => ({})

@@ -1,6 +1,7 @@
 const abi = require("./abi.json");
 const contracts = require("./contracts");
 const { staking } = require("../helper/staking");
+const { unwrapUniswapLPs } = require("../helper/unwrapLPs");
 
 const ethTokens = contracts.v1.eth.tokens;
 const ethFundedContracts = Object.keys(contracts.v1.eth.funded);
@@ -80,20 +81,28 @@ async function avaxTvl(api) {
   return api.getBalances()
 }
 
+async function sumPool2(api, owners, lpToken, directTokens) {
+  await api.sumTokens({ owners, tokens: directTokens });
+  const lpBalances = await api.multiCall({
+    abi: "erc20:balanceOf",
+    calls: owners.map((owner) => ({ target: lpToken, params: [owner] })),
+  });
+  const lpPositions = owners.map((_, i) => ({ token: lpToken, balance: lpBalances[i] }));
+  await unwrapUniswapLPs(api.getBalances(), lpPositions, api.block, api.chain);
+  return api.getBalances();
+}
+
+async function ethPool2(api) {
+  return sumPool2(api, ethPool2Contracts, ethTokens.SLP_PENDLEETH, [ethTokens.PENDLE, ethTokens.SUSHI]);
+}
+
 async function avaxPool2(api) {
-  await api.sumTokens({
-    owners: avaxPool2Contracts, tokens: [
-      avaxTokens.JLP_PENDLEAVAX,
-      avaxTokens.PENDLE,
-      avaxTokens.JOE,
-    ]
-  })
-  return api.getBalances()
+  return sumPool2(api, avaxPool2Contracts, avaxTokens.JLP_PENDLEAVAX, [avaxTokens.PENDLE, avaxTokens.JOE]);
 }
 
 module.exports = {
   ethereum: {
-    pool2: staking(ethPool2Contracts, [ethTokens.SLP_PENDLEETH, ethTokens.PENDLE, ethTokens.SUSHI,]),
+    pool2: ethPool2,
     tvl: ethTvl,
     staking: staking(ethStakingContracts, [ethTokens.PENDLE])
   },

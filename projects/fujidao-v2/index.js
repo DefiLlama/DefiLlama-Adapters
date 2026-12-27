@@ -29,6 +29,7 @@ const config = {
 
 module.exports = {
   doublecounted: true,
+  deadFrom: '2026-12-21',
 };
 
 Object.keys(config).forEach(chain => {

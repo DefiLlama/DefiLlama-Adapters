@@ -63,8 +63,12 @@ async function tvl() {
     globalAccounts.push(quoteGlobalPk);
   }
 
-  const tokenAccounts = vaultAccounts.concat(globalAccounts);
-  return sumTokens2({ tokenAccounts, allowError: true })
+  // Every market vault exists for its market, so a missing or unreadable one
+  // must fail the run instead of silently publishing a partial TVL.
+  // Global vault PDAs only exist for mints that have used global orders, so
+  // those stay tolerant of absent accounts.
+  const balances = await sumTokens2({ tokenAccounts: vaultAccounts, allowError: false })
+  return sumTokens2({ tokenAccounts: globalAccounts, allowError: true, balances })
 }
 
 module.exports = {

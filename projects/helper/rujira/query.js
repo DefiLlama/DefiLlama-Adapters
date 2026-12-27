@@ -19,19 +19,24 @@ const OMITTED_CONTRACTS = new Set([
 ])
 
 const HEAD_LAG_BLOCKS = 10
+// THORChain's post-hard-fork chain begins here; every Rujira deployment is later.
+const FIRST_BLOCK = 4_786_560
+// only a first guess for how far back a timestamp is
+const BLOCK_TIME_SECONDS = 6
 
 const blockCache = new Map()
 const contractCache = new Map()
 const contractStateCache = new Map()
 
-async function getWithRetry(url, attempts = 3) {
+// 4 attempts over 3 seconds: the gateway's own hiccups last longer than the 0.75s the previous 3 attempts covered
+async function getWithRetry(url, attempts = 4) {
   let lastError
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       return await get(url)
     } catch (error) {
       lastError = error
-      if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, attempt * 250))
+      if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, attempt * 500))
     }
   }
   throw lastError
@@ -183,21 +188,37 @@ async function findBlock(timestamp) {
   // reported, or a node that is slightly behind rejects the query with "cannot query with height in the future"
   if (!timestamp || timestamp >= latestTimestamp - 600) return latest - HEAD_LAG_BLOCKS
 
-  // THORChain's post-hard-fork chain begins here; every Rujira deployment is later.
-  let low = Math.max(4_786_560, Number(status.earliest_block_height) || 4_786_560)
-  const earliestTime = Math.floor(Date.parse(
-    (await getWithRetry(`${THORCHAIN_RPC}/block?height=${low}`)).result.block.header.time) / 1000)
-  if (timestamp < earliestTime) throw new Error(`block for timestamp ${timestamp} predates earliest retained block ${low}`)
-  
+  // Walk back from the head to a block at or before the timestamp, then bisect between the two.
+  // The search used to start at `earliest_block_height`, but the gateway's nodes prune at different heights: the
+  // earliest block one node reports answers "height N is not available, lowest height is M" on another, which failed
+  // every run whose timestamp was more than 10 minutes old. Walking back only touches blocks near the target.
   let high = latest
+  let highTimestamp = latestTimestamp
+  let low
+  for (let step = Math.ceil((highTimestamp - timestamp) / BLOCK_TIME_SECONDS * 1.1) + 10; low === undefined; step *= 2) {
+    const candidate = Math.max(FIRST_BLOCK, high - step)
+    let candidateTimestamp
+    try {
+      candidateTimestamp = await getBlockTimestamp(candidate)
+    } catch (e) {
+      throw new Error(`block ${candidate}, needed for timestamp ${timestamp}, is not available on the THORChain gateway: ${e.message}`)
+    }
+    if (candidateTimestamp <= timestamp) low = candidate
+    else if (candidate === FIRST_BLOCK) throw new Error(`block for timestamp ${timestamp} predates block ${FIRST_BLOCK}`)
+    else high = candidate - 1
+  }
+
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
-    const header = (await getWithRetry(`${THORCHAIN_RPC}/block?height=${middle}`)).result.block.header
-    const middleTimestamp = Math.floor(Date.parse(header.time) / 1000)
-    if (middleTimestamp <= timestamp) low = middle
+    if (await getBlockTimestamp(middle) <= timestamp) low = middle
     else high = middle - 1
   }
   return low
+}
+
+async function getBlockTimestamp(height) {
+  const { header } = (await getWithRetry(`${THORCHAIN_RPC}/block?height=${height}`)).result.block
+  return Math.floor(Date.parse(header.time) / 1000)
 }
 
 function getBlock(api) {

@@ -782,18 +782,21 @@ module.exports = {
       "tvl": {
         "owners": [
           "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
-          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2",
+          "0xb7da2625AF33393Ebf56298ED166c2813Bc65C92"
         ],
         "tokens": [
           ADDRESSES.arc.USDC,
           ADDRESSES.arc.WETH,
-          ADDRESSES.arc.cirBTC
+          ADDRESSES.arc.cirBTC,
+          ADDRESSES.arc.EURC
         ]
       },
       "staking": {
         "owners": [
           "0x4445AACaCC2dE174B77b37Eb27529ce0B36bC580",
-          "0x89103959Eef431bEa308027b8A5073c5ddc867A2"
+          "0x89103959Eef431bEa308027b8A5073c5ddc867A2",
+          "0xb7da2625AF33393Ebf56298ED166c2813Bc65C92"
         ],
         "tokens": [
           "0x10DEDcBc9601aeC2A941EDbB4D13FcA7Fc820f38" // XTEN, Extended's own token
@@ -1099,7 +1102,7 @@ module.exports = {
     }
   },
   "wrappedBNB": {
-    // deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
+    deadFrom: "2024-12-12",  // migrated to bsc and alexar acting as the bridge now
     "timetravel": false,
     "methodology": "Counts the BNB held by the Kava BEP3 \"bnb\" deputy on BNB Beacon Chain, which backs the wrapped BNB minted on Kava.",
     "bsc": { "owners": ["bnb1jh7uv2rm6339yue8k4mj9406k3509kr4wt5nxn"] }

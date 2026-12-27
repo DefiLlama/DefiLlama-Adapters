@@ -1,11 +1,15 @@
 const { call, multiCall } = require('../helper/chain/starknet')
 
 const POSITIONS = '0x02e0af29598b407c8716b17f6d2795eca1b471413fa03fb145a5e33722184067' // Ekubo Positions
-// Two instances of the same non-upgradeable launcher: STRK/ETH/USDC/strkBTC/ZEC pairs, and QBYT pairs.
-// They own the LP NFTs and have no function to withdraw them: https://github.com/Qubytfun/qubyt-contracts
+// Non-upgradeable Qubyt launchers. They own the LP NFTs and have no function to withdraw them:
+// https://github.com/Qubytfun/qubyt-contracts (src/launcher.cairo, src/pair_launcher.cairo; same views).
+// Paused launchers make no new launches, but their locked liquidity stays, so they stay in the list.
 const LAUNCHERS = [
-  '0x7a8463abb62b8dbd2c9852ec82c9711122897eaf2b55800e22a63db03c81c06',
-  '0x15ad1a0a686ec1d86706be04c615f4abfe31d8f926052b6909a911006977be3',
+  '0x7a8463abb62b8dbd2c9852ec82c9711122897eaf2b55800e22a63db03c81c06', // main (STRK/ETH/USDC/strkBTC/ZEC)
+  '0x15ad1a0a686ec1d86706be04c615f4abfe31d8f926052b6909a911006977be3', // QBYT pairs
+  '0x5c2617dd49979aaaa1d308d59a3dec6a6c33876b183910c37bd77da8fd6c27b', // any Qubyt token pairs
+  '0x4c3bd457c318607d28a05b4422e792d5307d1ccdeb6dd039d247311e9726950', // main v3 (STRK/ETH/USDC/strkBTC/SLAY/QBYT)
+  '0x3350bbdfccf03f101257e6d9d9b4906b0a6f8923e5acd91cfdcf262f751d701', // any Qubyt token pairs v3
 ]
 const QBYT = '0x44e0672fd5e50de73696693d3d9eebf3a06490d8b0012b6f0203c0d5325eccc'
 const FULL_RANGE = '0x' + (88712960).toString(16) // math.cairo MAX_ALIGNED_TICK, bounds of the post-graduation position
@@ -66,7 +70,7 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: 'Quote-token side (STRK, ETH, USDC, strkBTC, ZEC) of the Ekubo liquidity locked forever in the Qubyt launchers. Launched tokens, QBYT and uncollected fees are not counted. Ekubo also counts these pools.',
+  methodology: 'Quote-token side (STRK, ETH, USDC, strkBTC, ZEC, SLAY) of the Ekubo liquidity locked forever in the Qubyt launchers. Launched tokens, QBYT and uncollected fees are not counted. Ekubo also counts these pools.',
   doublecounted: true,
   timetravel: false,
   start: '2026-12-06',

@@ -30,7 +30,8 @@ function tvl(contracts) {
       const blacklist = [...(entry.pool2 || [])]
       if (api.chain === 'ethereum') blacklist.push('0x72E5390EDb7727E3d4e3436451DADafF675dBCC0') // HANU
 
-      await vestingHelper({ api, cache, owner: vault, useDefaultCoreAssets: true, blacklist, tokens: cCache.tokens, })
+      // locks worth under $100 are counted from the low-value store and read again once a week
+      await vestingHelper({ api, cache, project, owner: vault, useDefaultCoreAssets: true, blacklist, tokens: cCache.tokens, })
     }
 
     await setCache(project, api.chain, cache)

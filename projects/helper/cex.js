@@ -597,6 +597,9 @@ function cexExports(config) {
         // while filling historical data, some tokens may not exist on the chain yet, so we permit failure
         // not on tron: its rpc rejects whole batches (cpu timeout / rate limit) and permitFailure would turn that into zero balances
         const runtimeOptions = { ...options, owners, tokens, permitFailure: chain !== 'tron' }
+        // every owner is checked against every token (~70 defaults + ~400 Binance listed ones on ethereum), so a leg
+        // with a few hundred owners is 100k-200k balanceOf calls: 1000 a request instead of the default 300
+        if (chain === 'ethereum') runtimeOptions.multiCallChunkSize = 1000
         if (chain === 'bitcoin') runtimeOptions.skipCache = true
         if (chain === 'solana') runtimeOptions.solOwners = owners
         // hyperliquid owners hold funds both on HyperEVM (summed above) and on HyperCore

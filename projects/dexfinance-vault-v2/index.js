@@ -1,6 +1,7 @@
 const ADDRESSES = require('../helper/coreAssets.json');
 const { abi } = require("../dexfinance-vault/abi");
 const { sumTokens2, unwrapSlipstreamNFT, unwrapUniswapV3NFT, addUniV3LikePosition } = require('../helper/unwrapLPs');
+const { getCache, setCache } = require('../helper/cache');
 
 const CONFIG = {
   sonic: {
@@ -48,33 +49,71 @@ const algebraIntegralAbi = {
   globalState: 'function globalState() view returns (uint160 price, int24 tick, uint16 lastFee, uint8 pluginConfig, uint16 communityFee, bool unlocked)',
 };
 
-const getVaults = async (api, factory) => {
-  const vaults = await api.fetchList({ lengthAbi: abi.factory.vaultsLength, itemAbi: abi.factory.vaults, target: factory, permitFailure: true });
-  const farmsAll = await api.fetchList({ lengthAbi: abi.vault.farmsLength, itemAbi: abi.vault.farms, targets: vaults, groupedByInput: true, permitFailure: true });
+const CACHE_PROJECT = 'dexfinance-vault-v2';
 
-  return vaults.map((vault, i) => {
-    const farms = farmsAll[i] || [];
-    return farms.map(farm => ({ vault, farm }));
-  }).flat();
-};
+// Farm connectors of every vault: [{ vault, connector }].
+// The vaults are beacon proxies and DexFi at times points the beacon at an implementation without the farm getters
+// (ethereum 2026-12-20 ~20:00 to 2026-12-21 ~01:30 UTC: farmsCount reverted on all 28 vaults, on every chain at once).
+// The connectors are separate contracts and keep answering, so the connector list of the last successful read of a
+// vault is stored and used for a vault whose farms cannot be read. Balances are always read live.
+const getVaultConnectors = async (api, factory) => {
+  const vaults = (await api.fetchList({ lengthAbi: abi.factory.vaultsLength, itemAbi: abi.factory.vaults, target: factory, permitFailure: true })).filter(Boolean);
+  const farmCounts = await api.multiCall({ abi: abi.vault.farmsLength, calls: vaults, permitFailure: true });
 
-const getVaultsConnectors = async (api, vaultFarms) => {
-  const connectorsCalls = vaultFarms.map(({ farm, vault }) => ({ params: farm.beacon, target: vault }));
-  const connectors = await api.multiCall({ abi: abi.vault.farmConnector, calls: connectorsCalls, permitFailure: true });
+  const farmCalls = [];
+  vaults.forEach((vault, i) => {
+    for (let j = 0; j < +(farmCounts[i] ?? 0); j++) farmCalls.push({ target: vault, params: j });
+  });
+  const farms = await api.multiCall({ abi: abi.vault.farms, calls: farmCalls, permitFailure: true });
+  const connectorCalls = farmCalls.map(({ target }, i) => farms[i] ? { target, params: farms[i].beacon } : null);
+  const connectors = await api.multiCall({ abi: abi.vault.farmConnector, calls: connectorCalls.filter(Boolean), permitFailure: true });
 
-  return vaultFarms
-    .map((item, i) => {
-      const connector = connectors[i];
-      if (!connector) return null;
-      delete item.farm.data;
-      return { ...item, connector };
-    }).filter(item => item !== null);
+  // a vault is read completely when its farm count and each of its farms and connectors answered
+  const live = {};
+  const incomplete = new Set();
+  vaults.forEach((vault, i) => {
+    if (farmCounts[i] == null) incomplete.add(vault);
+    else live[vault] = [];
+  });
+  let k = 0;
+  connectorCalls.forEach((call, i) => {
+    const vault = farmCalls[i].target;
+    const connector = call ? connectors[k++] : null;
+    if (connector) live[vault].push(connector);
+    else incomplete.add(vault);
+  });
+
+  const now = Math.floor(Date.now() / 1000);
+  // the stored list describes the present, a run at a past timestamp neither reads nor writes it
+  const isCurrentRun = !api.timestamp || api.timestamp > now - 6 * 3600;
+  const cache = isCurrentRun ? await getCache(CACHE_PROJECT, api.chain) : {};
+  const stored = cache.connectors ?? {};
+
+  if (vaults.length && incomplete.size === vaults.length && !vaults.some(vault => stored[vault]))
+    throw new Error(`dexfinance-vault-v2: farms of all ${vaults.length} vaults on ${api.chain} are unreadable and no stored connector list exists`);
+
+  const vaultConnectors = [];
+  let changed = false;
+  vaults.forEach(vault => {
+    let list = live[vault] ?? [];
+    if (incomplete.has(vault)) {
+      // keep what did answer, add what the last complete read knew
+      list = [...new Set([...list, ...(stored[vault] ?? [])])];
+    } else if (isCurrentRun && JSON.stringify(stored[vault]) !== JSON.stringify(list)) {
+      stored[vault] = list;
+      changed = true;
+    }
+    list.forEach(connector => vaultConnectors.push({ vault, connector }));
+  });
+  if (incomplete.size) api.log(`dexfinance-vault-v2 ${api.chain}: farms unreadable on ${incomplete.size} of ${vaults.length} vaults, used stored connector lists`);
+  if (changed) await setCache(CACHE_PROJECT, api.chain, { connectors: stored });
+
+  return vaultConnectors;
 };
 
 const getChainFarms = async (api) => {
   const { factory } = CONFIG[api.chain];
-  const vaultFarms = await getVaults(api, factory);
-  const vaultFarmsWithConnectors = await getVaultsConnectors(api, vaultFarms);
+  const vaultFarmsWithConnectors = await getVaultConnectors(api, factory);
 
   const calls = vaultFarmsWithConnectors.map(({ connector }) => connector);
   const [stakingTokens, tokenIds] = await Promise.all([
@@ -97,18 +136,23 @@ const getChainFarms = async (api) => {
 };
 
 const unwrapAlgebraIntegralNFT = async (api, nftAddress, factory, positionIds) => {
-  const positions = await api.multiCall({ abi: algebraIntegralAbi.positions, target: nftAddress, calls: positionIds });
+  // a position, pool or pool state that cannot be read skips only that position
+  const positions = (await api.multiCall({ abi: algebraIntegralAbi.positions, target: nftAddress, calls: positionIds, permitFailure: true })).filter(Boolean);
   const [defaultPools, customPools] = await Promise.all([
-    api.multiCall({ abi: algebraIntegralAbi.poolByPair, target: factory, calls: positions.map(p => ({ params: [p.token0, p.token1] })) }),
-    api.multiCall({ abi: algebraIntegralAbi.customPoolByPair, target: factory, calls: positions.map(p => ({ params: [p.deployer, p.token0, p.token1] })) }),
+    api.multiCall({ abi: algebraIntegralAbi.poolByPair, target: factory, calls: positions.map(p => ({ params: [p.token0, p.token1] })), permitFailure: true }),
+    api.multiCall({ abi: algebraIntegralAbi.customPoolByPair, target: factory, calls: positions.map(p => ({ params: [p.deployer, p.token0, p.token1] })), permitFailure: true }),
   ]);
-  const pools = positions.map((p, i) => (p.deployer === ADDRESSES.null ? defaultPools[i] : customPools[i]).toLowerCase());
-  pools.forEach((pool, i) => { if (pool === ADDRESSES.null) throw new Error(`No Algebra pool for ${nftAddress} position ${positionIds[i]}`) });
-  const uniquePools = [...new Set(pools)];
-  const states = await api.multiCall({ abi: algebraIntegralAbi.globalState, calls: uniquePools });
-  const ticks = Object.fromEntries(uniquePools.map((pool, i) => [pool, states[i].tick]));
+  const pools = positions.map((p, i) => {
+    const pool = p.deployer === ADDRESSES.null ? defaultPools[i] : customPools[i];
+    return pool && pool !== ADDRESSES.null ? pool.toLowerCase() : null;
+  });
+  const uniquePools = [...new Set(pools.filter(Boolean))];
+  const states = await api.multiCall({ abi: algebraIntegralAbi.globalState, calls: uniquePools, permitFailure: true });
+  const ticks = Object.fromEntries(uniquePools.map((pool, i) => [pool, states[i]?.tick]));
   positions.forEach(({ token0, token1, liquidity, tickLower, tickUpper }, i) => {
-    addUniV3LikePosition({ api, token0, token1, liquidity: +liquidity, tickLower: +tickLower, tickUpper: +tickUpper, tick: +ticks[pools[i]] });
+    const tick = ticks[pools[i]];
+    if (tick === undefined || tick === null) return;
+    addUniV3LikePosition({ api, token0, token1, liquidity: +liquidity, tickLower: +tickLower, tickUpper: +tickUpper, tick: +tick });
   });
 };
 

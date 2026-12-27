@@ -10,7 +10,14 @@ const configs = {
     ethereum: ['0x53519c32f73fE1797d10210c4950fFeBa3b21504'],
   },
   'tydro': {
-    ink: '0x96086C25d13943C80Ff9a19791a40Df6aFC08328',
+    ink: {
+      poolDatas: ['0x96086C25d13943C80Ff9a19791a40Df6aFC08328'],
+      // Ethena backing wallet (also excluded on aave-v3) supplies almost all of the USDT0 here, which is borrowed against USDe (USDe loop)
+      blacklist_lenders: [
+        { user: '0xb8734a14fbd4aa2d44e6aa830405ffc861ba313c' },
+        { user: '0x3feaa7483fcfba130e68b41369dd78ff30465459' },
+      ],
+    },
   },
   'voltage-lending': {
     fuse: ['0x87cB512CFB0f18F4Dd9652a186922cf6A4e63213'],

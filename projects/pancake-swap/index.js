@@ -86,7 +86,7 @@ async function tvlPancakeExplorer({ timestamp }) {
 }
 
 const defaultExport = {
-  tvl: getUniTVL({ factory: '0x02a84c1b3BBD7401a5f7fa98a384EBC70bB5749E', useDefaultCoreAssets: true, })
+  tvl: getUniTVL({ factory: '0x02a84c1b3BBD7401a5f7fa98a384EBC70bB5749E', useDefaultCoreAssets: true, useLowValueCache: true, })
 }
 
 const bscCakePool = '0x45c54210128a065de780c4b0df3d16664f7f859e'
@@ -101,7 +101,7 @@ module.exports = {
     tvl: bscGraphResponse.bsc.tvl,
   },
   ethereum: {
-    tvl: getUniTVL({ factory: '0x1097053Fd2ea711dad45caCcc45EfF7548fCB362', useDefaultCoreAssets: true, })
+    tvl: getUniTVL({ factory: '0x1097053Fd2ea711dad45caCcc45EfF7548fCB362', useDefaultCoreAssets: true, useLowValueCache: true, })
   },
   polygon_zkevm: defaultExport,
   linea: defaultExport,
@@ -112,7 +112,7 @@ module.exports = {
     token1Reserve: i => i.data.reserve_y,
   }).aptos,
   era: {
-    tvl: getUniTVL({ factory: '0xd03D8D566183F0086d8D09A84E1e30b58Dd5619d', useDefaultCoreAssets: true, })
+    tvl: getUniTVL({ factory: '0xd03D8D566183F0086d8D09A84E1e30b58Dd5619d', useDefaultCoreAssets: true, useLowValueCache: true, })
   },
   op_bnb: defaultExport,
   arbitrum: { ...defaultExport },

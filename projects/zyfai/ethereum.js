@@ -77,6 +77,7 @@ const COMPOUND_POOLS = {
     'UltraYield USDT Core': '0x85F3d81a39dF458E45d5EA20f9EB937fAafd282f',
     'Kabu USDC': '0x54210d3f1A066413891AF9E17210E787d5C6e3f4',
     'Huma USDC Main': '0x8aC91877b93330f52b2979a31a4879506021475c',
+    '3Jane Ecosystem Vault': '0xe05faDf242331808f504661BEA65972594869826',
   };
 
   // Fluid (Ethereum mainnet)

@@ -547,7 +547,19 @@ const configs = {
       owners: [
         "bc1qfpeps3wcmzk422hvm5jeq5lelnqlzznjwyfy69",
         "37biYvTEcBVMoR1NGkPTGvHUuLTrzcLpiv",
-        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7"
+        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7",
+        "bc1qyna5zfcvdptuz69jylpdprslu2cv8hlwgaz9d3",
+        "bc1qdwtwp2mqjzrqhjz836eeuksj4t7m3kh3lt5qhj",
+        "bc1q4w2krmj2hdy0lvd4s7am28uc9m07xe4k09ssz2",
+        "bc1q2mxgw09mcc6ypupkmlgk3jtkwfye6vlq7da5v2",
+        "bc1q9hsph3w7ttjfatp2pnqjqrzxqdtna5pdu57pd2",
+        "bc1q50yfyplglam9830u4yk2tm6fq236fwfls5eu2z",
+        "bc1q7h3zhfqa64zm06f3xplaw8ul6389gkhksf8nnj",
+        "bc1q4pykf62w0qarhekwtj6kguwgt0a34dcwnmnjkg",
+        "bc1qksqpyzu95ht96ldgyamrhghrfq4uz764hz4dqq",
+        "bc1qzz6wf3x8ekphaq9dncw0z69qz4mzmmwfxvqlrq",
+        "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7",
+        "bc1qm78vqumq0k6dmxy6ed0nwt0pmhpwpywpaly9s7",
       ]
     },
     bsc: {
@@ -621,6 +633,29 @@ const configs = {
       ]
     },
     methodology: "This wallets where provide by BitVenus team on the 07/02/2023. *On the 14/07/2023 BitVenus team provided new wallets. A new wallet was provide on the 15/12/2023 by bitvenus team"
+  },
+  'brasil-bitcoin': {
+    bitcoin: 'brasilBitcoin',
+    ethereum: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    polygon: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    base: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    bsc: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    avax: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    tron: { owners: ['TBAD2QmMFB791CL5p7BtHNxVo47LLdqRDK'] },
+    solana: { owners: ['3YyU2RKQSdns4qf21oTQnuLykbDG5xY8x8uAmAiCUg6a'] },
+    ripple: { owners: ['rMhFPCAoSiam1KecfiSMmfED2kBd1cK8kV'] },
+    litecoin: { owners: ['LfPt4mh2qw5oiCWBXj86M9bgtGpcpGkcUv'] },
+    doge: {
+      owners: [
+        'DSAu8S1pBgiJdMS5113Pg7DR8dRLB5fx3D',
+        'DURXeUVmSkkmNEDwut7vTE2dQGgxU2cVAw',
+        'DF6jz1MEUGxKJCKSgDiotiQTvXzhP42Nfp',
+      ],
+    },
+    bitcoincash: { owners: ['1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J'] },
+    cardano: { owners: ['DdzFFzCqrhsySUZm9V1xtp4zdnrwBYuSNbrtVfKuWJVvZERms2gHnFWHVdrsuzwYW6JZVQzdjrjEeR7eG7r1ACEDvpkAaRh9ggabfLG4'] },
+    ton: { owners: ['UQDbo76Kn8emTyfO76Aqf7XBLkGKxoLG2SOo0xssTBaxJguZ'] },
+    stellar: { owners: ['GCCFXSRGJWI3Q5YOK6OFBHVUIVHJJIFMRBGNQN7XMJCGWCUAZICGBQAQ'] },
   },
   'btse': {
     bitcoin: "btse"
@@ -874,7 +909,17 @@ const configs = {
         "0xbf2d58698a8a215f868cf24baba360c77266b466",
         "0x3864d8f360ba98212a2eddf05a357599f25196c1",
         "0xb840fe2b3fd8f75275240c671d6ec659e4c9a500",
-        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011"
+        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011",
+        "0xfb30ed3485b30303965fcbac84d6e7bf239e75f7",
+        // added on 2026-12-23, listed on https://coinmarketcap.com/exchanges/coinw/
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
+      ]
+    },
+    bsc: {
+      owners: [
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
       ]
     },
     bitcoin: "coinw",
@@ -883,7 +928,14 @@ const configs = {
         "TEdzoWmVaKnSjvbY33FNjkGogo5xKUkSRD",
         "TXWmdMZkLA45WPiKqTMeLvcHPeZSj1npdp",
         "TRg92o9H1T7m5beDvTzqGYJ1CLoyEnjUpB",
-        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3"
+        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3",
+        "TTJSNyNUDEfxksaEGjN5hgQsvXSeHvK8Re",
+        "TYiKHAkjs2PR91aRcTVmSKT4orzVt4KZvV"
+      ]
+    },
+    doge: {
+      owners: [
+        "DK4ov8uQFQDKfU8vFTz8FWiEFRg38vkVYP"
       ]
     }
   },
@@ -1626,7 +1678,8 @@ const configs = {
     },
     solana: {
       owners: [
-        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m"
+        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m",
+        "B1UaEBdMwDqRzRJV1KqoqhKAUzYUteHoZmiVn6FPjVQr"
       ]
     },
     methodology: "We have collect this wallets from https://levex.com/en/assets/proof-of-reserve."

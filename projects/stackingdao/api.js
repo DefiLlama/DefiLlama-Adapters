@@ -15,6 +15,7 @@ function toAmount(v) {
 
 const RESERVES = [
   { target: `${D}.reserve-v1`, abi: 'get-total-stx', token: nullAddress },
+  { target: `${D}.stx-reserve`, abi: 'get-total-stx', token: nullAddress },
   { target: `${D}.stx-reserve-v2`, abi: 'get-total-stx', token: nullAddress },
   { target: `${D}.stbtc-reserve`, abi: 'get-total-sbtc', token: SBTC },
 ]

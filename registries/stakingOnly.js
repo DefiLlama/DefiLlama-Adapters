@@ -749,6 +749,9 @@ const configs = {
     "klaytn": {
       staking: ["0xb30d86d84f5b2df67ef962be0c6cf4c39901d416","0x17d2628d30f8e9e966c9ba831c9b9b01ea8ea75c"],
     },
+    "base": {
+      staking: ["0x1b9e9e4Bfb220A71CB39410Bbb4b28892b078E54","0xd85EFF20288ca72eA9eEcFFb428F89EE5066CA5C"],
+    },
   },
   "ultra": {
     "misrepresentedTokens": true,
