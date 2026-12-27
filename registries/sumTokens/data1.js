@@ -573,9 +573,13 @@ module.exports = {
     "sui": { "__empty": true }
   },
   "deversifi": {
-    "methodology": "Counts the tokens on 0x5d22045daceab03b158031ecb7d9d06fad24609b and on rhino.fi cross-chain swap smart-wallet contracts",
+    "timetravel": false, // Starknet only returns current balances
+    "methodology": "Counts the tokens on 0x5d22045daceab03b158031ecb7d9d06fad24609b and the bridge liquidity held by the rhino.fi contracts listed at https://api.rhino.fi/bridge/configs",
     "ethereum": {
-      "owner": "0x5d22045daceab03b158031ecb7d9d06fad24609b",
+      "owners": [
+        "0x5d22045daceab03b158031ecb7d9d06fad24609b",
+        "0xbca3039a18c0d2f2f84ba8a028c67290bc045afa"
+      ],
       "tokens": [
         ADDRESSES.null,
         ADDRESSES.ethereum.USDT,
@@ -617,7 +621,19 @@ module.exports = {
         "0x25f8087ead173b73d6e8b84329989a8eea16cf73",
         "0xdddd0e38d30dd29c683033fa0132f868597763ab",
         ADDRESSES.ethereum.WSTETH,
-        ADDRESSES.ethereum.SUSHI
+        ADDRESSES.ethereum.SUSHI,
+        "0x57e114b691db790c35207b2e685d4a43181e6061", // ENA
+        "0x1abaea1f7c830bd89acc67ec4af516284b1bc33c", // EURC
+        "0x5f7827fdeb7c20b443265fc2f40845b715385ff2", // EURCV
+        "0x39b8b6385416f4ca36a20319f70d28621895279d", // EURE
+        "0x6c3ea9036406852006290770bedfcaba0e23a0e8", // PYUSD
+        "0x07041776f5007aca2a54844f50503a18a72a8b68", // USAT
+        "0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d", // USD1
+        ADDRESSES.ethereum.USDG,
+        ADDRESSES.ethereum.USDS,
+        ADDRESSES.ethereum.USDe,
+        "0xb58e61c3098d85632df34eecfb899a1ed80921cb", // ZCHF
+        "0x72dfb2e44f59c5ad2bafe84314e5b99a7cd5075e", // cirBTC
       ]
     },
     "arbitrum": {
@@ -626,7 +642,12 @@ module.exports = {
         ADDRESSES.null,
         ADDRESSES.arbitrum.USDC,
         ADDRESSES.arbitrum.USDT,
-        ADDRESSES.optimism.DAI
+        ADDRESSES.optimism.DAI,
+        "0x46850ad61c2b7d64d08c9c754f45254596696984", // PYUSD
+        ADDRESSES.arbitrum.USDC_CIRCLE,
+        "0x004b506865409877c9fa29bfb1eba929984b9bbc", // USDG
+        "0x6491c05a82219b8d1479057361ff1654749b876b", // USDS
+        ADDRESSES.arbitrum.USDe,
       ]
     },
     "polygon": {
@@ -638,9 +659,180 @@ module.exports = {
         ADDRESSES.null,
         ADDRESSES.polygon.USDC,
         ADDRESSES.polygon.USDT,
-        ADDRESSES.polygon.DAI
+        ADDRESSES.polygon.DAI,
+        ADDRESSES.polygon.WETH_1,
+        "0x99af3eea856556646c98c8b9b2548fe815240750", // PYUSD
+        ADDRESSES.polygon.USDC_CIRCLE,
       ]
-    }
+    },
+    "avax": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        "0x58538e6a46e07434d7e7375bc268d3cb839c0133", // ENA
+        ADDRESSES.avax.WETH_e,
+        "0x9a5926fd88f747c357738b1e82afb46ab80f0a6b", // USAT
+        ADDRESSES.avax.USDC,
+        ADDRESSES.avax.USDt,
+        ADDRESSES.avax.USDe,
+        "0x0555e30da8f98308edb960aa94c0db47230d2b9c", // WBTC
+      ]
+    },
+    "tempo": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        "0x20c0000000000000000000006a37da5c996874be", // OUSD
+        ADDRESSES.tempo.USDC_E,
+        ADDRESSES.tempo.USDT0,
+      ]
+    },
+    "base": {
+      "owner": "0x2f59e9086ec8130e21bd052065a9e6b2497bb102",
+      "tokens": [
+        ADDRESSES.null,
+        "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42", // EURC
+        "0xb2000000000000000000002feb517dfec7415344", // OUSD
+        ADDRESSES.base.USDC,
+        "0x820c137fa70c8691f0e44dc420a5e53c168921dc", // USDS
+        ADDRESSES.base.USDT,
+        ADDRESSES.base.USDe,
+        ADDRESSES.base.WBTC,
+        "0xd4dd9e2f021bb459d5a5f6c24c12fe09c5d45553", // ZCHF
+      ]
+    },
+    "bsc": {
+      "owner": "0xb80a582fa430645a043bb4f6135321ee01005fef",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.bsc.ETH,
+        ADDRESSES.bsc.USD1,
+        ADDRESSES.bsc.USDC,
+        ADDRESSES.bsc.USDT,
+        "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34", // USDe
+        ADDRESSES.bsc.WBTC,
+      ]
+    },
+    "hyperliquid": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.hyperliquid.USDC,
+        ADDRESSES.hyperliquid.USDT0,
+        ADDRESSES.hyperliquid.USDe,
+      ]
+    },
+    "optimism": {
+      "owner": "0x0bca65bf4b4c8803d2f0b49353ed57caaf3d66dc",
+      "tokens": [
+        ADDRESSES.null,
+        "0xdcb612005417dc906ff72c87df732e5a90d49e11", // EURC
+        ADDRESSES.optimism.USDC_CIRCLE,
+        "0x01bff41798a0bcf287b996046ca68b395dbc1071", // USDT
+        "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34", // USDe
+        "0xd4dd9e2f021bb459d5a5f6c24c12fe09c5d45553", // ZCHF
+        ADDRESSES.optimism.USDT,
+      ]
+    },
+    "plasma": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        "0x2d661c89d812261039af9764eceaaee884f5f67f", // USDC
+        ADDRESSES.plasma.USDT0,
+        "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34", // USDe
+      ]
+    },
+    "klaytn": {
+      "owner": "0x92650ddc467ed628868bdba23cf81eafaab60175",
+      "tokens": [
+        ADDRESSES.klaytn.USDT_1,
+      ]
+    },
+    "celo": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.celo.USDC,
+        ADDRESSES.celo.USDT_1,
+      ]
+    },
+    "mantle": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.mantle.WETH,
+        ADDRESSES.mantle.USDC,
+        "0x779ded0c9e1022225f8e0630b35a9b54be713736", // USDT
+        ADDRESSES.mantle.USDe,
+      ]
+    },
+    "ink": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.ink.USDC,
+        ADDRESSES.ink.USDT0,
+      ]
+    },
+    "xdai": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        "0x420ca0f9b9b604ce0fd9c18ef134c705e5fa3430", // EURE
+        "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0", // USDC
+        ADDRESSES.xdai.USDT,
+      ]
+    },
+    "stable": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.stable.USDT0,
+      ]
+    },
+    "arc": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.arc.WETH,
+        ADDRESSES.arc.EURC,
+        ADDRESSES.arc.USDC,
+        ADDRESSES.arc.cirBTC,
+      ]
+    },
+    "robinhood": {
+      "owner": "0x5e023c31e1d3dcd08a1b3e8c96f6ef8aa8fcacd1",
+      "tokens": [
+        ADDRESSES.robinhood.USDG,
+        ADDRESSES.robinhood.USDe,
+      ]
+    },
+    "solana": {
+      // token account of each pool, owned by the PDA of [bridge, mint, "authority"] under program FCW1uBM3pZ7fQWvEL9sxTe4fNiH41bu9DWX4ErTZ6aMq
+      "tokenAccounts": [
+        "CfEnv7cgRYFfdXyGqu6idDvYHkWiDiEaJCp4C45hCYJM", // EURC
+        "97ZU78hPmQQ8y2nJpK8KwRGaRysegvQNXdfEiHt1NbAL", // PYUSD
+        "FvHUjz1wKTeaQ6tE4fYPbDuVFt7bMEkJtXWfzyGkERAH", // USD1
+        "EubPnRdNSM1JXfw1ymuKxUf9odbM21Wi6kNmRWrox8mf", // USDC
+        "2u8LsgGq9akHFTjAQ22CoMoghUgaPs2yJENDKSCKSKqR", // USDG
+        "45s1vAdDzYATMthvvCHybK6db6WXPGF1RDarB3sceYhL", // USDS
+        "R3eMioSUayxV1DhQuzDjorKuoid4MoxA89ReuZTXdoH", // USDT
+        "6vmJS7AymeAdxSBeHdG9QRzRST7Fy7MRT89fodh29QAs", // USDe
+      ]
+    },
+    "tron": {
+      "owner": "TT3kgJohTQJNKDUWwTxtRDMHNNWNvNG3i4",
+      "tokens": [
+        ADDRESSES.tron.USDT,
+      ]
+    },
+    "ton": {
+      "onlyWhitelistedTokens": true,
+      "owner": "EQAj3SoOk4MPzjn816Crw1b4RxW79fB_Z549tyCd9HIQV6b7",
+      "tokens": [
+        ADDRESSES.ton.USDT,
+      ]
+    },
+    "starknet": {
+      "owner": "0x0259fec57cd26d27385cd8948d3693bbf26bed68ad54d7bdd1fdb901774ff0e8",
+      "tokens": [
+        ADDRESSES.starknet.ETH,
+        ADDRESSES.starknet.USDC_CIRCLE,
+        ADDRESSES.starknet.WBTC,
+      ]
+    },
   },
   "allchainbridge": {
     "methodology": "Assets staked in the pool and trading contracts",
