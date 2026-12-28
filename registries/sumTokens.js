@@ -360,6 +360,23 @@ const configs = {
       ]
     },
   },
+  "chronoraid-arena": {
+    "methodology": "Counts native S and KAIA plus whitelisted stablecoins (Sonic USDC and Kaia USDT) escrowed inside ArenaVault.sol across Sonic (146) and Kaia (8217).",
+    "sonic": {
+      "owner": "0xf4bff9de75feae581ff663883915ef3fcb079f5b",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.sonic.USDC_e
+      ]
+    },
+    "klaytn": {
+      "owner": "0xf4bff9de75feae581ff663883915ef3fcb079f5b",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.klaytn.USDT_1
+      ]
+    },
+  },
   "flooor-fun": {
     "methodology": "TVL is the native ETH held in the flooor.fun auction contracts on Base and Robinhood Chain (the current main contract, the legacy contract, and one auction contract per NFT collection), comprising the current highest bid locked in escrow (activebidAM) plus accumulated epoch pool rewards (poolAccrued). When sellToHighest() is called, the winning bid is split: 95% is sent to the NFT seller and 0.5% to the protocol as a fee, while 4.5% stays in the contract as epoch pool rewards (poolAccrued) until signers claim it.",
     "base": {
