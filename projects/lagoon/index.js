@@ -228,7 +228,7 @@ const config = {
 // Anyone can deploy from the factories, so only vaults Lagoon has reviewed are counted.
 // first: 900 stays under the API complexity limit, paginate if the whitelist ever gets there
 const whitelistQuery = `{
-  vaults(first: 900, where: { isDefillamaListed_eq: true }) { items { id } }
+  vaults(first: 900, where: { isCountedInTVL_eq: true }) { items { id } }
 }`;
 
 // Returns the reviewed vaults as "chainId-address", lowercase. Throws rather than report a zero TVL.
