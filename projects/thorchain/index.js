@@ -130,5 +130,5 @@ module.exports = {
 }
 
 Object.keys(chainMapping).map(getDChain).forEach(chain => {
-  module.exports[chain] = {tvl }
+  module.exports[chain] = { ...module.exports[chain], tvl }
 })
