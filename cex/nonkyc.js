@@ -84,7 +84,9 @@ module.exports = {
   */
   litecoin: {
     owners: [
-      'ltc1qmjzuyy3yljdqt8x4da3kwngzzek5j3gcqttmum'
+      // 'ltc1qmjzuyy3yljdqt8x4da3kwngzzek5j3gcqttmum' // emptied; replaced by current NonKYC LTC-MAIN reserves
+      'ltc1qthl4systy9xveqsmw4jzr2du4psr77j7wd586n',
+      'ltc1qc94x3xen5upmks7jk8whzyqceyvzt55uzh2hls',
     ],
   },
   optimism: {
