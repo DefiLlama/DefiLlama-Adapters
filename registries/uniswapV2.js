@@ -55,6 +55,7 @@ const uniV2Configs = {
     bsc: '0xE9Eb4365b8BBb5D7A68c9aE98BcDbe18db3FCEb7',
   },
   'anychainswap': {
+    timetravel: false,
     anc: '0xEA2ecdfB6cC34402db7E88934e799066d9Afc491',
   },
   'zero-swap': {
