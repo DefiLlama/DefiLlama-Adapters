@@ -50,7 +50,7 @@ async function tvl(api) {
     tokenAccounts.push(ataFor(stablecoinMint, pool.protectedVault).toString());
   });
 
-  return sumTokens2({ api, tokenAccounts, allowError: true, });
+  return sumTokens2({ api, tokenAccounts });
 }
 
 module.exports = {
