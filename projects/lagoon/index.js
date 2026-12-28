@@ -1,3 +1,4 @@
+const sdk = require("@defillama/sdk");
 const { getLogs } = require("../helper/cache/getLogs");
 const { getUniqueAddresses } = require("../helper/utils");
 
@@ -237,6 +238,96 @@ function keepVault(vault, vaultBlacklist) {
   return !vaultBlacklist.has(vault.toLowerCase())
 }
 
+const nullAddress = "0x0000000000000000000000000000000000000000";
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const INDEXER_PAIR_THRESHOLD = 500;
+const INDEXER_CHAINS = new Set([
+  "ethereum", "base", "arbitrum", "avax", "optimism", "polygon",
+  "bsc", "berachain", "hyperliquid", "monad", "unichain", "robinhood",
+]);
+const HEX_ADDR_RE = /^0x[0-9a-f]{40}$/;
+
+async function getNestedPairsFromIndexer(api, activeVaults, activeSafes) {
+  await api.getBlock();
+  const vaults = activeVaults.filter((a) => HEX_ADDR_RE.test(a));
+  const safes = activeSafes.filter((a) => HEX_ADDR_RE.test(a));
+  if (!vaults.length || !safes.length) return [];
+  const shortVaults = [...new Set(vaults.map((v) => v.slice(0, 10)))];
+  const paddedSafes = safes.map((s) => `0x000000000000000000000000${s.slice(2)}`);
+  const sql = `
+    SELECT
+      address AS vault,
+      lower(concat('0x', right(topic2, 40))) AS safe
+    FROM evm_indexer.logs
+    PREWHERE chain = {chain:UInt64}
+      AND short_address IN (${shortVaults.map((s) => `'${s}'`).join(",")})
+      AND short_topic0 = '${TRANSFER_TOPIC.slice(0, 10)}'
+      AND block_number <= {toBlock:UInt32}
+    WHERE address IN (${vaults.map((v) => `'${v}'`).join(",")})
+      AND topic0 = '${TRANSFER_TOPIC}'
+      AND topic2 IN (${paddedSafes.map((s) => `'${s}'`).join(",")})
+    GROUP BY vault, safe`;
+  return sdk.queryIndexerSql(sql, { chain: api.chainId, toBlock: api.block });
+}
+
+// Lagoon Safes can hold shares of other counted Lagoon vaults; take the value of those shares out of the issuer once.
+async function vaultsTvl(api, vaults) {
+  if (!vaults.length) return;
+  const assets = await api.multiCall({ abi: "address:asset", calls: vaults });
+  const totalAssets = await api.multiCall({ abi: "uint256:totalAssets", calls: vaults });
+  const supplies = await api.multiCall({ abi: "erc20:totalSupply", calls: vaults });
+  const safes = await api.multiCall({ abi: "address:safe", calls: vaults, permitFailure: true });
+  api.addTokens(assets, totalAssets);
+
+  const owners = {};
+  const activeVaults = [];
+  const vaultIndex = {};
+  vaults.forEach((vault, i) => {
+    const v = vault.toLowerCase();
+    vaultIndex[v] = i;
+    const ta = BigInt(totalAssets[i]);
+    if (ta > 0n && BigInt(supplies[i]) > 0n) activeVaults.push(v);
+    const safe = safes[i]?.toLowerCase();
+    if (!safe || safe === nullAddress || ta === 0n) return;
+    (owners[safe] ??= new Set()).add(v);
+  });
+
+  const activeSafes = Object.keys(owners);
+  if (!activeVaults.length || !activeSafes.length) return;
+
+  let pairs = [];
+  const fullPairCount = activeVaults.length * activeSafes.length;
+  if (fullPairCount > INDEXER_PAIR_THRESHOLD && INDEXER_CHAINS.has(api.chain) && sdk.isIndexerSqlEnabled()) {
+    const rows = await getNestedPairsFromIndexer(api, activeVaults, activeSafes);
+    rows.forEach(({ vault, safe }) => {
+      const v = vault.toLowerCase();
+      const s = safe.toLowerCase();
+      const set = owners[s];
+      const i = vaultIndex[v];
+      if (i === undefined || !set) return;
+      // a Safe used only by this vault holds its own shares, which no other counted vault includes
+      if (!(set.size === 1 && set.has(v))) pairs.push({ i, safe: s });
+    });
+  } else {
+    if (fullPairCount > INDEXER_PAIR_THRESHOLD && INDEXER_CHAINS.has(api.chain)) {
+      sdk.log(`lagoon ${api.chain}: indexer sql is not configured, falling back to full balanceOf matrix (${fullPairCount} calls)`);
+    }
+    activeVaults.forEach((v) => {
+      const i = vaultIndex[v];
+      // a Safe used only by this vault holds its own shares, which no other counted vault includes
+      Object.entries(owners).forEach(([safe, set]) => { if (!(set.size === 1 && set.has(v))) pairs.push({ i, safe }); });
+    });
+  }
+
+  if (!pairs.length) return;
+  const shares = await api.multiCall({ abi: "erc20:balanceOf", calls: pairs.map(({ i, safe }) => ({ target: vaults[i], params: [safe] })) });
+  const held = pairs.map(({ i }, j) => ({ i, shares: shares[j] })).filter(({ shares }) => BigInt(shares) > 0n);
+  if (!held.length) return;
+  // size the overlap with the vault's own share accounting (convertToAssets includes Lagoon's virtual offset)
+  const nested = await api.multiCall({ abi: "function convertToAssets(uint256) view returns (uint256)", calls: held.map(({ i, shares }) => ({ target: vaults[i], params: [shares] })), permitFailure: true });
+  held.forEach(({ i }, k) => { if (nested[k]) api.add(assets[i], -BigInt(nested[k])); });
+}
+
 Object.keys(config).forEach((chain) => {
   let { vaults, beaconFactory, optinProxyFactory } = config[chain];
 
@@ -260,11 +351,14 @@ Object.keys(config).forEach((chain) => {
       }
 
       vaults = getUniqueAddresses(vaults)
-      return await api.erc4626Sum2({ calls: vaults })
+      await vaultsTvl(api, vaults)
+      return api.getBalances()
     }
   }
 }
 )
+
+module.exports.methodology = "Sums totalAssets of Lagoon vaults, minus shares of counted vaults held by other counted vaults' Safes.";
 
 
 
