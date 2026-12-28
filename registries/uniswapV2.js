@@ -2897,6 +2897,7 @@ const uniV2Configs = {
     oasis: { factory: '0x90a5e676EFBdeFeeeb015cd87484B712fd54C96A', staking: ["0xceF2f95f185D49bcd1c10DE7f23BEaCBaae6eD0f", "0x2736643C7fFFe186984f60a2d34b91b1b7398bF1"] },
   },
   'ultronSwap': {
+    _options: { skipUnknownTokens: true, }, 
     ultron: { factory: '0xe1F0D4a5123Fd0834Be805d84520DFDCd8CF00b7', staking: { owner: '0xf26E50c26Ed51AbeC4078380Ed1F13440011F2A1', tokens: [ADDRESSES.ultron.wULX] } },
   },
   'unifi-protocol': {

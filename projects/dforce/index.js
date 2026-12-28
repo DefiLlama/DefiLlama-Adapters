@@ -156,8 +156,10 @@ async function getTVLOfdToken(api) {
   let dTokens = yieldMarkets[api.chain];
   if (!dTokens) return;
   const uTokens = await api.multiCall({ abi: 'address:token', calls: dTokens })
-  const bals = await api.multiCall({ abi: 'uint256:getTotalBalance', calls: dTokens })
-  api.add(uTokens, bals)
+  const bals = await api.multiCall({ abi: 'uint256:getTotalBalance', calls: dTokens, permitFailure: true })
+  uTokens.forEach((token, i) => {
+    if (bals[i] != null) api.add(token, bals[i])
+  })
 }
 
 function getTVLByChain(chain) {
@@ -167,7 +169,7 @@ function getTVLByChain(chain) {
       await api.sumTokens({ ownerTokens })
     }
 
-    await getTVLOfdToken(api);
+    // await getTVLOfdToken(api);
     return api.getBalances()
   }
 }

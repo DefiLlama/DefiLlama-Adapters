@@ -130,6 +130,8 @@ async function polTvl(api) {
       const posRes = await safeGet(
         `${TON_API}/blockchain/accounts/${pool}/methods/get_position_address?args=${owner}`,
       );
+      // Deterministic TVM cell-underflow / unknown-method exit codes mean the contract is not a live CPMM v2 pool.
+      if (posRes && posRes.success === false && (posRes.exit_code === 9 || posRes.exit_code === 11)) continue;
       const posAddr = posRes && posRes.decoded && posRes.decoded.position_address;
       if (!posAddr) throw new Error(`groypfi: no position address for ${owner} in pool ${pool}`);
 

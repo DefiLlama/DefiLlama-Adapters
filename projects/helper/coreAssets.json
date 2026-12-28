@@ -872,9 +872,7 @@
     "wULX_1": "0xb1183357745d3fd7d291e42a2c4b478cdb5710c6",
     "wETH": "0x2318bf5809a72aabadd15a3453a18e50bbd651cd",
     "wBTC": "0xd2b86a80a8f30b83843e247a50ecdc8d843d87dd",
-    "BUSD": "0xc7cac85c1779d2b8ada94effff49a4754865e2e4",
-    "uUSDT": "0x97fdd294024f50c388e39e73f1705a35cfe87656",
-    "uUSDC": "0x3c4e0fded74876295ca36f62da289f69e3929cc4"
+    "BUSD": "0xc7cac85c1779d2b8ada94effff49a4754865e2e4"
   },
   "bitgert": {
     "WBRISE": "0x0eb9036cbe0f052386f36170c6b07ef0a0e3f710",
