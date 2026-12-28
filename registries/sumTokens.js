@@ -25885,6 +25885,15 @@ const configs = {
       "owner": "0x2a7868fd6f3501841d6dab7f4be8a3f8d463b842"
     },
   },
+  "singularity-protocol": {
+    "methodology": "TVL is the USDT held in the Singularity Protocol vault contract on Ethereum.",
+    "ethereum": {
+      "owner": "0xf0A408c74D0ffF7def8E61f94Cf0d5869a57649b",
+      "tokens": [
+        ADDRESSES.ethereum.USDT
+      ]
+    },
+  },
   "singularx": {
     "start": "2023-06-03",
     "ethereum": {
