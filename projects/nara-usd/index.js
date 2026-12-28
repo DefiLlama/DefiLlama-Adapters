@@ -1,15 +1,17 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 
-// NaraUSD's on-chain collateral sits in three places: deposits that have not yet
-// been deployed (held by the MultiCollateralToken and the NaraUSD contract), and
-// deployed positions (held by the protocol Safe). Off-chain positions are not counted.
+// NaraUSD's on-chain collateral sits in four places: deposits that have not yet
+// been deployed (held by the MultiCollateralToken and the NaraUSD contract),
+// deployed positions (held by the protocol Safe), and the insurance fund, a separate
+// Safe holding stablecoins. Off-chain positions are not counted.
 const COLLATERAL_SAFE = '0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F'
+const INSURANCE_FUND = '0x0C56A5471b7A0505f38C0308d932cb18a1d04163'
 const MCT = '0x4eD90999f558Fdc28606b7F7f9AFc7044befb803' // MultiCollateralToken
 const NARAUSD = '0x5C6263904CCFD3Bcf1aAa6e7063dDd29743b3Bb7'
 const NARAUSD_PLUS = '0x1aa23CDFC941f6b54251C72012A9Bfa4bF5394D6'
 
-const COLLATERAL_OWNERS = [COLLATERAL_SAFE, MCT, NARAUSD]
+const COLLATERAL_OWNERS = [COLLATERAL_SAFE, INSURANCE_FUND, MCT, NARAUSD]
 
 // Collateral tokens that DefiLlama already prices. MCT is deliberately absent:
 // it is a claim on this same collateral, so counting it would double the TVL.
@@ -43,7 +45,7 @@ module.exports = {
   // already counted by those protocols' adapters.
   doublecounted: true,
   methodology:
-    'TVL is the on-chain collateral backing NaraUSD. Collateral is held in three places: the protocol Safe (0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F), which holds the deployed positions, and the MultiCollateralToken and NaraUSD contracts, which hold deposits that have not been deployed yet. USDT, USDC, sUSDS, Midas Fasanara Global (mGLOBAL, and mGLO since 2026-09-30) and Invesco USTB balances are counted at their DefiLlama price. Blackopal LiquidStone II is an off-chain credit position represented by a BoringVault share; it is valued in USDC using getRate on the vault accountant. The MultiCollateralToken itself is excluded because it is a claim on the same collateral. Positions held off-chain are not counted, so TVL is lower than the NaraUSD supply. doublecounted is set because mGLOBAL, mGLO, USTB and sUSDS are also counted under the Midas, Superstate and Sky adapters.',
+    'TVL is the on-chain collateral backing NaraUSD, including its insurance fund. It is held in four places: the protocol Safe (0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F), which holds the deployed positions, the insurance fund Safe (0x0C56A5471b7A0505f38C0308d932cb18a1d04163), which holds stablecoins, and the MultiCollateralToken and NaraUSD contracts, which hold deposits that have not been deployed yet. USDT, USDC, sUSDS, Midas Fasanara Global (mGLOBAL, and mGLO since 2026-09-30) and Invesco USTB balances are counted at their DefiLlama price. Blackopal LiquidStone II is an off-chain credit position represented by a BoringVault share; it is valued in USDC using getRate on the vault accountant. The MultiCollateralToken itself is excluded because it is a claim on the same collateral. Positions held off-chain are not counted, so TVL is lower than the NaraUSD supply. doublecounted is set because mGLOBAL, mGLO, USTB and sUSDS are also counted under the Midas, Superstate and Sky adapters.',
   ethereum: {
     tvl: async api => {
       await sumTokens2({ api, owners: COLLATERAL_OWNERS, tokens: COLLATERAL_TOKENS })
