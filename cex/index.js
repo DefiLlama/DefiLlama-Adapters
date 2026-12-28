@@ -560,6 +560,15 @@ const configs = {
         "bc1qzz6wf3x8ekphaq9dncw0z69qz4mzmmwfxvqlrq",
         "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7",
         "bc1qm78vqumq0k6dmxy6ed0nwt0pmhpwpywpaly9s7",
+        "bc1qqeuv0nevz85uj9cdkdtkfa8avj2avgcnu7qqq8",
+        "bc1qkzeaf5vm39x68jax534p9thh6le9gm4p4e4uxt",
+        "bc1q5al47829m5g05eg00qet7csrcgda2f9ec5rkpw",
+        "bc1q73um3swypfg3pzxutp2cz35kf9hyqz39fyyljl",
+        "bc1qlcqpxnjzwjnz4vylcu4ykzsqvqex6vk0h2gukt",
+        "bc1qu07requ5mqnum8cnea46gd9uk35ypky6xvcq9y",
+        "bc1qurwy2cygts5umylmh40v7w89na6crczd3pek4j",
+        "bc1q3nver666d28gqspk28mdzq62j375tka46v2ws6",
+        "bc1q0yaydt6sagjp824ckhp78dztge0ykmmn2vqhfs",
       ]
     },
     bsc: {
