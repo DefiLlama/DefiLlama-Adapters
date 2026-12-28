@@ -827,4 +827,5 @@ module.exports = {
   kaminoLendVaultTvl,
   getMorphoVaults,
   getCuratorTvlAccountableVault,
+  netCrossHoldings,
 }
