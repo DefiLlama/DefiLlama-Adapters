@@ -138,6 +138,10 @@ const configs = {
     methodology: "TVL is the total amount of SOL backing toroSOL, read on-chain from the Sanctum SPL Stake Pool account's totalLamports.",
     solana: '3X1zrKG6mkWPrbKNuBckNEwUKeQkEB3FEcbSAUdzzAfp',
   },
+  'rakurai': {
+    methodology: "TVL is the SOL backing raiSOL, read from the totalLamports field of Rakurai's SPL stake pool account.",
+    solana: 'RaiDhwyRoMVxLN9KD7kAXAwHbWKf1TCTe5HFSrPVJaD',
+  },
 }
 
 module.exports = buildProtocolExports(configs, solanaStakePoolExportFn)
