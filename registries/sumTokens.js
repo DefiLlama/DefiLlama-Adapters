@@ -18460,7 +18460,8 @@ const configs = {
         ADDRESSES.ethereum.WBTC,
         ADDRESSES.ethereum.USDT,
         ADDRESSES.ethereum.sUSDS
-      ]
+      ],
+      "permitFailure": true
     },
     "bitcoin": {
       "owners": [
