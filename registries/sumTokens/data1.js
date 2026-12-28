@@ -620,27 +620,6 @@ module.exports = {
         ADDRESSES.ethereum.SUSHI
       ]
     },
-    "arbitrum": {
-      "owner": "0x10417734001162Ea139e8b044DFe28DbB8B28ad0",
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.arbitrum.USDC,
-        ADDRESSES.arbitrum.USDT,
-        ADDRESSES.optimism.DAI
-      ]
-    },
-    "polygon": {
-      "owners": [
-        "0xBA4EEE20F434bC3908A0B18DA496348657133A7E",
-        "0xda7EeB4049dA84596937127855B50271ad1687E7"
-      ],
-      "tokens": [
-        ADDRESSES.null,
-        ADDRESSES.polygon.USDC,
-        ADDRESSES.polygon.USDT,
-        ADDRESSES.polygon.DAI
-      ]
-    }
   },
   "allchainbridge": {
     "methodology": "Assets staked in the pool and trading contracts",

@@ -56,24 +56,37 @@ async function tvl(api) {
   const current = [], legacy = []
   versions.forEach((v, i) => (v == null ? legacy : current).push(i))
 
+  const navs = new Array(vaults.length)
+  const supplies = await api.multiCall({ abi: 'uint256:totalSupply', calls: vaults })
+
   // Current calculators report the last-updated net asset value directly.
   const currentValues = await api.multiCall({ abi: getVaultValueAbi, calls: current.map(i => ({ target: feeCalculators[i], params: [vaults[i]] })) })
-  current.forEach((i, j) => api.add(numeraires[i], currentValues[j]))
+  current.forEach((i, j) => navs[i] = BigInt(currentValues[j]))
 
   // Legacy calculators: NAV = totalSupply * unitPrice / 10**decimals
-  const [supplies, decimals, states] = await Promise.all([
-    api.multiCall({ abi: 'uint256:totalSupply', calls: legacy.map(i => vaults[i]) }),
+  const [decimals, states] = await Promise.all([
     api.multiCall({ abi: 'uint8:decimals', calls: legacy.map(i => vaults[i]) }),
     api.multiCall({ abi: vaultStateAbi, calls: legacy.map(i => ({ target: feeCalculators[i], params: [vaults[i]] })) }),
   ])
   legacy.forEach((i, j) => {
-    const value = BigInt(supplies[j]) * BigInt(states[j].unitPrice) / (10n ** BigInt(decimals[j]))
-    api.add(numeraires[i], value.toString())
+    navs[i] = BigInt(supplies[i]) * BigInt(states[j].unitPrice) / (10n ** BigInt(decimals[j]))
   })
+
+  // A vault's NAV already includes shares it holds in other listed vaults, so drop those shares from the issuing vault
+  const issuers = vaults.map((_, i) => i).filter(i => BigInt(supplies[i]) > 0n)
+  const pairs = issuers.flatMap(j => vaults.map((_, h) => [h, j]).filter(([h]) => h !== j))
+  const balances = await api.multiCall({ abi: 'erc20:balanceOf', calls: pairs.map(([h, j]) => ({ target: vaults[j], params: [vaults[h]] })) })
+  const grossNavs = [...navs]
+  pairs.forEach(([, j], k) => {
+    const held = BigInt(balances[k])
+    if (held > 0n) navs[j] -= grossNavs[j] * held / BigInt(supplies[j])
+  })
+
+  navs.forEach((nav, i) => api.add(numeraires[i], nav.toString()))
 }
 
 module.exports = {
-  methodology: 'Counts the last reported net asset value of all Aera V3 multi-depositor vaults created by the protocol factories.',
+  methodology: 'Counts the last reported net asset value of all Aera V3 multi-depositor vaults created by the protocol factories. Shares of a listed vault held by another listed vault are counted once, in the holder.',
   start: '2025-05-28',
   ethereum: { tvl },
   base: { tvl },

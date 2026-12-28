@@ -47,6 +47,8 @@ const helpers = {
   "starknet": require("./chain/starknet"),
   "brc20": require("./chain/brc20"),
   "doge": require("./chain/doge"),
+  "firo": require("./chain/firo"),
+  "handshake": require("./chain/handshake"),
   "zcash": require("./chain/zcash"),
   "bittensor": require("./chain/bittensor"),
   "fuel": require("./chain/fuel"),

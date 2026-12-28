@@ -3,6 +3,7 @@ const { getConfig } = require('../helper/cache');
 const API_URL = "https://api.liminal.money/api/info/tvl-history";
 const API_ASSET_URL = "https://api.liminal.money/api/info/strategy-assets";
 const MAX_DIFF_MS = 12 * 60 * 60 * 1000;
+const CUSTOMIZED_END = 1799107200; // 2027-01-05, Liminal closes the Customized accounts
 
 const COINGECKO_MAPPING = {
   HYPE: "hyperliquid",
@@ -60,17 +61,22 @@ async function addTokenizdData(api) {
   
   
   records.tokenized.forEach(i => {
+    if (i.xTokenName === 'limUSD') return; // limUSD is a basket of the other xTokens, which are counted here
     const record = getClosestRecord(i.data)
     if (record) api.addUSDValue(+record.totalAssets)
+    else if (i.data.some(r => new Date(r.timestamp).getTime() < targetMs)) throw new Error(`Missing ${i.xTokenName} data`)
   })
 }
 
 const tvl = async (api) => {
-  const record = await getClosestRecord(api);
-  if (!record) return;
-
   await addTokenizdData(api);
   if (Object.keys(api.getBalances()).length === 0) throw new Error("Missing tokenized data");
+
+  const record = await getClosestRecord(api);
+  if (!record) {
+    if (api.timestamp < CUSTOMIZED_END) throw new Error("Missing customized data");
+    return;
+  }
 
   const { spotUsdc, perpUsdc, assetBreakdown } = record.breakdown
   api.addCGToken('usd-coin', spotUsdc+perpUsdc)
@@ -87,5 +93,6 @@ const tvl = async (api) => {
 }
 
 module.exports = {
+  methodology: 'TVL is the net asset value of the xHYPE, xBTC and xLEND tokens plus the assets in the Liminal Customized accounts. limUSD is not counted because it is a basket of these tokens. What it holds outside them, mostly stablecoins, is not counted either.',
   hyperliquid: { tvl }
 }
