@@ -15,7 +15,7 @@ const ConvertDebtTokenToAssetAmountABI = 'function convertDebtTokenToAssetAmount
 
 function createExports({
   troveList,
-  nymWithAssetList, // { address, assetList }[]
+  nymWithAssetList, // { address, assetList, collateralList }[]
   farmList, // { address, asset }[]
   smartVaultList, // { address, fromBlock }[]
 }) {
@@ -50,7 +50,12 @@ async function processNymWithAssetList(api, nymWithAssetList, tokensAndOwners) {
   const balances = {};
   
   for (let i = 0; i < nymWithAssetList.length; i++) {
-    const { address: nymContractAddress, assetList } = nymWithAssetList[i];
+    const { address: nymContractAddress, assetList, collateralList } = nymWithAssetList[i];
+
+    // Collateral tokens held by the nym contract are not tracked by debtTokenMinted, so count their balances directly
+    if (collateralList) {
+      collateralList.forEach(asset => tokensAndOwners.push([asset, nymContractAddress]));
+    }
     
     // Get the debtTokenMinted amount for each asset and convert it back to asset amount
     // debtTokenMinted tracks the total asset amount that was swapped in (both held in contract and transferred to strategies)
@@ -331,6 +336,11 @@ module.exports = {
     nymWithAssetList: [{
       address: '0x07BbC5A83B83a5C440D1CAedBF1081426d0AA4Ec',
       assetList: [ADDRESSES.hemi.USDT, ADDRESSES.hemi.USDC_e, ADDRESSES.hemi.DAI],
+      collateralList: [
+        '0xAA40c0c7644e0b2B224509571e10ad20d9C4ef28', // hemiBTC
+        ADDRESSES.hemi.WBTC,
+        ADDRESSES.hemi.WETH,
+      ],
     }],
     smartVaultList: [
       {
