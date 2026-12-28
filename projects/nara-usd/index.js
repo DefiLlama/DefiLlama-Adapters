@@ -1,9 +1,9 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { sumTokens2 } = require('../helper/unwrapLPs')
 
-// NaraUSD is fully collateralised. The collateral sits in three on-chain places:
-// deposits that have not yet been deployed (held by the MultiCollateralToken and
-// the NaraUSD contract), and deployed positions (held by the protocol Safe).
+// NaraUSD's on-chain collateral sits in three places: deposits that have not yet
+// been deployed (held by the MultiCollateralToken and the NaraUSD contract), and
+// deployed positions (held by the protocol Safe). Off-chain positions are not counted.
 const COLLATERAL_SAFE = '0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F'
 const MCT = '0x4eD90999f558Fdc28606b7F7f9AFc7044befb803' // MultiCollateralToken
 const NARAUSD = '0x5C6263904CCFD3Bcf1aAa6e7063dDd29743b3Bb7'
@@ -13,12 +13,16 @@ const COLLATERAL_OWNERS = [COLLATERAL_SAFE, MCT, NARAUSD]
 
 // Collateral tokens that DefiLlama already prices. MCT is deliberately absent:
 // it is a claim on this same collateral, so counting it would double the TVL.
-const MGLOBAL = '0x7433806912Eae67919e66aea853d46Fa0aef98A8' // Midas Fasanara Global
+const MGLOBAL = '0x7433806912Eae67919e66aea853d46Fa0aef98A8' // Midas Fasanara Global, swapped for mGLO on 2026-09-30
+const MGLO = '0x1DD91a111606382B77A917633ED90feAf25E0F76' // Midas Fasanara Global Open
+const USTB = '0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e' // Invesco (Superstate) USTB
 const COLLATERAL_TOKENS = [
   ADDRESSES.ethereum.USDT,
   ADDRESSES.ethereum.USDC,
   ADDRESSES.ethereum.sUSDS,
   MGLOBAL,
+  MGLO,
+  USTB,
 ]
 
 // Blackopal LiquidStone II: a BoringVault share (6dp) with no market price, so
@@ -35,11 +39,11 @@ module.exports = {
   // The Blackopal vault share has no DefiLlama price and is reported as its
   // USDC-denominated value, so the token breakdown shows USDC in its place.
   misrepresentedTokens: true,
-  // Part of the collateral is held in Midas Fasanara Global and sUSDS, which are
-  // already counted by the Midas and Sky adapters.
+  // Part of the collateral is held in Midas, Superstate and Sky tokens, which are
+  // already counted by those protocols' adapters.
   doublecounted: true,
   methodology:
-    'TVL is the collateral backing NaraUSD. Collateral is held in three places: the protocol Safe (0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F), which holds the deployed positions, and the MultiCollateralToken and NaraUSD contracts, which hold deposits that have not been deployed yet. USDT, USDC, sUSDS and Midas Fasanara Global (mGLOBAL) balances are counted at their DefiLlama price. Blackopal LiquidStone II is an off-chain credit position represented by a BoringVault share; it is valued in USDC using getRate on the vault accountant. The MultiCollateralToken itself is excluded because it is a claim on the same collateral. doublecounted is set because mGLOBAL and sUSDS are also counted under the Midas and Sky adapters.',
+    'TVL is the on-chain collateral backing NaraUSD. Collateral is held in three places: the protocol Safe (0xaB05c0DB9D26e96A9dcEDCAFCA23341316F6fe6F), which holds the deployed positions, and the MultiCollateralToken and NaraUSD contracts, which hold deposits that have not been deployed yet. USDT, USDC, sUSDS, Midas Fasanara Global (mGLOBAL, and mGLO since 2026-09-30) and Invesco USTB balances are counted at their DefiLlama price. Blackopal LiquidStone II is an off-chain credit position represented by a BoringVault share; it is valued in USDC using getRate on the vault accountant. The MultiCollateralToken itself is excluded because it is a claim on the same collateral. Positions held off-chain are not counted, so TVL is lower than the NaraUSD supply. doublecounted is set because mGLOBAL, mGLO, USTB and sUSDS are also counted under the Midas, Superstate and Sky adapters.',
   ethereum: {
     tvl: async api => {
       await sumTokens2({ api, owners: COLLATERAL_OWNERS, tokens: COLLATERAL_TOKENS })
