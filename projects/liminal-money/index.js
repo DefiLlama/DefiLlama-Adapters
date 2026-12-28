@@ -64,6 +64,7 @@ async function addTokenizdData(api) {
     if (i.xTokenName === 'limUSD') return; // limUSD is a basket of the other xTokens, which are counted here
     const record = getClosestRecord(i.data)
     if (record) api.addUSDValue(+record.totalAssets)
+    else if (i.data.some(r => new Date(r.timestamp).getTime() < targetMs)) throw new Error(`Missing ${i.xTokenName} data`)
   })
 }
 
