@@ -2,7 +2,8 @@ const { getCache } = require('../helper/http');
 
 const chains = {
   ethereum: 1, optimism: 10, cronos: 25, telos: 40, bsc: 56,
-  unichain: 130, polygon: 137, monad: 143, sonic: 146, fraxtal: 252,
+  unichain: 130, polygon: 137, monad: 143, sonic: 146,
+  manta: 169, op_bnb: 204, fraxtal: 252,
   pulse: 369, wc: 480, bot: 677, hyperliquid: 999,
   soneium: 1868, peaq: 3338, tempo: 4217, megaeth: 4326,
   robinhood: 4663, mantle: 5000, arc: 5042, base: 8453,
