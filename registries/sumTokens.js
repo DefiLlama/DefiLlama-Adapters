@@ -29692,6 +29692,20 @@ const configs = {
       "owner": "0x72C8B3aA6eD2fF68022691ecD21AEb1517CfAEa6"
     },
   },
+  "vanta": {
+    "methodology": "Counts tokens held by the immutable VantaStarkPool post-quantum FRI STARK shielded pool contract on Elysium.",
+    "start": "2026-12-13",
+    "elysium": {
+      "owner": "0x7d7b959647D036D82827c0a9dcAFe0536b073688",
+      "tokens": [
+        ADDRESSES.elysium.WHYPE,
+        ADDRESSES.elysium.kHYPE,
+        ADDRESSES.elysium.USDC,
+        ADDRESSES.elysium.USDT0,
+        ADDRESSES.elysium.UETH
+      ]
+    },
+  },
   "vault-tech": {
     "methodology": "Calculate the TVL of Vault-Tech staking protocol by getting the amount of $VAULT staked in the 3 pools",
     "ethereum": {
