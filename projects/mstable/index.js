@@ -1,4 +1,6 @@
 
+const ADDRESSES = require('../helper/coreAssets.json')
+
 const MASSET_ABI_V2 = {
   "getBassets": "function getBassets() view returns (tuple(address addr, address integrator, bool hasTxFee, uint8 status)[] personal, tuple(uint128 ratio, uint128 vaultBalance)[] data)"
 }
@@ -79,6 +81,14 @@ const OWN_ASSETS = new Set([
   '0xe840b73e5287865eec17d250bfb1536704b43b21', // Polygon mUSD
 ].map((a) => a.toLowerCase()));
 
+// Price Polygon PoS bridged stablecoins using their canonical Ethereum assets.
+const POLYGON_PRICE_MAP = {
+  '0x2791bca1f2de4661ed88a30c99a7a9449aa84174': ADDRESSES.ethereum.USDC,
+  '0x8f3cf7ad23cd3cadbd9735aff958023239c6a063': ADDRESSES.ethereum.DAI,
+  '0xc2132d05d31c914a87c6611c10748aeb04b58e8f': ADDRESSES.ethereum.USDT,
+  '0x104592a158490a9228070e0a8e5343b499e125d0': ADDRESSES.ethereum.FRAX,
+}
+
 async function tvl(api) {
   const assets = ASSETS[api.chain]
   const info = await api.multiCall({ abi: MASSET_ABI_V2.getBassets, calls: assets.map(asset => asset.address) })
@@ -87,7 +97,12 @@ async function tvl(api) {
       const token = basset.addr.toLowerCase()
       if (OWN_ASSETS.has(token)) return;
       const balance = res.data[j][1]
-      api.add(token, balance)
+      const priceToken = POLYGON_PRICE_MAP[token]
+      if (priceToken) {
+        api.add(`ethereum:${priceToken.toLowerCase()}`, balance, { skipChain: true })
+      } else {
+        api.add(token, balance)
+      }
     })
   })
 }
