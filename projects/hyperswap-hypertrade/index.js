@@ -70,13 +70,25 @@ const bins = new PublicKey('HrbZ8GgJUXCjJVFQGRT7giAqo4yiZxLcAo2g5gJDEFF5')
 const continuous = new PublicKey('8t1hEN1WrGYUxHPc5RB7pJzWHGPibKpCuzq36Z9ahx9p')
 const adaptive = new PublicKey('9KqmAJVBcAdbBpeoWpNb2Rob85SuDECtfNhoEtj5ftQe')
 
+// Use the last signature, including failed transactions, as the exclusive cursor.
+async function* levelSignatures(rpc, pubkey) {
+  const cursors = new Set()
+  let before
+  while (true) {
+    const page = await rpc.getSignaturesForAddress(pubkey, { before, limit: 50 }, 'finalized')
+    if (!page.length) return
+    before = page[page.length - 1].signature
+    if (!before || cursors.has(before)) throw Error('Invalid price level history cursor')
+    cursors.add(before)
+    for (const { signature, err } of page) if (!err) yield signature
+  }
+}
+
 // Price-level accounts only store X, Y and shares. Recover both mints from a
 // successful instruction, verifying the PDA against the mints and level price.
 async function levelMints(pubkey) {
   const rpc = getConnection()
-  const signatures = await rpc.getSignaturesForAddress(pubkey, { limit: 50 }, 'finalized')
-  for (const { signature, err } of signatures) {
-    if (err) continue
+  for await (const signature of levelSignatures(rpc, pubkey)) {
     const tx = await rpc.getParsedTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 })
     if (!tx?.meta || tx.meta.err) continue
     const inner = tx.meta.innerInstructions?.flatMap(row => row.instructions) || []
