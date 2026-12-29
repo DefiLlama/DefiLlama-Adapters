@@ -56,6 +56,9 @@ const config = {
       "0x6B2BA8F249cC1376f2A02A9FaF8BEcA5D7718DCf",
       "0x74D2Bef5Afe200DaCC76FE2D3C4022435b54CdbB"
     ]
+  },
+  sei: {
+    rawVaults: ["0x74D2Bef5Afe200DaCC76FE2D3C4022435b54CdbB"] // enzoBTC Yield Layer
   }
 };
 
