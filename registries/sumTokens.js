@@ -378,13 +378,17 @@ const configs = {
     },
   },
   "flooor-fun": {
-    "methodology": "TVL is the native ETH held in the flooor.fun auction contracts on Base and Robinhood Chain (the current main contract, the legacy contract, and one auction contract per NFT collection), comprising the current highest bid locked in escrow (activebidAM) plus accumulated epoch pool rewards (poolAccrued). When sellToHighest() is called, the winning bid is split: 95% is sent to the NFT seller and 0.5% to the protocol as a fee, while 4.5% stays in the contract as epoch pool rewards (poolAccrued) until signers claim it.",
+    "methodology": "TVL is the native ETH held in the flooor.fun auction contracts on Base, Ethereum and Robinhood Chain (current and previous contracts, one per NFT collection), comprising the standing bids locked in escrow plus accumulated epoch pool rewards (poolAccrued) awaiting distribution to NFT holders.",
     "base": {
       "owners": [
-        "0xD53292182A342953f446CD4D10Dc177776044306", // current
+        "0x82E26ADBA6e89079E1451dd6a6596cA5ef5D4E59", // current main (vrnouns)
+        "0xA89A3c43d5C192603a3575a1770FD1185430e563", // loopers
+        "0x70bce4f4fC1595bfe0E3f918e839Ee28fB0d1947", // warplets
+        "0x523578a2904896C30c73440cFbE6b2DA2E71DeE1", // pixie chess
+        "0xD53292182A342953f446CD4D10Dc177776044306", // previous main
         "0xF6B2C2411a101Db46c8513dDAef10b11184c58fF", // legacy
-        "0xD3706917c71b1A81CeCc31311C6B41eac344DDb5", // loopers
-        "0x0c2d41b6896a7dde2641a0fe04165df180c43242", // warplets
+        "0xD3706917c71b1A81CeCc31311C6B41eac344DDb5", // loopers (previous)
+        "0x0c2d41b6896a7dde2641a0fe04165df180c43242", // warplets (previous)
         "0x0DA60a9965e1059F2258d5e74c3839844FEF1Cf9", // gnars
         "0x89350393e99f1df89D09376a02a99BAE9aBc8d8F", // based nouns
         "0x0669583e7d5bE64967153dd276987415926b5e32", // based onchain dinos
@@ -395,12 +399,31 @@ const configs = {
         ADDRESSES.null
       ]
     },
+    "ethereum": {
+      "owners": [
+        "0xefa16aadbaa124b0e5bceabef29d78a02f1ff528", // nouns
+        "0x5499a7997E32F3B4Cef9F5ad11a4c460e3fb21F8", // loot
+        "0xA1BB0dDAA2f16205F9BB2C549E02591a4Fac7997", // mayc
+        "0xC251CcA1b501C0270cfFFe8C69333A88e9A3e15e", // bayc
+        "0x6A1cFbD873113324416235EbbC88676d6fED413b", // afrens
+        "0x3fDFcFb110D0641DF9d4f064174A43A2FEb5b3b1", // punks
+        "0x450329CF0A376B9833711be46d3FE026e6C178Bf", // pudgy penguins
+        "0x55747c2eF16736d8b1E640F4cA239972B7f35A93", // doodles
+        "0x2e812659E531b0C45e457281D03e441BdD769bD4", // lil pudgys
+        "0xF8c9029a08F77ddfdCA382A58dCF2dF302e9E510", // azuki
+        "0x9ba6019Ecd3479925364786DB8bA6EDa11c1fba2" // milady
+      ],
+      "tokens": [
+        ADDRESSES.null
+      ]
+    },
     "robinhood": {
       "owners": [
         "0x352E6e9EF7BA1BC4398C2c3784dFdF1930D0df32", // hashcats
         "0x04ec8eDB287D20f29B834b47a44713d814b0788a", // stonkbrokers
         "0xa14b6A3980C178D8f446F6a33Bad83a9aAa2D09D", // rh machines
-        "0xc347759352F8f2e556CE6A0Ea8048Fb48cfFca45" // quotrons
+        "0xc347759352F8f2e556CE6A0Ea8048Fb48cfFca45", // quotrons
+        "0xe01A6aCa062aeC8E44CbB6A476769d30CF30e824" // lives
       ],
       "tokens": [
         ADDRESSES.null
