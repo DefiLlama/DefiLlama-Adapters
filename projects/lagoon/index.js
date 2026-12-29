@@ -1,4 +1,5 @@
 const sdk = require("@defillama/sdk");
+const { cachedGraphQuery } = require("../helper/cache");
 const { getLogs } = require("../helper/cache/getLogs");
 const { getUniqueAddresses } = require("../helper/utils");
 
@@ -55,6 +56,7 @@ const config = {
     // use this vault list if failed to get vault list from factory logs
     fallbackVaults: [
       "0x236582bb8e6b5d382e346d2ee80e1a7273d4cd4a", // SPY ETF
+      "0x2795f40bf9a20575125a8f42daa6461b4c0e5615", // Supro Vault
     ],
   },
   berachain: {
@@ -224,18 +226,17 @@ const config = {
   },
 };
 
-const vaultsBlacklist = new Set([
-  "0xDe7CFf032D453Ce6B0a796043E75d380Df258812", // vault tac 9S, used mostly by another vault: 9s flagship, on Eth mainnet
-  "0xd6DaBAf70977a867Fa884844FC5DCb21DE81c498", // vault tac 9s. but on TAC chain
-  "0xd730f24d993398d29dbaa537b6e1bd71a55df775", // test vault with fake totalAssets 
-  "0xd730f24d993398d29dbaa537b6e1bd71a55df775", // test vault with fake totalAssets
-  "0xb114b5a99652a6f6e1e9c13da0a544dc634007b5", // hyperliquid (hyperevm)
-  "0x17488aed11845d92f1f113e8df51f497465d715c", // base test vault with fake totalAssets
-  "0xbE7Db44F4Ce20Dac83b578B94FD35087F66E9754", // base TruMarket: NAV from the curator Safe re-depositing its own USDC, ~125 USDC held
-].map(i => i.toLowerCase()))
+// Anyone can deploy from the factories, so only vaults Lagoon has reviewed are counted.
+// first: 900 stays under the API complexity limit, paginate if the whitelist ever gets there
+const whitelistQuery = `{
+  vaults(first: 900, where: { isCountedInTVL_eq: true }) { items { id } }
+}`;
 
-function keepVault(vault, vaultBlacklist) {
-  return !vaultBlacklist.has(vault.toLowerCase())
+// Returns the reviewed vaults as "chainId-address", lowercase. Throws rather than report a zero TVL.
+async function getWhitelist() {
+  const { vaults } = await cachedGraphQuery("lagoon/whitelist", "https://api.lagoon.finance/query", whitelistQuery);
+  if (!vaults?.items.length) throw new Error("Lagoon vault whitelist is empty");
+  return new Set(vaults.items.map(({ id }) => id));
 }
 
 const nullAddress = "0x0000000000000000000000000000000000000000";
@@ -343,14 +344,13 @@ Object.keys(config).forEach((chain) => {
         }
       } else {
         if (!vaults) vaults = [];
-        let beaconFactoryVaults = await getBeaconFactoryVaults({ api, factory: beaconFactory?.address, fromBlock: beaconFactory?.fromBlock });
-        let optinProxyFactoryVaults = await getOptinProxyFactoryVaults({ api, factory: optinProxyFactory?.address, fromBlock: optinProxyFactory?.fromBlock });
-        beaconFactoryVaults = beaconFactoryVaults.filter((v) => keepVault(v, vaultsBlacklist));
-        optinProxyFactoryVaults = optinProxyFactoryVaults.filter((v) => keepVault(v, vaultsBlacklist));
+        const beaconFactoryVaults = await getBeaconFactoryVaults({ api, factory: beaconFactory?.address, fromBlock: beaconFactory?.fromBlock });
+        const optinProxyFactoryVaults = await getOptinProxyFactoryVaults({ api, factory: optinProxyFactory?.address, fromBlock: optinProxyFactory?.fromBlock });
         vaults = [...vaults, ...beaconFactoryVaults, ...optinProxyFactoryVaults]
       }
 
-      vaults = getUniqueAddresses(vaults)
+      const whitelist = await getWhitelist();
+      vaults = getUniqueAddresses(vaults).filter((vault) => whitelist.has(`${api.chainId}-${vault}`))
       await vaultsTvl(api, vaults)
       return api.getBalances()
     }
