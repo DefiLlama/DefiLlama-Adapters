@@ -4,13 +4,14 @@ const { getLogs2 } = require('../helper/cache/getLogs')
 const CANTORFI = '0x07a49526f2Bac012d80E4659D1c4640Fac49e7c5'
 const CLIENT_VAULT_FACTORY = '0xdE874D767De374437AD48Bc135391362E0aBA188'
 const LISTING_CUSTODY = '0xAaf9495290A0E9EF6f720AA395f3E92e36D88d6a'
+const PREDICTION_MARKETS = '0xe8D0b227E69db349E38dEF597Bcb01Bd68C0167D'
 const FROM_BLOCK = 70486643
 
 // Wagers, prediction markets, bonds and trades settled in USDC by the applications built on CantorFi
 const USDC_ESCROWS = [
   '0x93e219D928D90cCC473a733De6819eE81d762Fe2',
   '0xb319C0D29FaDD360d25d9Ae9B5769fcfA08BBB30',
-  '0xe8D0b227E69db349E38dEF597Bcb01Bd68C0167D',
+  PREDICTION_MARKETS,
   '0x506280AA9AF7BC750c3561262d65bD62A617Bc3C',
   '0xf48dE6812D793eB0b33d55B64E056818D92A1424',
 ]
@@ -30,6 +31,16 @@ async function getListedTokenVaults(api) {
   return logs.map(({ vault }) => vault)
 }
 
+// The protocol fee of each entry stays in the prediction market escrow until the market is settled
+async function getOpenMarketFees(api) {
+  const markets = await getLogs2({ api, target: PREDICTION_MARKETS, fromBlock: FROM_BLOCK, eventAbi: 'event MarketCreated(bytes32 indexed questionId, bytes32 indexed appId, address indexed operator, uint8 outcomeCount, uint64 deadline)' })
+  const questions = markets.map(({ questionId }) => questionId)
+  const states = await api.multiCall({ target: PREDICTION_MARKETS, abi: 'function getMarket(bytes32) view returns ((bytes32 appId, address operator, uint256 totalPot, uint64 deadline, uint8 outcomeCount, bool exists, bool frozen, bool resolved, bool voided, uint8 winningOutcome))', calls: questions })
+  const open = questions.filter((_, i) => !states[i].resolved)
+  const fees = await api.multiCall({ target: PREDICTION_MARKETS, abi: 'function accruedEntryFees(bytes32) view returns (uint256 appFee, uint256 protocolFee)', calls: open })
+  return fees.map(({ protocolFee }) => protocolFee)
+}
+
 async function tvl(api) {
   const USDC = ADDRESSES.base.USDC
   const { vaults, tokens } = await getLendingVaults(api)
@@ -45,7 +56,9 @@ async function tvl(api) {
     ...raiseVaults.map((vault, i) => [raiseTokens[i], vault]),
     ...[...listed, ...launches.map(({ curve }) => curve), ...USDC_ESCROWS].map((owner) => [USDC, owner]),
   ]
-  return api.sumTokens({ tokensAndOwners })
+  await api.sumTokens({ tokensAndOwners })
+  const openMarketFees = await getOpenMarketFees(api)
+  openMarketFees.forEach((fee) => api.add(USDC, -BigInt(fee)))
 }
 
 async function borrowed(api) {
