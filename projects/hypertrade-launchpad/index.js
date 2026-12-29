@@ -1,11 +1,9 @@
-const { get } = require('../helper/http')
-const { getConnection } = require('../helper/solana')
+const { getConfig } = require('../helper/cache')
+const { getConnection, sumTokens2 } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
 const { createHash } = require('crypto')
 const { default: bs58 } = require('bs58')
-const { solana: { SOL } } = require('../helper/coreAssets.json')
 
-// Hypertrade.me. Robinhood also has an active launch on the first exchange.
 const exchanges = {
   ethereum: ['0x0cf4d2cfbe47b867c5733ddc15ee2334cf9249e6'],
   bsc: ['0xfc592f33ea9b6ea75832301fbb24168977726d9a'],
@@ -14,63 +12,43 @@ const exchanges = {
   hyperliquid: ['0xa96faeb202827dfb78e077ad3f705175f55da63a'],
 }
 
-// Only share in-flight discovery. A fallback to a previous list on outage would omit new curves.
-const pending = new Map()
-function directory(network) {
-  if (!pending.has(network)) {
-    const url = 'https://hypertrade.me/api/integrations/hypertrade/v1/' + network + '/tokens'
-    pending.set(network, get(url).finally(() => pending.delete(network)))
-  }
-  return pending.get(network)
-}
-
 async function tvl(api) {
-  // Discovery only. Each exchange registers a permanent token -> curve mapping.
   const network = api.chain === 'hyperliquid' ? 'hyperevm' : api.chain
-  const list = await directory(network)
-  if (list?.network !== network || !Array.isArray(list.tokens)) throw Error('Invalid launch directory')
-  const seen = new Set()
-  const calls = list.tokens.map(({ id, factory }) => {
-    const token = id.toLowerCase()
-    const target = factory.toLowerCase()
-    if (!exchanges[api.chain].includes(target) || !/^0x[0-9a-f]{40}$/.test(token) || seen.has(token))
-      throw Error('Unknown or duplicate launch')
-    seen.add(token)
-    return { target, params: [token] }
-  })
+  const list = await getConfig('hypertrade-launchpad/' + network, `https://hypertrade.me/api/integrations/hypertrade/v1/${network}/tokens`)
+  const calls = (list?.tokens || [])
+    .filter(({ factory }) => exchanges[api.chain].includes(factory?.toLowerCase()))
+    .map(({ id, factory }) => ({ target: factory, params: [id] }))
   if (!calls.length) return
-  const curves = await api.multiCall({ abi: 'function curveForToken(address) view returns (address)', calls })
-  curves.forEach((address, i) => {
-    if (address.toLowerCase() !== list.tokens[i].openingPair.toLowerCase() || BigInt(address) === 0n)
-      throw Error('Unexpected curve address')
-  })
-  const [quotes, amounts] = await Promise.all(['address:quoteToken', 'uint256:realQuote'].map(abi =>
-    api.multiCall({ abi, calls: curves })))
-  api.add(quotes, amounts)
+  const curves = [...new Set(await api.multiCall({ abi: 'function curveForToken(address) view returns (address)', calls }))]
+    .filter(c => c && BigInt(c) !== 0n)
+  const quotes = await api.multiCall({ abi: 'address:quoteToken', calls: curves })
+  return api.sumTokens({ tokensAndOwners2: [quotes, curves] })
 }
 
 const program = new PublicKey('BRfgjxVrhCvypU9qY8tvfk5MmFHt9eTSz7oG4K6zZPFp')
 const HYPER = '4HR2HvQYUz1ZPWB8WGRjqrUy21H61nQFGZ32hGuhyper'
 
 async function solanaTvl(api) {
+  const solOwners = []
+  const tokensAndOwners = []
   for (const [name, size] of [['CurveAccount', 199], ['QuoteCurveAccount', 264]]) {
     const bytes = bs58.encode(createHash('sha256').update('account:' + name).digest().subarray(0, 8))
     const curves = await getConnection().getProgramAccounts(program, {
-      commitment: 'finalized', filters: [{ dataSize: size }, { memcmp: { offset: 0, bytes } }],
+      commitment: 'finalized',
+      filters: [{ dataSize: size }, { memcmp: { offset: 0, bytes } }],
     })
-    for (const { account: { data } } of curves) {
-      // Both layouts start with the same curve state. real_quote excludes fee liabilities.
-      const quote = size === 199 ? SOL : new PublicKey(data.subarray(199, 231)).toBase58()
-      const amount = data.readBigUInt64LE(160)
-      if (data[197] && amount) throw Error('Migrated curve still holds a reserve')
-      if (quote !== HYPER && amount) api.add(quote, amount.toString())
+    for (const { pubkey, account: { data } } of curves) {
+      if (data[197]) continue
+      if (size === 199) solOwners.push(pubkey.toBase58())
+      else tokensAndOwners.push([new PublicKey(data.subarray(199, 231)).toBase58(), pubkey.toBase58()])
     }
   }
+  return sumTokens2({ api, solOwners, tokensAndOwners, blacklistedTokens: [HYPER] })
 }
 
 module.exports = {
   timetravel: false,
-  methodology: 'Real quote asset reserves on Hypertrade launch curves, cleared on migration. Excludes virtual liquidity, unissued inventory, fees owed, HYPER and separate HyperSwap pools.',
+  methodology: 'Quote asset balances held by active Hypertrade launchpad bonding curves. Excludes migrated curves, unissued token inventory, HYPER, and separate HyperSwap pools.',
   solana: { tvl: solanaTvl },
 }
-for (const chain of Object.keys(exchanges)) module.exports[chain] = { tvl }
+Object.keys(exchanges).forEach(chain => module.exports[chain] = { tvl })
