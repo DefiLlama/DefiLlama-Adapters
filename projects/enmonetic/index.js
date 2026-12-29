@@ -1,11 +1,13 @@
 const VAULTS = [
   '0x585b8e4160607339ff425baf75b22506c1779fc2', // fUSDC
   '0x91134a0450628846b3853e93444a7cd20a02f4ba', // fUSDT
-  '0xb69ed9420bb2448391f10c8824632be48f6db4e9', // sliceUSDC
-  '0x098a4186e80cebc7becc9cbe74596e375d410ec7', // sliceUSDT
+  '0xb69ed9420bb2448391f10c8824632be48f6db4e9', // sliceUSDC (Nov 2026)
+  '0x098a4186e80cebc7becc9cbe74596e375d410ec7', // sliceUSDT (Nov 2026)
+  '0xb91EcE240544204218ab46B1ec89976776FDc32F', // sliceUSDC (Dec 2026)
+  '0xC7399429A030C69B6B9605524810B7bc4e7629e7', // sliceUSDT (Dec 2026)
 ]
 const ASYNC_VAULTS = [
-  '0xbF74152887FB62e33A8f54D07f5a1C77f0a085d1', // enUSDC
+  '0x96dd569f5800282C19212Fe63541161FEA9A1a92', // enUSDC
 ]
 
 async function tvl(api) {
@@ -13,7 +15,8 @@ async function tvl(api) {
 
   // async vaults deposit into the vaults above, so remove that part to avoid counting it twice
   const tokens = await api.multiCall({ abi: 'address:asset', calls: VAULTS })
-  const wallets = await api.multiCall({ abi: 'address:safe', calls: ASYNC_VAULTS })
+  // role 3 is the curator wallet, which holds the async vault's assets
+  const wallets = await api.multiCall({ abi: 'function role(uint8) view returns (address)', calls: ASYNC_VAULTS.map((target) => ({ target, params: [3] })) })
   for (const wallet of wallets) {
     const shares = await api.multiCall({ abi: 'erc20:balanceOf', calls: VAULTS.map((target) => ({ target, params: [wallet] })) })
     const assets = await api.multiCall({ abi: 'function convertToAssets(uint256) view returns (uint256)', calls: VAULTS.map((target, i) => ({ target, params: [shares[i]] })) })
