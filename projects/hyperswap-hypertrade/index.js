@@ -1,6 +1,5 @@
 const { getLogs2 } = require('../helper/cache/getLogs')
-const { chains: { rpc } } = require('@defillama/sdk')
-const { getConnection, getMultipleAccounts, getAssociatedTokenAddress, sumTokens2 } = require('../helper/solana')
+const { getConnection, sumTokens2 } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
 const { createHash } = require('crypto')
 const { default: bs58 } = require('bs58')
@@ -39,36 +38,36 @@ const chains = {
 
 async function tvl(api) {
   const { exchanges, continuous, adaptive, fromBlock } = chains[api.chain]
-  // Each of these factories creates one child per market (CREATE or CREATE2).
-  // At nonce 1 there are no children. If the nonce is unavailable, scan the events.
-  async function markets(target, eventAbi) {
-    const block = await api.getBlock()
-    const nonce = await rpc.jsonRpc('eth_getTransactionCount', [target, '0x' + block.toString(16)], {
-      chain: api.chain, defaultEndpoints: api.provider.rpcs?.map(r => r.url), retries: 2, timeout: 3000,
-    }).catch(() => null)
-    if (nonce === '0x1') return []
-    return getLogs2({ api, target, fromBlock, eventAbi })
-  }
-
-  const [pools, bins, ranges, adaptiveRanges] = await Promise.all([
-    Promise.all(exchanges.map(target => api.fetchList({
+  const pools = []
+  for (const target of exchanges) {
+    pools.push(...await api.fetchList({
       target, lengthAbi: 'allPoolsLength', itemAbi: 'function allPools(uint256) view returns (address)',
-    }))),
-    markets(levels, 'event MarketCreated(address indexed base, address indexed quote, address indexed market, bytes32 codeHash)'),
-    markets(continuous, 'event Opened(address indexed pool, address indexed x, address indexed y, address founder, uint96 lower, uint96 upper, uint96 start)'),
-    api.fetchList({ target: adaptive, lengthAbi: 'marketCount', itemAbi: 'function markets(uint256) view returns (address)' }),
-  ])
-
-  const tokensAndOwners = []
-  async function collect(addresses, baseAbi, quoteAbi) {
-    const calls = [...new Set(addresses.map(a => a.toLowerCase()))]
-    if (!calls.length) return
-    const [base, quote] = await Promise.all([baseAbi, quoteAbi].map(abi => api.multiCall({ abi, calls })))
-    calls.forEach((pool, i) => tokensAndOwners.push([base[i], pool], [quote[i], pool]))
+    }))
   }
-  await collect([...pools.flat(), ...ranges.map(r => r.pool), ...adaptiveRanges], 'address:baseToken', 'address:quoteToken')
-  await collect(bins.map(b => b.market), 'address:base', 'address:quote')
-  if (tokensAndOwners.length) return api.sumTokens({ tokensAndOwners })
+  pools.push(...await api.fetchList({
+    target: adaptive, lengthAbi: 'marketCount', itemAbi: 'function markets(uint256) view returns (address)',
+  }))
+
+  const bins = await getLogs2({
+    api, target: levels, fromBlock,
+    eventAbi: 'event MarketCreated(address indexed base, address indexed quote, address indexed market, bytes32 codeHash)',
+  })
+  const ranges = await getLogs2({
+    api, target: continuous, fromBlock,
+    eventAbi: 'event Opened(address indexed pool, address indexed x, address indexed y, address founder, uint96 lower, uint96 upper, uint96 start)',
+  })
+
+  const ownerTokens = [
+    ...bins.map(b => [[b.base, b.quote], b.market]),
+    ...ranges.map(r => [[r.x, r.y], r.pool]),
+  ]
+  const calls = [...new Set(pools.map(a => a.toLowerCase()))]
+  if (calls.length) {
+    const base = await api.multiCall({ abi: 'address:baseToken', calls })
+    const quote = await api.multiCall({ abi: 'address:quoteToken', calls })
+    calls.forEach((pool, i) => ownerTokens.push([[base[i], quote[i]], pool]))
+  }
+  if (ownerTokens.length) return api.sumTokens({ ownerTokens })
 }
 
 const HYPER = '4HR2HvQYUz1ZPWB8WGRjqrUy21H61nQFGZ32hGuhyper'
@@ -77,53 +76,17 @@ const bins = new PublicKey('HrbZ8GgJUXCjJVFQGRT7giAqo4yiZxLcAo2g5gJDEFF5')
 const continuous = new PublicKey('8t1hEN1WrGYUxHPc5RB7pJzWHGPibKpCuzq36Z9ahx9p')
 const adaptive = new PublicKey('9KqmAJVBcAdbBpeoWpNb2Rob85SuDECtfNhoEtj5ftQe')
 
-// Use the last signature, including failed transactions, as the exclusive cursor.
-async function* levelSignatures(rpc, pubkey) {
-  const cursors = new Set()
-  let before
-  while (true) {
-    const page = await rpc.getSignaturesForAddress(pubkey, { before, limit: 50 }, 'finalized')
-    if (!page.length) return
-    before = page[page.length - 1].signature
-    if (!before || cursors.has(before)) throw Error('Invalid price level history cursor')
-    cursors.add(before)
-    for (const { signature, err } of page) if (!err) yield signature
-  }
-}
-
-// Price-level accounts only store X, Y and shares. Recover both mints from a
-// successful instruction, verifying the PDA against the mints and level price.
-async function levelMints(pubkey) {
-  const rpc = getConnection()
-  for await (const signature of levelSignatures(rpc, pubkey)) {
-    const tx = await rpc.getParsedTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 })
-    if (!tx?.meta || tx.meta.err) continue
-    const inner = tx.meta.innerInstructions?.flatMap(row => row.instructions) || []
-    for (const ix of [...tx.transaction.message.instructions, ...inner]) {
-      if (!ix.programId.equals(bins) || ix.accounts?.length !== 13 || !ix.accounts[1].equals(pubkey)) continue
-      const [, , , a, b] = ix.accounts
-      const payload = bs58.decode(ix.data)
-      if (payload.length !== 41 || payload[0] > 3) continue
-      const price = payload.subarray(1, 9)
-      const [key] = PublicKey.findProgramAddressSync([Buffer.from('price-v1'), a.toBuffer(), b.toBuffer(), price], bins)
-      if (key.equals(pubkey)) return [a.toBase58(), b.toBase58()]
-    }
-  }
-  throw Error('Unable to verify active HyperSwap price level')
-}
-
 async function solanaTvl(api) {
-  const solOwners = new Set()
-  const ownersByMint = new Map()
-  // Program, account size, discriminator name, first reserve, base mint, quote mint.
-  // SOL is native in the direct and graduated SOL pools.
-  for (const [program, size, name, offset, mintX, mintY] of [
-    [launch, 142, 'PoolAccount', 104, 8, null],
-    [launch, 174, 'QuotePoolAccount', 136, 8, 40],
-    [launch, 193, 'PublicMarket', 104, 40, 72],
-    [continuous, 432, null, 0, 48, 80],
-    [adaptive, 784, null, 0, 48, 80],
-    [bins, 24, null, 0],
+  const owners = []
+  const solOwners = []
+  // Program, account size, Anchor discriminator name, first reserve offset, holds native SOL.
+  for (const [program, size, name, offset, hasSol] of [
+    [launch, 142, 'PoolAccount', 104, true],
+    [launch, 174, 'QuotePoolAccount', 136, false],
+    [launch, 193, 'PublicMarket', 104, false],
+    [continuous, 432, null, 0, false],
+    [adaptive, 784, null, 0, false],
+    [bins, 24, null, 0, false],
   ]) {
     const filters = [{ dataSize: size }]
     if (name) {
@@ -132,29 +95,13 @@ async function solanaTvl(api) {
     }
     const pools = await getConnection().getProgramAccounts(program, { filters, commitment: 'finalized' })
     for (const { pubkey, account: { data } } of pools) {
-      // Skip drained accounts. Only vault balances determine TVL.
       if (!data.readBigUInt64LE(offset) && !data.readBigUInt64LE(offset + 8)) continue
       const owner = pubkey.toBase58()
-      const mint = i => new PublicKey(data.subarray(i, i + 32)).toBase58()
-      const tokens = program === bins ? await levelMints(pubkey) : [mint(mintX), mintY === null ? null : mint(mintY)]
-      for (const token of tokens) {
-        if (token === null) solOwners.add(owner)
-        else if (token !== HYPER) {
-          if (!ownersByMint.has(token)) ownersByMint.set(token, new Set())
-          ownersByMint.get(token).add(owner)
-        }
-      }
+      owners.push(owner)
+      if (hasSol) solOwners.push(owner)
     }
   }
-
-  // Derive only the pool's canonical vaults using each mint's SPL or Token-2022 program.
-  const mints = [...ownersByMint.keys()]
-  const accounts = await getMultipleAccounts(mints, { api })
-  const tokenAccounts = mints.flatMap((mint, i) => {
-    if (!accounts[i]) throw Error('Missing HyperSwap mint account')
-    return [...ownersByMint.get(mint)].map(pool => getAssociatedTokenAddress(mint, pool, accounts[i].owner))
-  })
-  return sumTokens2({ api, solOwners: [...solOwners], tokenAccounts, blacklistedTokens: [HYPER] })
+  return sumTokens2({ api, owners, solOwners, blacklistedTokens: [HYPER] })
 }
 
 module.exports = {
