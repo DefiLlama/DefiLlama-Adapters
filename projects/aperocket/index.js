@@ -50,6 +50,14 @@ const V2_VAULTS_CONTRACTS_BSC = [
   "0x681969eBfC476E8208CA551fA364e8FE6a19242F", // ETH-BTCB LP (Biswap)
   "0x1AFB491895D301a7cea026a5c65316b2C05A56B4", // ETH-BTCB LP Maximizer (Biswap)
 ];
+const HISTORICAL_CG_MAP = {
+  "0xe9e7cea3dedca5984780bafc599bd69add087d56": "binance-usd",
+  "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": "usd-coin",
+  "0x55d398326f99059ff775485246999027b3197955": "tether",
+  "0x2170ed0880ac9a755fd29b2688956bd959f933f8": "ethereum",
+  "0x7130d2a12b9bcbfae4f2634d864a1df1ce3ead9c": "bitcoin",
+  "0x603c7f932ed1fc6575303d8fb018fdcbb0f39a95": "apeswap-finance",
+};
 
 const bscTvl = async (api) => {
   const timestamp = api.timestamp ? Number(api.timestamp) : Date.now() / 1000;
@@ -63,7 +71,18 @@ const bscTvl = async (api) => {
     const bals = await api.multiCall({ abi: 'uint256:balance', calls: V2_VAULTS_CONTRACTS_BSC });
     api.add(tokens, bals);
   }
-  return sumTokens2({ api, resolveLP: true });
+  await sumTokens2({ api, resolveLP: true });
+
+  if (timestamp <= V1_VAULTS_END_TIMESTAMP) {
+    const balances = api.getBalances();
+    for (const [addr, cgId] of Object.entries(HISTORICAL_CG_MAP)) {
+      const key = `bsc:${addr}`;
+      if (balances[key]) {
+        api.addCGToken(cgId, Number(balances[key]) / 1e18);
+        api.removeTokenBalance(addr);
+      }
+    }
+  }
 };
 
 module.exports = {
