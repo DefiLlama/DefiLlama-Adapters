@@ -14,6 +14,7 @@ const vaults = {
     '0xca5921DF65E2e1b0B98Ae91c0187BA80D4124898', // liquidRESERVE
     '0xcC476B1a49bcDf5192561e87b6Fb8ea78aa28C13', // weEUR
     '0x17bC8Ffd82b8a36e737Ca1141C025089589B915e', // liquidRWA
+    '0x4299b11815F25DB50fC56CD8a1C24cCCDD2AEECe', // liquidDeFi (Liquid USD Bold)
   ],
   scroll: [
     ...commonVaults,
