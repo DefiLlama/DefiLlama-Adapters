@@ -1,4 +1,4 @@
-const { get } = require('../helper/http')
+const { getConfig } = require('../helper/cache')
 const { getConnection } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
 const { createHash } = require('crypto')
@@ -17,7 +17,7 @@ const exchanges = {
 async function tvl(api) {
   // Discovery only. Each exchange registers a permanent token -> curve mapping.
   const network = api.chain === 'hyperliquid' ? 'hyperevm' : api.chain
-  const list = await get('https://hypertrade.me/api/integrations/hypertrade/v1/' + network + '/tokens')
+  const list = await getConfig('hypertrade-launchpad/' + network, 'https://hypertrade.me/api/integrations/hypertrade/v1/' + network + '/tokens')
   if (list.network !== network || !Array.isArray(list.tokens)) throw Error('Invalid launch directory')
   const seen = new Set()
   const calls = list.tokens.map(({ id, factory }) => {
