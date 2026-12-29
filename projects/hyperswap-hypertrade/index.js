@@ -1,9 +1,9 @@
 const { getLogs2 } = require('../helper/cache/getLogs')
-const { getConnection } = require('../helper/solana')
+const { chains: { rpc } } = require('@defillama/sdk')
+const { getConnection, getMultipleAccounts, getAssociatedTokenAddress, sumTokens2 } = require('../helper/solana')
 const { PublicKey } = require('@solana/web3.js')
 const { createHash } = require('crypto')
 const { default: bs58 } = require('bs58')
-const { solana: { SOL } } = require('../helper/coreAssets.json')
 
 // https://hypertrade.me/api/integrations/hypertrade/v1/contracts
 // The two event-only factories had no child deployments through each scan start.
@@ -39,29 +39,36 @@ const chains = {
 
 async function tvl(api) {
   const { exchanges, continuous, adaptive, fromBlock } = chains[api.chain]
+  // Each of these factories creates one child per market (CREATE or CREATE2).
+  // At nonce 1 there are no children. If the nonce is unavailable, scan the events.
+  async function markets(target, eventAbi) {
+    const block = await api.getBlock()
+    const nonce = await rpc.jsonRpc('eth_getTransactionCount', [target, '0x' + block.toString(16)], {
+      chain: api.chain, defaultEndpoints: api.provider.rpcs?.map(r => r.url), retries: 2, timeout: 3000,
+    }).catch(() => null)
+    if (nonce === '0x1') return []
+    return getLogs2({ api, target, fromBlock, eventAbi })
+  }
+
   const [pools, bins, ranges, adaptiveRanges] = await Promise.all([
     Promise.all(exchanges.map(target => api.fetchList({
       target, lengthAbi: 'allPoolsLength', itemAbi: 'function allPools(uint256) view returns (address)',
     }))),
-    getLogs2({ api, target: levels, fromBlock, eventAbi: 'event MarketCreated(address indexed base, address indexed quote, address indexed market, bytes32 codeHash)' }),
-    getLogs2({ api, target: continuous, fromBlock, eventAbi: 'event Opened(address indexed pool, address indexed x, address indexed y, address founder, uint96 lower, uint96 upper, uint96 start)' }),
+    markets(levels, 'event MarketCreated(address indexed base, address indexed quote, address indexed market, bytes32 codeHash)'),
+    markets(continuous, 'event Opened(address indexed pool, address indexed x, address indexed y, address founder, uint96 lower, uint96 upper, uint96 start)'),
     api.fetchList({ target: adaptive, lengthAbi: 'marketCount', itemAbi: 'function markets(uint256) view returns (address)' }),
   ])
 
-  const unique = list => [...new Set(list.map(address => address.toLowerCase()))]
-  // Net trading reserves only. Vault balances can also include fees awaiting distribution.
-  async function read(calls, abis) {
+  const tokensAndOwners = []
+  async function collect(addresses, baseAbi, quoteAbi) {
+    const calls = [...new Set(addresses.map(a => a.toLowerCase()))]
     if (!calls.length) return
-    const [a, b, x, y] = await Promise.all(abis.map(abi => api.multiCall({ abi, calls })))
-    calls.forEach((_, i) => {
-      const [base, quote] = y ? [x[i], y[i]] : x[i]
-      api.add(a[i], base)
-      api.add(b[i], quote)
-    })
+    const [base, quote] = await Promise.all([baseAbi, quoteAbi].map(abi => api.multiCall({ abi, calls })))
+    calls.forEach((pool, i) => tokensAndOwners.push([base[i], pool], [quote[i], pool]))
   }
-  await read(unique(pools.flat()), ['address:baseToken', 'address:quoteToken', 'function getReserves() view returns (uint256, uint256)'])
-  await read(unique(bins.map(b => b.market)), ['address:base', 'address:quote', 'uint256:totalBase', 'uint256:totalQuote'])
-  await read(unique([...ranges.map(r => r.pool), ...adaptiveRanges]), ['address:baseToken', 'address:quoteToken', 'uint128:x', 'uint128:y'])
+  await collect([...pools.flat(), ...ranges.map(r => r.pool), ...adaptiveRanges], 'address:baseToken', 'address:quoteToken')
+  await collect(bins.map(b => b.market), 'address:base', 'address:quote')
+  if (tokensAndOwners.length) return api.sumTokens({ tokensAndOwners })
 }
 
 const HYPER = '4HR2HvQYUz1ZPWB8WGRjqrUy21H61nQFGZ32hGuhyper'
@@ -106,6 +113,8 @@ async function levelMints(pubkey) {
 }
 
 async function solanaTvl(api) {
+  const solOwners = new Set()
+  const ownersByMint = new Map()
   // Program, account size, discriminator name, first reserve, base mint, quote mint.
   // SOL is native in the direct and graduated SOL pools.
   for (const [program, size, name, offset, mintX, mintY] of [
@@ -123,20 +132,34 @@ async function solanaTvl(api) {
     }
     const pools = await getConnection().getProgramAccounts(program, { filters, commitment: 'finalized' })
     for (const { pubkey, account: { data } } of pools) {
-      const amounts = [data.readBigUInt64LE(offset), data.readBigUInt64LE(offset + 8)]
-      if (!amounts[0] && !amounts[1]) continue
-      const mint = i => i === null ? SOL : new PublicKey(data.subarray(i, i + 32)).toBase58()
-      const tokens = program === bins ? await levelMints(pubkey) : [mint(mintX), mint(mintY)]
-      tokens.forEach((token, i) => {
-        if (amounts[i] && token !== HYPER) api.add(token, amounts[i].toString())
-      })
+      // Skip drained accounts. Only vault balances determine TVL.
+      if (!data.readBigUInt64LE(offset) && !data.readBigUInt64LE(offset + 8)) continue
+      const owner = pubkey.toBase58()
+      const mint = i => new PublicKey(data.subarray(i, i + 32)).toBase58()
+      const tokens = program === bins ? await levelMints(pubkey) : [mint(mintX), mintY === null ? null : mint(mintY)]
+      for (const token of tokens) {
+        if (token === null) solOwners.add(owner)
+        else if (token !== HYPER) {
+          if (!ownersByMint.has(token)) ownersByMint.set(token, new Set())
+          ownersByMint.get(token).add(owner)
+        }
+      }
     }
   }
+
+  // Derive only the pool's canonical vaults using each mint's SPL or Token-2022 program.
+  const mints = [...ownersByMint.keys()]
+  const accounts = await getMultipleAccounts(mints, { api })
+  const tokenAccounts = mints.flatMap((mint, i) => {
+    if (!accounts[i]) throw Error('Missing HyperSwap mint account')
+    return [...ownersByMint.get(mint)].map(pool => getAssociatedTokenAddress(mint, pool, accounts[i].owner))
+  })
+  return sumTokens2({ api, solOwners: [...solOwners], tokenAccounts, blacklistedTokens: [HYPER] })
 }
 
 module.exports = {
   timetravel: false,
-  methodology: 'Counts net trading reserves in HyperSwap by Hypertrade pools and price ranges. Excludes launch curves, accrued fee liabilities, LP receipts and the native HYPER token. Includes only the SOL side of the direct HYPER/SOL pool.',
+  methodology: 'Counts token balances held by HyperSwap by Hypertrade pools and price ranges, including fees held in the vaults and account rent in native SOL pools. Excludes launch curves, LP receipts and HYPER.',
   solana: { tvl: solanaTvl },
 }
 for (const chain of Object.keys(chains)) module.exports[chain] = { tvl }
