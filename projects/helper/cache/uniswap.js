@@ -10,7 +10,7 @@ const sdk = require('@defillama/sdk')
 
 const cacheFolder = 'uniswap-forks'
 
-function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
+function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklistedTokens,
   useDefaultCoreAssets = false,
   fetchBalances = false,
   abis = {},
@@ -53,8 +53,8 @@ function getUniTVL({ coreAssets, blacklist = [], factory, blacklistedTokens,
     blacklist = (blacklistedTokens || blacklist).map(i => normalizeAddress(i, chain))
     const key = `${factory}-${chain}`
 
-    if (!coreAssets && useDefaultCoreAssets)
-      coreAssets = getCoreAssets(chain)
+    // keep this per call: one getUniTVL function can be shared by several chains
+    const coreAssets = _coreAssets || (useDefaultCoreAssets ? getCoreAssets(chain) : undefined)
     const coreAssetsSet = new Set(coreAssets?.map(i => normalizeAddress(i, chain)))
 
     let cache = await _getCache(cacheFolder, key, api, factory)
