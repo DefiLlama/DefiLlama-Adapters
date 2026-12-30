@@ -179,6 +179,9 @@ function makeTvl(chain) {
       fetchMarketData(chain),
       fetchAnalyticsTVL(chain),
     ]);
+    if (!Array.isArray(markets) || markets.length === 0) {
+      throw new Error(`dorkfi: market-data/${NETWORK[chain]} returned no markets`);
+    }
 
     for (const market of dedup(markets)) {
       const addr = getApplicationAddress(market.marketId);
@@ -196,8 +199,13 @@ function makeTvl(chain) {
         api.add(String(token.asaId), token.asaAmount);
       } else {
         // ARC-200 fallback — use DorkFi API's pre-computed USD value
-        const usd = tvlMap[`${market.appId}:${market.marketId}`] || 0;
-        if (usd > 0) api.addUSDValue(usd);
+        const key = `${market.appId}:${market.marketId}`;
+        const usd = tvlMap[key] || 0;
+        if (usd > 0) {
+          api.addUSDValue(usd);
+        } else if (market.paused !== true && BigInt(market.totalScaledDeposits || 0) > 0n) {
+          throw new Error(`dorkfi: analytics/tvl/${NETWORK[chain]} missing TVL for market ${key}`);
+        }
       }
     }
   };
