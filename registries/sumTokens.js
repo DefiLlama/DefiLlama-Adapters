@@ -28062,6 +28062,8 @@ const configs = {
     },
   },
   "swerve": {
+
+    deadFrom: '2026-12-30',  // hacked
     "ethereum": {
       "owner": "0x329239599afB305DA0A2eC69c58F8a6697F9F88d",
       "tokens": [
