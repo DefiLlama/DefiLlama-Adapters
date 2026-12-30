@@ -1,5 +1,6 @@
 const sdk = require('@defillama/sdk')
 const { getTokenBalances, getStorage, getBigMapById } = require('../helper/chain/tezos')
+const { transformDexBalances } = require('../helper/portedTokens')
 
 const tezos = sdk.chains.tezos
 
@@ -26,6 +27,7 @@ async function getData() {
     }
     const res = { tvl: {}, pool2: {}, staking: {} }
     const add = (bucket, token, bal) => sdk.util.sumSingleBalance(res[bucket], 'tezos:' + token, bal)
+    const lpShares = { tvl: [], pool2: [] }
 
     for (const [token, bal] of Object.entries(holdings)) {
       if (token === MATTER_TOKEN) {
@@ -43,8 +45,15 @@ async function getData() {
       const t0 = getSpicyToken(token0)
       const t1 = getSpicyToken(token1)
       const bucket = [t0, t1].includes(MATTER_TOKEN) ? 'pool2' : 'tvl'
-      add(bucket, t0, reserve0 * ratio)
-      add(bucket, t1, reserve1 * ratio)
+      lpShares[bucket].push({ token0: t0, token1: t1, token0Bal: reserve0 * ratio, token1Bal: reserve1 * ratio })
+    }
+
+    // Value LP shares at the pool's own reserve ratio (as the spicyswap adapter does), so a pool whose
+    // reserve has been inflated or drained by a manipulated token can not inflate TVL at coin prices
+    for (const [bucket, data] of Object.entries(lpShares)) {
+      if (!data.length) continue
+      const balances = transformDexBalances({ chain: 'tezos', data })
+      Object.entries(balances).forEach(([token, bal]) => sdk.util.sumSingleBalance(res[bucket], token, bal))
     }
     return res
   }
