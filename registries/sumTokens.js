@@ -15382,6 +15382,13 @@ const configs = {
       ]
     },
   },
+  "gain-protocol": {
+    "start": "2026-12-15",
+    "bsc": { "tokensAndOwners": [[ 
+      ADDRESSES.bsc.USDT, 
+      "0xA884EA17aa5E74888253cC1E9F402Ac814F8bf29"
+    ]]}
+  },
   "gambit": {
     "methodology": "Count the USDC that has been deposited on Gambit",
     "era": {
