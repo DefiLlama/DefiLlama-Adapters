@@ -67,6 +67,9 @@ const DHEDGE_FACTORY = {
 // dHEDGE ABIs
 const DHEDGE_V2_FACTORY_ABI = "function getManagedPools(address manager) view returns (address[] managedPools)"
 const DHEDGE_V2_VAULT_SUMMARY_ABI = "function getFundSummary() view returns (tuple(string name, uint256 totalSupply, uint256 totalFundValue))"
+const DHEDGE_VAULT_MANAGER_ABI = "function poolManagerLogic() view returns (address)"
+const DHEDGE_SUPPORTED_ASSETS_ABI = "function getSupportedAssets() view returns (tuple(address asset, bool isDeposit)[])"
+const DHEDGE_ASSET_BALANCE_ABI = "function assetBalance(address _asset) view returns (uint256)"
 
 const getStakedTVL = async (api) => {
   const { chain } = api
@@ -159,6 +162,29 @@ const addUniV3Vaults = async (api) => {
   })
 }
 
+// A vault's getFundSummary() prices every supported asset through dHEDGE's oracle guards. The
+// Uniswap v3 guard rejects a position when the pool's slot0 price leaves the fee band around the
+// oracle price ("Uni v3 LP price mismatch"), which reverts the whole summary (Matic Yield
+// 0x948720FF3f5F26f889b42E22ee8D1c23da5063A3 on Polygon, ~70% of Polygon TVL). Value such a
+// vault from its own asset balances and its Uniswap v3 NFT positions instead of counting the
+// failed summary as $0.
+const addDhedgeVaultValue = async (api, vault) => {
+  const managerLogic = await api.call({ target: vault, abi: DHEDGE_VAULT_MANAGER_ABI })
+  const assets = await api.call({ target: managerLogic, abi: DHEDGE_SUPPORTED_ASSETS_ABI })
+  const balances = await api.multiCall({
+    abi: DHEDGE_ASSET_BALANCE_ABI,
+    target: managerLogic,
+    calls: assets.map(({ asset }) => ({ params: [asset] })),
+    permitFailure: true,
+  })
+  // assetBalance is the guard's USD value with 18 decimals
+  balances.forEach((value) => {
+    if (value) api.addUSDValue(Number(value) / 1e18)
+  })
+  // The Uniswap v3 guard is the one that reverts; unwrap the pool's NFT positions with DefiLlama prices
+  await sumTokens2({ api, owners: [vault], resolveUniV3: true })
+}
+
 // dHEDGE managed vaults TVL: Infinite Trading manages dHEDGE vaults across chains (protocol TVL)
 const getDhedgeVaultsTVL = async (api) => {
   const { chain } = api
@@ -184,9 +210,15 @@ const getDhedgeVaultsTVL = async (api) => {
   })
   
   // Sum up all vault TVLs (totalFundValue is in USD with 18 decimals)
-  const totalAUM = summaries.reduce((acc, vault) => {
-    return acc + (vault && vault.totalFundValue ? Number(vault.totalFundValue) : 0)
-  }, 0)
+  let totalAUM = 0
+  for (let i = 0; i < managedVaults.length; i++) {
+    const summary = summaries[i]
+    if (summary) {
+      totalAUM += Number(summary.totalFundValue)
+      continue
+    }
+    await addDhedgeVaultValue(api, managedVaults[i])
+  }
   
   // Add as USD value
   api.addUSDValue(totalAUM / 1e18)
