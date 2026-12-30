@@ -141,6 +141,19 @@ module.exports = {
       "staking": { "owners": ["0x0281CBD3e40Ce01b514360a47BdB4dB26Dd76bc3"], "tokens": ["0x9B82ee2C5e811d9849D7766edC3D750d9ab6492c"] },
     },
   },
+  "prisma-dex": {
+    "methodology": "Counts Native USDC and ETH locked across the verified PRISMA DEX smart contracts on Arbitrum One (PrismaLLPVault, PrismaZKLedger, and PrismaP2PEscrow).",
+    "arbitrum": {
+      "tvl": { 
+        "owners": [ 
+          '0x78e164fd1cA32f766f2AC7d1519513791Ecd84bf', // PrismaLLPVault (PLP)
+          '0x62e663DE94998c979a8De5CC002cDE24DE1e209E', // PrismaZKLedger
+          '0xC5a12dE8DdcB86D2E99c2747c7d65b34Dd9eB22C', // PrismaP2PEscrow]}
+        ],
+        "tokens": [ADDRESSES.arbitrum.USDC_CIRCLE, ADDRESSES.null]
+      }
+    }
+  },
   "astriddao": {
     "methodology": "Total locked collateral assets (in ERC-20 form) in ActivePool and DefaultPool",
     "astar": {
