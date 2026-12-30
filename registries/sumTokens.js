@@ -3546,6 +3546,17 @@ const configs = {
       ]
     },
   },
+  "cairn": {
+    "doublecounted": true,
+    "methodology": "TVL = USDC and aUSDC held by the Cairn ERC4626 vault on Base; aUSDC is supplied to Aave V3.",
+    "base": {
+      "owner": "0x551D70568c4D500598c809b5C1EF8372152e4D6d",
+      "tokens": [
+        ADDRESSES.base.USDC,
+        "0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB"
+      ]
+    },
+  },
   "callput": {
     "base": {
       "owners": [
