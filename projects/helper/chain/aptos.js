@@ -173,6 +173,22 @@ async function sumTokensAtTimestamp({ balances, owners, tokens, timestamp, chain
   if (errors && errors.length) throw errors[0]
 }
 
+// `/v1/accounts/{account}/balance/{token}` on the node for every owner and token. Used when the indexer
+// is rate limited: the anonymous aptoslabs indexer allows 40000 compute units per 300s per IP, which
+// production runs exhaust, and the node (APTOS_RPC) answers the same balances without the GraphQL view.
+async function sumTokensFromNode({ balances, owners, tokens, chain }) {
+  const { errors } = await PromisePool
+    .withConcurrency(5)
+    .for(owners)
+    .process(async owner => {
+      const amounts = await Promise.all(tokens.map(token =>
+        aptos.get({ chain, path: `/v1/accounts/${owner}/balance/${token}`, allowNotFound: true })
+      ))
+      tokens.forEach((token, index) => sdk.util.sumSingleBalance(balances, token, amounts[index] ?? 0))
+    })
+  if (errors && errors.length) throw errors[0]
+}
+
 async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], tokens = [], api, chain = 'aptos' }) {
   if (api) chain = api.chain
   const uniqueOwners = getUniqueAddresses(owners, true)
@@ -199,14 +215,25 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
     const queryTokens = [...new Set(validTokens.flatMap(token =>
       token.includes('::') || !/^0x[0-9a-fA-F]+$/.test(token) ? [token] : [token, aptos.normalizeAddress(token)]
     ))]
-    for (const ownerChunk of sliceIntoChunks(paddedOwners, 50)) {
-      // the indexer never returns more than INDEXER_PAGE_SIZE rows, so every chunk is paged until a short page
-      for (let offset = 0; ; offset += INDEXER_PAGE_SIZE) {
-        const { current_fungible_asset_balances: rows } = await indexerQuery(FA_BALANCES_QUERY, { owners: ownerChunk, tokens: queryTokens, offset, limit: INDEXER_PAGE_SIZE })
-        rows.forEach(({ amount, asset_type }) => sdk.util.sumSingleBalance(balances, asset_type, amount))
-        if (rows.length < INDEXER_PAGE_SIZE) break
+    const indexerRows = []
+    try {
+      for (const ownerChunk of sliceIntoChunks(paddedOwners, 50)) {
+        // the indexer never returns more than INDEXER_PAGE_SIZE rows, so every chunk is paged until a short page
+        for (let offset = 0; ; offset += INDEXER_PAGE_SIZE) {
+          const { current_fungible_asset_balances: rows } = await indexerQuery(FA_BALANCES_QUERY, { owners: ownerChunk, tokens: queryTokens, offset, limit: INDEXER_PAGE_SIZE })
+          indexerRows.push(...rows)
+          if (rows.length < INDEXER_PAGE_SIZE) break
+        }
       }
+    } catch (e) {
+      if (!sdk.chains.rpc.isRateLimitError(e)) throw e
+      // the anonymous indexer rate limits production runs; once the retries are exhausted read the
+      // same owners and tokens from the node REST API instead of failing the whole chain
+      log('aptos indexer is rate limited, reading token balances from the node')
+      await sumTokensFromNode({ balances, owners: uniqueOwners, tokens: validTokens, chain })
+      return transformBalances(chain, balances)
     }
+    indexerRows.forEach(({ amount, asset_type }) => sdk.util.sumSingleBalance(balances, asset_type, amount))
     return transformBalances(chain, balances)
   }
 
