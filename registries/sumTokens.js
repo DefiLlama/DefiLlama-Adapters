@@ -21452,6 +21452,57 @@ const configs = {
       }
     },
   },
+  "oft-fun": {
+    "start": "2026-12-18",
+    "methodology": "Counts DAI held in the oft.fun PoolManager (bonding curves) and LifePool contract (rescue reserves) on Anubis as TVL, and $OFT held in those same contracts as staking. Excludes launched tokens, unclaimed creator and referral earnings, fees waiting in the FeeRouter, the test quote token (VEDTFO), and graduated RocketSwap V3 pool liquidity (tracked separately under oft-fun-graduated and RocketSwap Anubis V3).",
+    "anubi": {
+      "tvl": {
+        "owners": [
+          "0x443829c09D7784DaB099c37E1E76996C39F19197", // oft.fun PoolManager (bonding curves)
+          "0x1bDa44F8EB752a62ebd896Df6469206E3F0FEA28", // LifePool
+        ],
+        "tokens": [
+          ADDRESSES.anubi.DAI, // ERC-20 mirror of gasDAI, Anubis's gas token
+        ],
+      },
+      "staking": {
+        "owners": [
+          "0x443829c09D7784DaB099c37E1E76996C39F19197", // oft.fun PoolManager (bonding curves)
+          "0x1bDa44F8EB752a62ebd896Df6469206E3F0FEA28", // LifePool
+        ],
+        "tokens": [
+          "0x90ba17416946622b37a833580aaebb2512558858", // OFT
+        ],
+      },
+    },
+  },
+  "oft-fun-graduated": {
+    "start": "2026-12-18",
+    "doublecounted": true, // Graduated Pool liquidity is also counted by RocketSwap Anubis V3
+    "methodology": "Counts the DAI side of oft.fun's locked RocketSwap V3 Graduated Pool positions held in its V3PositionLockers on Anubis as TVL, and the $OFT side as staking. Excludes Launched Tokens, the test quote token (VEDTFO), and fees waiting in the FeeRouter. Double-counted with RocketSwap Anubis V3.",
+    "anubi": {
+      "tvl": {
+        "uniV3nftsAndOwners": [
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0x0Cf56557FbbFa1D86587C07Da9C27884b1c44224"],
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0x3c695c73359f0284EBDa03a52fA399584716f3Bb"],
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0xbDA88A1190824CAD76b4b42D268d72827958E13B"],
+        ],
+        "uniV3WhitelistedTokens": [
+          ADDRESSES.anubi.DAI,
+        ],
+      },
+      "staking": {
+        "uniV3nftsAndOwners": [
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0x0Cf56557FbbFa1D86587C07Da9C27884b1c44224"],
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0x3c695c73359f0284EBDa03a52fA399584716f3Bb"],
+          ["0xE267553afb64BF1c126b35Bce57a656E8D0fd793", "0xbDA88A1190824CAD76b4b42D268d72827958E13B"],
+        ],
+        "uniV3WhitelistedTokens": [
+          "0x90ba17416946622b37a833580aaebb2512558858", // OFT
+        ],
+      },
+    },
+  },
   "okie-launch": {
     "xlayer": {
       "owner": "0xeb554444b5c49bab7781b1cfc0e3be211053c6d7",
