@@ -1,6 +1,12 @@
+const sdk = require('@defillama/sdk')
+const { sumTokens2 } = require('../helper/unwrapLPs')
+
 const LAUNCHER = '0x050aCFbaeb27c4101f38A1e662782b58fE1be6A5'
 const HOOK = '0x4f6F8C83C1b238e58299777CE7E55eeF4e3A6aeC'
 const LIFE_POOL = '0x1bDa44F8EB752a62ebd896Df6469206E3F0FEA28'
+// The V3 Position Lockers that hold each Graduated Pool position for good, and RocketSwap V3's position manager.
+const V3_LOCKERS = ['0x0Cf56557FbbFa1D86587C07Da9C27884b1c44224', '0x3c695c73359f0284EBDa03a52fA399584716f3Bb', '0xbDA88A1190824CAD76b4b42D268d72827958E13B']
+const ROCKETSWAP_V3_NFT = '0xE267553afb64BF1c126b35Bce57a656E8D0fd793'
 
 const OFT = '0x90ba17416946622b37a833580aaebb2512558858'
 const DAI = '0x83fd06f0846d9d90b3016bf670efe2e0b11cde14' // ERC-20 mirror of gasDAI, Anubis's gas token
@@ -52,10 +58,23 @@ async function tvl(api) {
   // Life Pools: per-token reserves that fund a token's rescue.
   const lifePool = await api.multiCall({ abi: 'erc20:balanceOf', calls: QUOTES.map(target => ({ target, params: [LIFE_POOL] })) })
   QUOTES.forEach((quote, i) => addQuote(quote, lifePool[i]))
+
+  // Graduated Pools: the Quote Token side of oft.fun's locked RocketSwap V3 positions (Launched Tokens are not counted).
+  const graduated = new sdk.ChainApi({ chain: api.chain, block: api.block, timestamp: api.timestamp })
+  await sumTokens2({
+    api: graduated,
+    uniV3nftsAndOwners: V3_LOCKERS.map(locker => [ROCKETSWAP_V3_NFT, locker]),
+    uniV3WhitelistedTokens: QUOTES,
+  })
+  for (const [key, amount] of Object.entries(graduated.getBalances())) {
+    const quote = key.split(':').pop().toLowerCase()
+    if (QUOTES.includes(quote)) addQuote(quote, amount)
+  }
 }
 
 module.exports = {
   start: '2026-12-18',
-  methodology: 'Counts the Quote Token ($OFT or DAI) raised on every bonding curve that has not graduated yet, plus the Life Pool reserves that fund token rescues. Excludes creator and referral earnings not yet claimed, fees waiting in the FeeRouter, and Graduation liquidity locked in RocketSwap V3 pools (counted by RocketSwap).',
+  doublecounted: true, // Graduated Pool liquidity is also counted by RocketSwap V3
+  methodology: 'Counts the Quote Token ($OFT or DAI) raised on every bonding curve that has not graduated yet, the Life Pool reserves that fund token rescues, and the Quote Token side of the Graduation liquidity oft.fun locks for good in RocketSwap V3 pools (also counted by RocketSwap V3). Excludes Launched Tokens, creator and referral earnings not yet claimed, and fees waiting in the FeeRouter.',
   anubi: { tvl },
 }
