@@ -278,6 +278,9 @@ const uniV2Configs = {
     merlin: '0xEa51E2E458aE7Cb921d47fC463Ac4fED7ae65a41',
   },
   'bitgert-swap': {
+    _options: {
+      blacklistedTokens: [ADDRESSES.bitgert.USDT], // owner minted 5M on 2026-12-28 and sent 1M straight into the USDT/WBRISE pair
+    },
     bitgert: '0x456405E3d355ad27010Fd87e3c7cC8a2DcA372fD',
   },
   'bitswap-bb-v2': {
@@ -331,6 +334,9 @@ const uniV2Configs = {
     polygon: '0x563c86d9F17914FF868BCbe3903B3ef829A82F9E',
   },
   'brise-swap': {
+    _options: {
+      blacklistedTokens: [ADDRESSES.bitgert.USDT], // owner minted 5M on 2026-12-28 and sent 1M straight into the USDT/WBRISE pair
+    },
     bitgert: '0x1379a7f0bfc346d48508B4b162c37a4c43dd89dc',
   },
   'BroSwap': {
@@ -3467,6 +3473,9 @@ const uniV2Configs = {
     },
   },
   'icecreamswap': {
+    _options: {
+      blacklistedTokens: [ADDRESSES.bitgert.USDT], // owner minted 5M on 2026-12-28 and sent 1M straight into the USDT/WBRISE pair
+    },
     shimmer_evm: '0x24cb308a4e2F3a4352F513681Bd0c31a0bd3BA31',
     bob: '0x7b2a5C88AB9367147F6ac384F857CbaDF5aA70a7',
     lightlink_phoenix: '0xC87De04e2EC1F4282dFF2933A2D58199f688fC3d',
@@ -3521,6 +3530,9 @@ const uniV2Configs = {
   },
   'sphynx': {
     misrepresentedTokens: true,
+    _options: {
+      blacklistedTokens: [ADDRESSES.bitgert.USDT], // owner minted 5M on 2026-12-28 and sent 1M straight into the USDT/WBRISE pair
+    },
     bsc: '0x8BA1a4C24DE655136DEd68410e222cCA80d43444',
     cronos: '0x5019EF5dd93A7528103BB759Bb2F784D065b826a',
     bitgert: '0xd4688F52e9944A30A7eaD808E9A86F95a0661DF8',
