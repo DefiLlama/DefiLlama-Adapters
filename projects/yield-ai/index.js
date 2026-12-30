@@ -5,6 +5,8 @@ const { getStaticLookupCache } = require("../helper/cache");
 const { PromisePool } = require("@supercharge/promise-pool");
 const sdk = require('@defillama/sdk');
 const pLimit = require("p-limit");
+const { PublicKey } = require("@solana/web3.js");
+const { getAssociatedTokenAddress, getConnection, getMultipleAccounts } = require("../helper/solana");
 
 const VAULT =
   "0x333d1890e0aa3762bb256f5caeeb142431862628c63063801f44c152ef154700";
@@ -573,10 +575,56 @@ async function tvl(api) {
   );
 }
 
+/** Solana Safe program: every owner has one Safe, a PDA that holds its tokens in associated token accounts. */
+const SOLANA_SAFE_PROGRAM = "yie1Jjq6y3rjsiGkgMYnwTveSgpSrSh4n41JHRNyBih";
+// sha256("account:<Name>")[0..8]
+const SAFE_DISCRIMINATOR = Buffer.from([211, 8, 232, 43, 2, 152, 117, 119]);
+const MARKET_DISCRIMINATOR = Buffer.from([219, 190, 213, 55, 0, 227, 198, 154]);
+const EXPONENT_POSITION_DISCRIMINATOR = Buffer.from([238, 237, 72, 181, 244, 97, 71, 40]);
+
+const readKey = (data, offset) => new PublicKey(data.subarray(offset, offset + 32)).toBase58();
+
+async function solanaTvl(api) {
+  // Safes, the market registry and the Exponent positions are all accounts of the Safe program
+  const accounts = await getConnection().getProgramAccounts(new PublicKey(SOLANA_SAFE_PROGRAM));
+  const byType = (discriminator) => accounts.filter(({ account }) => account.data.subarray(0, 8).equals(discriminator));
+
+  const safes = byType(SAFE_DISCRIMINATOR).map(({ pubkey }) => pubkey.toBase58());
+  const markets = byType(MARKET_DISCRIMINATOR).map(({ account: { data } }) => ({
+    receiptMint: readKey(data, 77),
+    receiptTokenProgram: readKey(data, 109),
+  }));
+
+  // Balances are read from every Safe for every market's receipt token, not from the registry's
+  // position accounts: deposits made before the registry existed have no position account.
+  const holdings = new Map();
+  const addHolding = (mint, safe, tokenProgram) => {
+    const tokenAccount = getAssociatedTokenAddress(mint, safe, tokenProgram);
+    if (!holdings.has(tokenAccount)) holdings.set(tokenAccount, mint);
+  };
+  for (const safe of safes) {
+    addHolding(ADDRESSES.solana.USDC, safe);
+    for (const { receiptMint, receiptTokenProgram } of markets) addHolding(receiptMint, safe, receiptTokenProgram);
+  }
+  // ExponentPosition: safe @8, core vault @40, PT mint @72, base token mint @104
+  for (const { account: { data } } of byType(EXPONENT_POSITION_DISCRIMINATOR)) {
+    addHolding(readKey(data, 72), readKey(data, 8));
+    addHolding(readKey(data, 104), readKey(data, 8));
+  }
+
+  const tokenAccounts = [...holdings.keys()];
+  const tokenInfos = await getMultipleAccounts(tokenAccounts);
+  tokenAccounts.forEach((tokenAccount, i) => {
+    // no account: the Safe never held this token
+    if (tokenInfos[i]) api.add(holdings.get(tokenAccount), tokenInfos[i].data.readBigUInt64LE(64).toString());
+  });
+}
+
 module.exports = {
   timetravel: false,
   isHeavyProtocol: true,
   doublecounted: true,
   aptos: { tvl },
-  methodology: "Counts fungible-asset balances on Yield AI safe addresses, including native APT (Aptos indexer), Echelon supply positions held by safes, and open Hyperion CLMM LP positions. Direct ThalaAPT and ELON balances are excluded. Decibel DLP vault shares (held or posted as Echelon collateral) are counted as USDC at the vault's on-chain net asset value per share. Echelon, Hyperion and Decibel are also tracked as separate protocols (doublecounted: true).",
+  solana: { tvl: solanaTvl },
+  methodology: "On Aptos, counts fungible-asset balances on Yield AI safe addresses, including native APT (Aptos indexer), Echelon supply positions held by safes, and open Hyperion CLMM LP positions. Direct ThalaAPT and ELON balances are excluded. Decibel DLP vault shares (held or posted as Echelon collateral) are counted as USDC at the vault's on-chain net asset value per share. On Solana, counts the tokens held by every Yield AI Safe: idle USDC, Kamino vault shares, Jupiter Earn tokens and Exponent principal tokens (PT). Echelon, Hyperion, Decibel, Kamino, Jupiter and Exponent are also tracked as separate protocols (doublecounted: true).",
 };
