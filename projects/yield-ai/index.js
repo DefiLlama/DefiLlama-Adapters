@@ -597,9 +597,11 @@ async function solanaTvl(api) {
 
   // Balances are read from every Safe for every market's receipt token, not from the registry's
   // position accounts: deposits made before the registry existed have no position account.
-  const holdings = [];
-  const addHolding = (mint, safe, tokenProgram) =>
-    holdings.push({ mint, tokenAccount: getAssociatedTokenAddress(mint, safe, tokenProgram) });
+  const holdings = new Map();
+  const addHolding = (mint, safe, tokenProgram) => {
+    const tokenAccount = getAssociatedTokenAddress(mint, safe, tokenProgram);
+    if (!holdings.has(tokenAccount)) holdings.set(tokenAccount, mint);
+  };
   for (const safe of safes) {
     addHolding(ADDRESSES.solana.USDC, safe);
     for (const { receiptMint, receiptTokenProgram } of markets) addHolding(receiptMint, safe, receiptTokenProgram);
@@ -610,10 +612,11 @@ async function solanaTvl(api) {
     addHolding(readKey(data, 104), readKey(data, 8));
   }
 
-  const tokenInfos = await getMultipleAccounts(holdings.map((h) => h.tokenAccount));
-  holdings.forEach(({ mint }, i) => {
+  const tokenAccounts = [...holdings.keys()];
+  const tokenInfos = await getMultipleAccounts(tokenAccounts);
+  tokenAccounts.forEach((tokenAccount, i) => {
     // no account: the Safe never held this token
-    if (tokenInfos[i]) api.add(mint, tokenInfos[i].data.readBigUInt64LE(64).toString());
+    if (tokenInfos[i]) api.add(holdings.get(tokenAccount), tokenInfos[i].data.readBigUInt64LE(64).toString());
   });
 }
 
