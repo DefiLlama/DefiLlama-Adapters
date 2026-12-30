@@ -136,27 +136,37 @@ const FA_BALANCES_QUERY = `query SumTokensFaBalances($owners: [String!]!, $token
 
 const startOfTodayUtc = () => Math.floor(Date.now() / 86400000) * 86400
 
-// a coin type whose module does not exist at the requested ledger version (not deployed yet, or an
-// invalid entry) holds no balance there; the indexer returns no row for it, so treat it as zero
-const MISSING_COIN_MODULE = /\[400\].*Linker Error: Module .* doesn't exist/
-
-async function getBalanceAtVersion({ chain, account, coinType, ledgerVersion }) {
-  try {
-    return await aptos.getBalance({ chain, account, coinType, ledgerVersion })
-  } catch (e) {
-    if (MISSING_COIN_MODULE.test(String(e?.message))) return '0'
-    throw e
+// a token (coin module or fungible asset metadata object) that does not exist at the requested
+// ledger version — not deployed yet, or an invalid entry like nullAddress — holds no balance there;
+// the indexer returns no row for it, so probe each token once per ledger version and skip missing ones.
+async function tokenExistsAtVersion({ chain, token, ledgerVersion }) {
+  if (aptos.isFungibleAssetAddress(token)) {
+    const metadata = await aptos.getResource({ chain, account: token, type: '0x1::fungible_asset::Metadata', ledgerVersion })
+    return metadata !== null
   }
+  const moduleAddr = token.slice(0, token.indexOf('::'))
+  const coinInfo = await aptos.getResource({ chain, account: moduleAddr, type: `0x1::coin::CoinInfo<${token}>`, ledgerVersion })
+  return coinInfo !== null
 }
 
 async function sumTokensAtTimestamp({ balances, owners, tokens, timestamp, chain }) {
   const ledgerVersion = await aptos.getVersionAtTimestamp({ chain, timestamp })
+  const activeTokens = []
+  const { errors: tokenErrors } = await PromisePool
+    .withConcurrency(5)
+    .for(tokens)
+    .process(async token => {
+      if (await tokenExistsAtVersion({ chain, token, ledgerVersion })) activeTokens.push(token)
+    })
+  if (tokenErrors && tokenErrors.length) throw tokenErrors[0]
+  if (!activeTokens.length) return
+
   const { errors } = await PromisePool
     .withConcurrency(5)
     .for(owners)
     .process(async owner => {
-      for (const token of tokens) {
-        const amount = await getBalanceAtVersion({ chain, account: owner, coinType: token, ledgerVersion })
+      for (const token of activeTokens) {
+        const amount = await aptos.getBalance({ chain, account: owner, coinType: token, ledgerVersion })
         sdk.util.sumSingleBalance(balances, token, amount)
       }
     })
@@ -174,7 +184,7 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
   if (timestamp instanceof Date) timestamp = Math.floor(timestamp.getTime() / 1000)
   if (typeof timestamp === 'number' && timestamp > 1e12) timestamp = Math.floor(timestamp / 1000)
   if (chain === 'aptos' && timestamp && timestamp < startOfTodayUtc()) {
-    if (!validTokens.length) return transformBalances(chain, balances)
+    if (!uniqueOwners.length || !validTokens.length) return transformBalances(chain, balances)
     await sumTokensAtTimestamp({ balances, owners: uniqueOwners, tokens: validTokens, timestamp, chain })
     return transformBalances(chain, balances)
   }
