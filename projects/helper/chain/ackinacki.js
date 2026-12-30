@@ -36,14 +36,6 @@ const ACCUMULATOR_FIELDS = [
 
 const DENOMINATIONS = [1n, 10n, 100n, 1000n]
 const USDC_DECIMALS = 6n
-// Matches ShellAccumulatorRootUSDC.sol::_nacklSupply and _expNegFP18.
-// Source: https://github.com/ackinacki/ackinacki/blob/main/contracts/accumulator/ShellAccumulatorRootUSDC.sol
-// Values are in nanoNACKL and fixed-point 1e18 units, respectively.
-const NACKL_T = 10_400_000_000_000_000_000n
-const NACKL_T_KM = 10_400_104_000_000_000_000n
-const NACKL_U_M_FP18 = 5_756_467_732n
-const FP18 = 1_000_000_000_000_000_000n
-const INV_E_FP18 = 367_879_441_171_442_322n
 
 function isAccumulatorStorage(state) {
   if (!state || state._constructorFlag !== true || !state._unixstart) return false
@@ -137,69 +129,6 @@ function getRedeemableUsdcBase(storage) {
   return storage._usdcBalance - getOwedUsdcBase(storage)
 }
 
-function expNegFp18(x) {
-  if (x === 0n) return FP18
-  if (x > 20n * FP18) return 0n
-
-  const n = x / FP18
-  const r = x % FP18
-  let result = FP18
-  let term = r
-
-  result -= term
-  term = term * r / FP18 / 2n
-  result += term
-  term = term * r / FP18 / 3n
-  result -= term
-  term = term * r / FP18 / 4n
-  result += term
-  term = term * r / FP18 / 5n
-  result -= term
-  term = term * r / FP18 / 6n
-  result += term
-  term = term * r / FP18 / 7n
-  result -= term
-  term = term * r / FP18 / 8n
-  result += term
-  term = term * r / FP18 / 9n
-  result -= term
-  term = term * r / FP18 / 10n
-  result += term
-  term = term * r / FP18 / 11n
-  result -= term
-
-  for (let i = 0n; i < n; i++) result = result * INV_E_FP18 / FP18
-  return result
-}
-
-function getNacklSupply(storage, stateTimestamp) {
-  const blockTimestamp = BigInt(stateTimestamp) / 1000n
-  if (!storage._unixstart || blockTimestamp <= storage._unixstart) return 0n
-
-  const elapsed = blockTimestamp - storage._unixstart
-  const x = NACKL_U_M_FP18 * elapsed
-  const oneMinusExp = FP18 - expNegFp18(x)
-  const supply = NACKL_T_KM * oneMinusExp / FP18
-  return supply > NACKL_T ? NACKL_T : supply
-}
-
-function getNacklInfo(storage, stateTimestamp) {
-  return {
-    supply: getNacklSupply(storage, stateTimestamp),
-    burned: storage._nacklBurned,
-    unixstart: storage._unixstart,
-  }
-}
-
-function getNacklFloorPrice(storage, stateTimestamp) {
-  const redeemable = getRedeemableUsdcBase(storage)
-  if (redeemable < 0n) throw new Error('Acki Nacki Accumulator has negative redeemable USDC')
-  const { supply, burned } = getNacklInfo(storage, stateTimestamp)
-  const circulating = supply - burned
-  if (circulating <= 0n) throw new Error('Acki Nacki Accumulator has no circulating NACKL')
-  return Number(redeemable) * 1e9 / Number(circulating)
-}
-
 module.exports = {
   ACCOUNT_API,
   GRAPHQL_API,
@@ -211,8 +140,5 @@ module.exports = {
   getOwedUsdcBase,
   getRedeemableUsdcBase,
   getRedeemableUsdc,
-  getNacklSupply,
-  getNacklInfo,
-  getNacklFloorPrice,
   findAccumulatorStorage,
 }

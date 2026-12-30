@@ -21,7 +21,4 @@ The adapter is current-state only and sets `timetravel: false`.
 
 Tests
 
-```bash
-node projects/acki-nacki/test-local.js
-node test.js projects/acki-nacki/index.js ackinacki
-```
+Run the adapter with `node test.js projects/acki-nacki/index.js ackinacki`.
