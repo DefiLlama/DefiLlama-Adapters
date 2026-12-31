@@ -52,6 +52,11 @@ const configs = {
       ],
     },
   },
+  'o1-wsto-vault': {
+    methodology: "Counts the O tokens held by each chain's wstO vault as staking.",
+    robinhood: { staking: ['0xE92bD1C05E4E308792003C8205127A6FA662b4D4', '0x500A02a20B0B0A3F3efCCFc0559543F5743bd1C4'] },
+    base: { staking: ['0x80C6BAE89B636c6Ee96FE8F198c0D6926C2C91df', '0x182FA643E5f29d5EcA75e7b9CF9336A3fe4620b2'] },
+  },
   'onecash': {
     misrepresentedTokens: true,
     methodology: "Counts liquidty on the Staking and Pool2 Only",
@@ -165,16 +170,21 @@ const configs = {
       staking: { owners: ['0x0EFBE19Cb7B07D934D01990a8989E9CaA98b9009'], tokens: ['0xFf8104251E7761163faC3211eF5583FB3F8583d6']}
     }
   },
-  'nara': {
-    methodology: 'TVL is the total NARA locked in NARAEngineV2. Users lock NARA for a chosen duration and earn NARA + ETH rewards every 15-minute epoch.',
-    base: {
-      staking: { owners: ['0x62250aEE40F37e2eb2cd300E5a429d7096C8868F'], tokens: ['0xE444de61752bD13D1D37Ee59c31ef4e489bd727C']}
-    }
-  },
   'venice-protocol': {
     methodology: 'Counts the total VVV tokens locked in the Venice Protocol staking contract (sVVV) on Base.',
     base: {
       staking: ['0x321b7ff75154472B18EDb199033fF4D116F340Ff', '0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf'],
+    },
+  },
+  'orbio': {
+    methodology: 'Counts ORBIO tokens deposited in the Orbio staking contract on Robinhood Chain.',
+    robinhood: { staking: ['0xe0710011278bfb63e57c5f227e5980984b1eddca', '0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3'] },
+  },
+  'capminal': {
+    methodology: 'Counts CAP held in the ScapStaking contract on Base, including staked and unbonding principal plus funded but unclaimed CAP rewards.',
+    start: '2026-05-30',
+    base: {
+      staking: ['0x92ee42A61CF55642949B4fE74bB4796978ddB47a', '0xbfa733702305280F066D470afDFA784fA70e2649'],
     },
   },
   'velhalla': {
@@ -738,6 +748,9 @@ const configs = {
   "iskra": {
     "klaytn": {
       staking: ["0xb30d86d84f5b2df67ef962be0c6cf4c39901d416","0x17d2628d30f8e9e966c9ba831c9b9b01ea8ea75c"],
+    },
+    "base": {
+      staking: ["0x1b9e9e4Bfb220A71CB39410Bbb4b28892b078E54","0xd85EFF20288ca72eA9eEcFFb428F89EE5066CA5C"],
     },
   },
   "ultra": {
@@ -1393,11 +1406,49 @@ const configs = {
       staking: [["0x3f60C7aa0c36a78D200405feBE143d2Cf3fA0c77"], "0x23113e72165a034265Ab8Bf2277CCB7a85Cb7483"]
     }
   },
-  "tartswap": {
-    "methodology": "Staking counts CREPE deposited in the TartStakingVault contract (single-token, reward-streaming vault funded by protocol swap fees).",
-    "bsc": {
-      staking: [["0x20940d3573F1629F6c5226C2DDa2e9a28b364B33"], "0xeb2B7d5691878627eff20492cA7c9a71228d931D"]
+  "netnet": {
+    "methodology": "NET staked in the NetNet staking contract",
+    "start": "2026-07-16",
+    "robinhood": {
+      staking: ['0xB078cc304A0B264C5F3680DC0488954ACcd02E87', '0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf'],
+    },
+  },
+  "bond-ceo": {
+    "methodology": "BOND staked in the BOND staking contract. Pool2 is BOND/USDG liquidity staked in LP staking.",
+    "start": "2026-10-07",
+    "robinhood": {
+      staking: ['0x8b22e1e453ccc7fbb109d3509c48ba81965d838b', '0xeb288e3ca1607e7b921bcb47d5831e88331d65ef'],
+      pool2: ['0x68349d68660134ec1b2bcaab68423a5792cfd2a7', '0xbe5296539b19da2ce4771f9725e9de1073281015'],
+    },
+  },
+  "nukes-fun": {
+    "methodology": "NUKE staked in the NUKES.FUN staking contract",
+    "robinhood": {
+      staking: ['0x9c648D57E929F59B483b2903390725449F990Cb8', '0x0000000005aCa17e8bd5779Fc87E13cb433aEd24'],
+    },
+  },
+  "numerai": {
+    "methodology": "NMR staked on models in Numerai's tournament staking contracts (tournaments 8 and 12). NMR is Numerai's own token, so it is reported as staking.",
+    "start": "2026-07-29",
+    "ethereum": {
+      staking: [['0xe44c35ec2896983accce2a38dc1668793e85956d', '0xc1f46adf341145369eee9fbe0d84fa1cb0c24706'], '0x1776e1F26f98b1A5dF9cD347953a26dd3Cb46671'],
+    },
+  },
+  "quotum": {
+    "methodology": "Staking is QUOTUM principal deposited in QuotumStaking. The protocol's own token is excluded from ordinary TVL. TaxSink funds earmarked for inference payments and buybacks are excluded from TVL.",
+    "robinhood": {
+      staking: ["0x7F1d2b117aBac121f99cEED7f80e5925fFF37A53", "0xFE936755185353b63a81dD72b47533Eb6021018E"]
     }
+  },
+  'array-capital': {
+    arbitrum: {
+      staking: ['0x1b91b24d12C934383f25aa07C2c9C9666accf39e', '0x164731cd270daa4a94bc70761e53320e48367b8b'], // masterchef, token
+    },
+  },
+  'o2-dao': {
+    avax: {
+      staking: ['0x50971d6B5a3CCd79C516f914208C67C8104977dF', '0xAA2439DBAd718c9329a5893A51a708C015F76346'],
+    },
   },
 }
 

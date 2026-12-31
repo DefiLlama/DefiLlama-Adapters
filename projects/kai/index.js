@@ -1,77 +1,48 @@
-const ADDRESSES = require('../helper/coreAssets.json')
 const sui = require("../helper/chain/sui");
 
-const wUsdcVault = {
-  id: '0x7a2f75a3e50fd5f72dfc2f8c9910da5eaa3a1486e4eb1e54a825c09d82214526',
-  tType: ADDRESSES.sui.USDC
-}
-const wUsdtVault = {
-  id: '0x0fce8baed43faadf6831cd27e5b3a32a11d2a05b3cd1ed36c7c09c5f7bcb4ef4',
-  tType: ADDRESSES.sui.USDT
-}
-const SuiVault = {
-  id: '0x16272b75d880ab944c308d47e91d46b2027f55136ee61b3db99098a926b3973c',
-  tType: ADDRESSES.sui.SUI
-}
-const pausedUsdcVault = {
-  id: '0x5663035df5f403ad5a015cc2a3264de30370650bc043c4dab4d0012ea5cb7671',
-  tType: ADDRESSES.sui.USDC_CIRCLE
-}
-const pausedSuiUsdtVault = {
-  id: '0x7a2e56773ad4d9bd4133c67ed0ae60187f00169b584a55c0204175897e41d166',
-  tType: ADDRESSES.sui.suiUSDT
-}
-const usdyVault = {
-  id: '0x02ec915b35fb958ca9a7d94e57d7254513ff711832ba8aebfc0ac3395152260b',
-  tType: ADDRESSES.sui.USDY
-}
-const deepVault = {
-  id: '0x6e58792dccbaa1d1d708d9a847a7c5b3f90c7878d1b76fd79afa48d31063bca6',
-  tType: ADDRESSES.sui.DEEP
-}
-const UsdcVault = {
-  id: '0x3e8a6d1e29d2c86aed50d6055863b878a7dd382de22ea168177c80c1d7150061',
-  tType: ADDRESSES.sui.USDC_CIRCLE
-}
-const suiUsdtVault = {
-  id: '0xbfcab5f22e253be0768e2cc5e75e170c5266edf7b68c813af0d676e84285681c',
-  tType: ADDRESSES.sui.suiUSDT
-}
-const walVault = {
-  id: '0x4ee20ca2594e137a1388d5de03c0b1f3dd7caddefb4c55b1c7bca15d0fe18c86',
-  tType: ADDRESSES.sui.WAL
-}
-const wbtcVault = {
-  id: '0x5674aae155d38e09edaf3163f2e3f85fe77790f484485f0b480ca55915d7c446',
-  tType: ADDRESSES.sui.BTC
-}
-const lbtcVault = {
-  id: '0x362ce1fc1425ec0bdf958f2023b07cda52c924fa42e4ff88a9a48c595fd8437d',
-  tType: '0x3e8e9423d80e1774a7ca128fccd8bf5f1f7753be658c5e645929037f7c819040::lbtc::LBTC'
-}
-const xbtcVault = {
-  id: '0x653beede5a005272526f0c835c272ef37491dc5bff3f8e466175e02675510137',
-  tType: '0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC'
-}
+const VAULT_TYPE = '0x01c389a85310b47e7630a9361d4e71025bc35e4999d3a645949b1b68b26f2273::vault::Vault'
+const SUPPLY_POOL_TYPE = '0x51e0ccce48f0763f98f1cb4856847c2e1531adacada99cdd7626ab999db57523::supply_pool::SupplyPool'
+
+const parseFirstTypeArg = (type) => type.slice(type.indexOf('<') + 1, type.indexOf(',')).trim()
 
 async function tvl(api) {
-  const vaults = [
-    wUsdcVault, wUsdtVault, SuiVault, pausedUsdcVault, pausedSuiUsdtVault,
-    usdyVault, deepVault, UsdcVault, suiUsdtVault, walVault, wbtcVault, lbtcVault,
-    xbtcVault
-  ]
-  const vaultObjs = await sui.getObjects(vaults.map(v => v.id))
+  const vaults = await sui.getObjectsByType(VAULT_TYPE)
+  const supplyPools = await sui.getObjectsByType(SUPPLY_POOL_TYPE)
 
-  for (let i = 0; i < vaults.length; i++) {
-    const vault = vaults[i]
-    const vaultObj = vaultObjs[i]
 
-    let tvl = BigInt(vaultObj.fields.free_balance)
-    for (const strategy of vaultObj.fields.strategies.fields.contents) {
-      tvl += BigInt(strategy.fields.value.fields.borrowed)
+  for (const vault of vaults) {
+    const freeBalance = BigInt(vault.fields.free_balance)
+    if (freeBalance > 0n)
+      api.add(parseFirstTypeArg(vault.type), freeBalance.toString())
+  }
+
+  for (const pool of supplyPools) {
+    const availableBalance = BigInt(pool.fields.available_balance)
+    if (availableBalance > 0n)
+      api.add(parseFirstTypeArg(pool.type), availableBalance.toString())
+  }
+}
+
+async function borrowed(api) {
+  const supplyPools = await sui.getObjectsByType(SUPPLY_POOL_TYPE)
+
+  for (const pool of supplyPools) {
+    const tType = parseFirstTypeArg(pool.type)
+    const facilEntries = pool.fields.debt_info?.fields?.contents || []
+
+    let recoverableDebt = 0n
+    for (const entry of facilEntries) {
+      const reg = entry.fields.value.fields.debt_registry.fields
+      const liabX64 = BigInt(reg.liability_value_x64)
+      const supplyX64 = BigInt(reg.supply_x64)
+      // Exclude bad debt from the Dec 20, 2026 debt-share inflation exploit
+      // (normal facilities have supply_x64 <= liability_value_x64; exploited ones are >10,000x)
+      if (liabX64 === 0n || supplyX64 > liabX64 * 100n) continue
+      recoverableDebt += liabX64 >> 64n
     }
 
-    api.add(vault.tType, Number(tvl))
+    if (recoverableDebt > 0n)
+      api.add(tType, recoverableDebt.toString())
   }
 }
 
@@ -79,6 +50,7 @@ module.exports = {
   timetravel: false,
   sui: {
     tvl,
+    borrowed,
   },
 };
 

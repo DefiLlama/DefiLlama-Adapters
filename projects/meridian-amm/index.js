@@ -1,8 +1,7 @@
 const { function_view } = require("../helper/chain/aptos");
-const { sliceIntoChunks } = require("../helper/utils");
+const { getStaticLookupCache } = require("../helper/cache");
 
 const meridianPackage = "fbdb3da73efcfa742d542f152d65fc6da7b55dee864cd66475213e4be18c9d54";
-const POOL_BATCH_SIZE = 20;
 
 function callPoolView(functionName, args = []) {
   return function_view({ functionStr: `${meridianPackage}::pool::${functionName}`, args, chain: 'move' });
@@ -15,18 +14,18 @@ module.exports = {
   move: {
     tvl: async (api) => {
       const pools = await callPoolView('pools');
+      // a pool's asset list is fixed at creation, so it is fetched once per pool and cached
+      const poolAssets = await getStaticLookupCache('meridian-amm', api.chain)
 
-      for (const poolBatch of sliceIntoChunks(pools, POOL_BATCH_SIZE)) {
-        await Promise.all(poolBatch.map(async (pool) => {
-          const [assets, balances] = await Promise.all([
-            callPoolView('pool_assets_metadata', [pool.inner]),
-            callPoolView('pool_balances', [pool.inner]),
-          ]);
-
-          for (let i = 0; i < assets.length; i++) {
-            api.add(assets[i].inner, balances[i]);
-          }
-        }));
+      try {
+        for (const pool of pools) {
+          const assets = await poolAssets.get(pool.inner, async () =>
+            (await callPoolView('pool_assets_metadata', [pool.inner])).map(i => i.inner))
+          const balances = await callPoolView('pool_balances', [pool.inner])
+          api.addTokens(assets, balances)
+        }
+      } finally {
+        await poolAssets.save()
       }
     },
   },

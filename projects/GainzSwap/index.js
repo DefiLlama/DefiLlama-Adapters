@@ -76,5 +76,6 @@ module.exports = {
   occ: {
     tvl,
   },
-  start: 1736707071,
+  start: '2025-01-12',
+  deadFrom: "2026-11-01", // abandoned
 };

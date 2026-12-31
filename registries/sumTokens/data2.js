@@ -125,12 +125,19 @@ module.exports = {
     }
   },
   "woofi": {
+    "methodology": "TVL is the balance of the WooPP pool on each chain in its base and quote tokens, the base tokens are the ones returned by the WOOFi IntegrationHelper (allBaseTokens). Staking counts WOO in the WOOFi staking contracts.",
     "fantom": {
       "tvl": { "owner": "0x286ab107c5E9083dBed35A2B5fb0242538F4f9bf", "tokens": [ADDRESSES.fantom.WFTM, "0x74b23882a30290451A17c44f4F05243b6b58C76d", ADDRESSES.fantom.WBTC, "0x6626c47c00F1D87902fc13EECfaC3ed06D5E8D8a", "0x04068da6c83afcfa0e13ba15a6696662335d5b75", "0x049d68029688eabf473097a2fc38ef61633a3c7a"] },
       "staking": { "owners": ["0x2Fe5E5D341cFFa606a5d9DA1B6B646a381B0f7ec", "0x1416E1378682b5Ca53F76656549f7570ad0703d9"], "tokens": ["0x6626c47c00f1d87902fc13eecfac3ed06d5e8d8a"] }
     },
     "bsc": {
-      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.bsc.WBNB, ADDRESSES.bsc.ETH, ADDRESSES.bsc.BTCB, "0x4691937a7508860F876c9c0a2a617E7d9E945D4B", ADDRESSES.bsc.USDT, ADDRESSES.bsc.BUSD, "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82"] },
+      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.bsc.WBNB, ADDRESSES.bsc.ETH, ADDRESSES.bsc.BTCB, "0x4691937a7508860F876c9c0a2a617E7d9E945D4B", ADDRESSES.bsc.USDT, ADDRESSES.bsc.BUSD, ADDRESSES.bsc.CAKE,
+        "0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436", // NVDAB
+        "0xbe9D156892E55e7154BcD3cB0FEA677F9D3103E1", // SPCXB
+        "0x5b1910eAaD6450E50f816082Aa078C41F10C292f", // TSLAB
+        "0xCA750eF65f295BBECd685Abf54e82CAf297BDB61", // SKHYB
+        "0x205812CdBed920aFf76C6580abD681a46D11efc7", // QQQB
+      ] },
       "staking": { "owners": ["0x2AEab1a338bCB1758f71BD5aF40637cEE2085076", "0xba91ffD8a2B9F68231eCA6aF51623B3433A89b13"], "tokens": ["0x4691937a7508860f876c9c0a2a617e7d9e945d4b"] }
     },
     "avax": {
@@ -154,7 +161,7 @@ module.exports = {
       "staking": { "owners": ["0xba91ffD8a2B9F68231eCA6aF51623B3433A89b13"], "tokens": ["0x4691937a7508860F876c9c0a2a617E7d9E945D4B"] }
     },
     "era": {
-      "tvl": { "owner": "0xE656d70bc3550e3EEE9dE7dC79367A44Fd13d975", "tokens": [ADDRESSES.era.WETH, ADDRESSES.era.ZK, ADDRESSES.era.USDC, "0x1d17CBcF0D6D143135aE902365D2E5e2A16538D4"] }
+      "tvl": { "owner": "0xE656d70bc3550e3EEE9dE7dC79367A44Fd13d975", "tokens": [ADDRESSES.era.WETH, ADDRESSES.era.ZK, ADDRESSES.era.USDC, ADDRESSES.era.USDC_CIRCLE] }
     },
     "polygon_zkevm": {
       "tvl": { "owner": "0xF5d215d9C84778F85746D15762DaF39B9E83a2d6", "tokens": [ADDRESSES.polygon_zkevm.WETH, ADDRESSES.polygon_zkevm.USDC] }
@@ -175,10 +182,10 @@ module.exports = {
       "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.berachain.WBERA, ADDRESSES.berachain.WBTC, ADDRESSES.berachain.WETH, ADDRESSES.berachain.USDC] }
     },
     "hyperliquid": {
-      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.hyperliquid.WHYPE, "0xBe6727B535545C67d5cAa73dEa54865B92CF7907", "0x9FDBdA0A5e284c32744D2f17Ee5c74B284993463", ADDRESSES.hyperliquid.USDT0] }
+      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.hyperliquid.WHYPE, "0xBe6727B535545C67d5cAa73dEa54865B92CF7907", "0x9FDBdA0A5e284c32744D2f17Ee5c74B284993463", ADDRESSES.hyperliquid.USDT0, ADDRESSES.hyperliquid.USDC] }
     },
     "monad": {
-      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.monad.WMON, ADDRESSES.monad.WETH, ADDRESSES.monad.USDC] }
+      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.monad.WMON, ADDRESSES.monad.WETH, ADDRESSES.monad.USDC, ADDRESSES.monad.WBTC, "0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b"] }
     }
   },
   "everclear": {
@@ -240,7 +247,7 @@ module.exports = {
     "era": {
       "tvl": {
         "owners": ["0x7F5e085981C93C579c865554B9b723B058AaE4D3", "0xbD82E5503461913a70566E66a454465a46F5C903"],
-        "tokens": [ADDRESSES.era.WETH, "0x1d17CBcF0D6D143135aE902365D2E5e2A16538D4", ADDRESSES.era.USDT]
+        "tokens": [ADDRESSES.era.WETH, ADDRESSES.era.USDC_CIRCLE, ADDRESSES.era.USDT]
       }
     },
     "mantle": {
@@ -596,7 +603,7 @@ module.exports = {
   },
   "datamine": {
     "methodology": "Pool2 counts all the permanent liquidity in LOCK/WETH Uniswap v2 pool. Staking counts all the tokens locked-in to mint FLUX/ArbiFLUX/LOCK",
-    "hallmarks": [[1727644318, "Lockquidity Launch"]],
+    "hallmarks": [["2024-09-29", "Lockquidity Launch"]],
     "ethereum": {
       "tvl": { "__empty": true },
       "staking": {
@@ -1045,7 +1052,7 @@ module.exports = {
     },
   },
   "subfrost": {
-    "methodology": "Total value of the collateral held by the transparent and verifiable SUBFROST signing group. On bitcoin, all BTC backing frBTC across both deployments, Alkanes and BRC2.0. On ethereum, the collateral backing frUSD: the USDC and USDT held in the frUSD vault, plus the Curve 3pool position the vault deploys its stablecoins into. The frBTC and frUSD minted against these deposits are not counted separately. Note that the 3CRV portion is also part of Curve's own TVL.",
+    "methodology": "Total value of the collateral held by the transparent and verifiable SUBFROST signing group and its vault contracts. On bitcoin, all BTC backing frBTC across both deployments, Alkanes and BRC2.0. On ethereum, the collateral backing frUSD: the USDC and USDT held in the frUSD vault, plus the Curve 3pool position the vault deploys its stablecoins into. On solana, the SOL in the frsol-vault program's treasury, backing frSOL. On cardano, the ADA at the frADA vault script address, backing frADA. On ripple, the XRP in the signing group's account, backing frXRP. The frBTC, frUSD, frSOL, frADA and frXRP minted against these deposits are not counted separately. Note that the 3CRV portion is also part of Curve's own TVL.",
     "bitcoin": { "tvl": { "__btcBook": "subfrost" } },
     "ethereum": {
       "tokensAndOwners": [
@@ -1055,12 +1062,18 @@ module.exports = {
         // 3CRV held by the vault's 3pool strategy (pool() -> 0xbEbc44782C7dB0a1A60Cb6fe97d0b483032FF1C7)
         ["0x6c3f90f043a72fa612cbac8115ee7e52bde6e490", "0x5c5d66c82e2c634074661c3e7427668737c70100"],
       ]
-    }
+    },
+    // frSOL: SOL treasury of the frsol-vault program 25oyhHXj19hFvtut2Vd9fq3u3E2YJrHwQXoY7vRFpfBb (system account, PDA seed "treasury")
+    "solana": { "solOwners": ["CanG1DgFswnD1wNMbUAgVPR4bh6mrhhmVNaez9Cg1EmV"] },
+    // frADA: Plutus V3 vault script (hash fb5a2da943dd332c389f27df7eb3c88f5dc67477abcfb3f096a32fdd); holds the state UTxO (treasury) and deposits awaiting ingest
+    "cardano": { "owner": "addr1w8a45tdfg0wnxtpcnuna7l4nez84m3n5w74ulvlsj63jlhgwqd6cr", "tokens": ["lovelace"] },
+    // frXRP: signing group's account; per-deposit addresses are swept into it
+    "ripple": { "owners": ["rD86YcZ35wxoTJEhrtmascwW932h2Qa7yE"] },
   },
   "fake-wallstreet": {
     methodology: "Value of the Tokenized Stocks on the Pool",
     "robinhood": {
-      "tvl": { owner: '0xf2B967494BbdD37cDfbE585E3b84B85461C7Da37', fetchBlockscoutTokens: true, blacklistedTokens: [ADDRESSES.null] }
+      "tvl": { owner: '0xf2B967494BbdD37cDfbE585E3b84B85461C7Da37', fetchCoValentTokens: true, blacklistedTokens: [ADDRESSES.null] }
     }
   },
   "xo-bridge": {
@@ -1068,5 +1081,25 @@ module.exports = {
     "base": {
       "tvl": { owner: '0x54716A535c3B5616e3f0d4D5005Fc4bB660cDF5F', tokens: [ADDRESSES.base.USDC] },
     },
+  },
+  "float": {
+    methodology: "Counts the stake tokens (BANK, FLOAT and their ETH sLPs) held in the multiplier pools; old pool phases still holding TVL are included.",
+    "ethereum": {
+      "tokensAndOwners": [
+        ["0x24A6A37576377F63f194Caa5F518a60f45b42921", "0x52eadaFf8E3d816CE205691D1D703e08d369F576"],
+        ["0xb05097849BCA421A3f51B249BA6CCa4aF4b97cb9", "0x432573cf5b10eb9A160624ca2725199DC1b56e3e"],
+        // BANK/ETH sLP
+        ["0x938625591ADb4e865b882377e2c965F9f9b85E34", "0x726FF99C3f2aa0B0debadE809D2Ac75C5DfA3736"],
+        // FLOAT/ETH sLP
+        ["0x481DdaF90C59d91F3e480E6793122E62612CA5A9", "0xE73cf1bBC792c796826f9E57263483fd3DD38d50"],
+        // BANK-ETH sLPPhase2Pool
+        ["0x938625591ADb4e865b882377e2c965F9f9b85E34", "0xd04F4759A2cc28A5AE33287534CAA4dfcE90B9C3"],
+        // BANK-ETH sLPPhase4Pool
+        ["0x938625591ADb4e865b882377e2c965F9f9b85E34", "0x08D7e47Beb0470fc683bbdE7d836c5dcd48754F2"],
+        // FLOAT-ETH sLPPhase4Pool
+        ["0x481DdaF90C59d91F3e480E6793122E62612CA5A9", "0xCD817491872bdB33e0D21589bd92DbfF43387CA4"],
+      ],
+      "resolveLP": true
+    }
   }
 }

@@ -3,7 +3,7 @@ const sdk = require("@defillama/sdk")
 
 const fx = (chain, ...factories) => ({
   [chain]: {
-    tvl: sdk.util.sumChainTvls(factories.map(factory => getUniTVL({ factory })))
+    tvl: sdk.util.sumChainTvls(factories.map(factory => getUniTVL({ factory, fetchBalances: true, permitFailure: true })))
   },
 })
 

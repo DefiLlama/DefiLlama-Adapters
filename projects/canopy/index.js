@@ -1,5 +1,6 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 const { function_view } = require("../helper/chain/aptos");
+const { getStaticLookupCache } = require("../helper/cache");
 
 const canopyCoreAddress = "b10bd32b3979c9d04272c769d9ef52afbc6edc4bf03982a9e326b96ac25e7f2d"; // Canopy Core Vaults Module
 
@@ -108,19 +109,25 @@ async function getCanopyLiquidswapVaultsMetadata() {
   })
 }
 
-const wrappedCache = {}
-
-async function getWrappedFA(coin) {
+// coin type -> wrapped FA is a fixed mapping, so it is fetched once per coin and cached
+async function getWrappedFA(coin, lookups) {
   if (coin === moveCoinAddress) return moveCoinFa;
-  let result = wrappedCache[coin];
-  if (!result)
-    wrappedCache[coin] = function_view({
-      functionStr: `${liquidswapV1Address}::wrapper::get_fa_metadata`,
-      type_arguments: [coin],
-      args: [],
-      chain: 'move'
-    });
-  return (await wrappedCache[coin]).inner;
+  return lookups.get(`wrapped-fa:${coin}`, async () => (await function_view({
+    functionStr: `${liquidswapV1Address}::wrapper::get_fa_metadata`,
+    type_arguments: [coin],
+    args: [],
+    chain: 'move'
+  })).inner);
+}
+
+// a Meridian pool's asset list is fixed at creation, so it is fetched once per LP token and cached
+async function getMeridianPoolAssets(lpToken, lookups) {
+  return lookups.get(`meridian-pool-assets:${lpToken}`, async () => (await function_view({
+    functionStr: `${meridianPkg}::pool::pool_assets_metadata`,
+    type_arguments: [],
+    args: [lpToken],
+    chain: 'move'
+  })).map(i => i.inner));
 }
 
 // This function parses the paired_coin_type string to extract token types and curve type
@@ -138,6 +145,99 @@ function parseLiquidswapLPType(lpTypeString) {
   };
 }
 
+async function addVaultBalances(api, lookups) {
+  const vaultsInfo = await getCanopyCoreVaults(canopyCoreAddress)
+  const unproductiveVaults = [
+    '0x3ed219ff18a736c4452a71132dd0b1f16911afe2a37ccad9daabb596b8c3d074',  //sUSDa vault
+  ]
+  for (const vault of vaultsInfo.vaults) {
+    if (unproductiveVaults.includes(vault.vault_address)) {
+      continue;
+    }
+    const asset = vault.asset_address
+    const balance = vault.total_asset;
+    const asset_name = vault.asset_name;
+
+    // Handle Meridian LP tokens
+    if (asset_name === "Meridian LP Token" && balance !== '0') {
+      // Get the underlying assets in the pool
+      const poolAssets = await getMeridianPoolAssets(asset, lookups);
+
+      // Preview what we'd get if we removed liquidity
+      const removeLiquidityPreview = await function_view({
+        functionStr: `${meridianPkg}::pool::preview_remove_liquidity`,
+        type_arguments: [],
+        args: [asset, asset, balance],
+        chain: 'move'
+      });
+
+      // Add each underlying asset to the TVL
+      for (let i = 0; i < poolAssets.length; i++) {
+        api.add(poolAssets[i], removeLiquidityPreview.withdrawn_amounts[i]);
+      }
+      continue;
+    }
+
+    // Handle Liquidswap V0.5 LP tokens
+    if (asset_name && asset_name.startsWith("LS05")) {
+      // Get the paired coin type string
+      const pairedCoinType = vault.paired_coin_type?.vec?.[0];
+      if (!pairedCoinType) {
+        throw new Error("Missing paired_coin_type for Liquidswap LP token");
+      }
+
+      // Parse the LP type string to extract token types and curve type
+      const lpTypeInfo = parseLiquidswapLPType(pairedCoinType);
+      if (!lpTypeInfo) {
+        throw new Error("Failed to parse LP type info");
+      }
+
+      // console.log("LP Type Info:", lpTypeInfo);
+
+      // Get the reserves for the LP token
+      const reserves = await function_view({
+        functionStr: `${liquidswapV0_5PeripheryAddress}::views::get_reserves_for_lp_coins`,
+        type_arguments: [
+          lpTypeInfo.token0,
+          lpTypeInfo.token1,
+          lpTypeInfo.curveType
+        ],
+        args: [balance, 5], // 5 is the LS version for V0.5
+        chain: 'move'
+      });
+
+      // Extract the reserve values
+      const reserve0 = reserves[0];
+      const reserve1 = reserves[1];
+
+      // Get the FA addresses for both tokens
+      const token0FA = await getWrappedFA(lpTypeInfo.token0, lookups);
+      const token1FA = await getWrappedFA(lpTypeInfo.token1, lookups);
+
+      // Add the reserves to the TVL
+      api.add(token0FA, reserve0);
+      api.add(token1FA, reserve1);
+
+      // console.log(`Added reserves for ${asset_name}: ${token0FA}=${reserve0}, ${token1FA}=${reserve1}`);
+      continue;
+    }
+
+    // For regular assets, add them directly
+    api.add(asset, balance);
+  }
+
+  // Process Canopy Liquidswap vaults
+  const vaultsMetadata = await getCanopyLiquidswapVaultsMetadata(registryAddress);
+  for (const vault of vaultsMetadata) {
+    const vaultInfo = await getCanopyLiquidswapVault(vault)
+    const assetX = await getWrappedFA(vault.token_x_type, lookups)
+    const assetY = await getWrappedFA(vault.token_y_type, lookups)
+    const balanceX = vaultInfo[0]
+    const balanceY = vaultInfo[1]
+    api.add(assetX, balanceX);
+    api.add(assetY, balanceY);
+  }
+}
 
 module.exports = {
   timetravel: false,
@@ -145,104 +245,11 @@ module.exports = {
     "Aggregates TVL for Canopy protocol.",
   move: {
     tvl: async (api) => {
-      const vaultsInfo = await getCanopyCoreVaults(canopyCoreAddress)
-      const unproductiveVaults = [
-        '0x3ed219ff18a736c4452a71132dd0b1f16911afe2a37ccad9daabb596b8c3d074',  //sUSDa vault
-      ]
-      for (const vault of vaultsInfo.vaults) {
-        if (unproductiveVaults.includes(vault.vault_address)) {
-          continue;
-        }
-        const asset = vault.asset_address
-        const balance = vault.total_asset;
-        const asset_name = vault.asset_name;
-
-        // Handle Meridian LP tokens
-        if (asset_name === "Meridian LP Token" && balance !== '0') {
-          // Get the underlying assets in the pool
-          const poolAssetsMetadata = await function_view({
-            functionStr: `${meridianPkg}::pool::pool_assets_metadata`,
-            type_arguments: [],
-            args: [asset],
-            chain: 'move'
-          });
-
-          // Preview what we'd get if we removed liquidity
-          const removeLiquidityPreview = await function_view({
-            functionStr: `${meridianPkg}::pool::preview_remove_liquidity`,
-            type_arguments: [],
-            args: [asset, asset, balance],
-            chain: 'move'
-          });
-
-          // Add each underlying asset to the TVL
-          for (let i = 0; i < poolAssetsMetadata.length; i++) {
-            const assetMetadata = poolAssetsMetadata[i];
-            const assetAmount = removeLiquidityPreview.withdrawn_amounts[i];
-            // Get the FA (fungible asset) address if necessary
-            api.add(assetMetadata.inner, assetAmount);
-          }
-          continue;
-        }
-
-        // Handle Liquidswap V0.5 LP tokens
-        if (asset_name && asset_name.startsWith("LS05")) {
-          // Get the paired coin type string
-          const pairedCoinType = vault.paired_coin_type?.vec?.[0];
-          if (!pairedCoinType) {
-            throw new Error("Missing paired_coin_type for Liquidswap LP token");
-          }
-
-          // Parse the LP type string to extract token types and curve type
-          const lpTypeInfo = parseLiquidswapLPType(pairedCoinType);
-          if (!lpTypeInfo) {
-            throw new Error("Failed to parse LP type info");
-          }
-
-          // console.log("LP Type Info:", lpTypeInfo);
-
-          // Get the reserves for the LP token
-          const reserves = await function_view({
-            functionStr: `${liquidswapV0_5PeripheryAddress}::views::get_reserves_for_lp_coins`,
-            type_arguments: [
-              lpTypeInfo.token0,
-              lpTypeInfo.token1,
-              lpTypeInfo.curveType
-            ],
-            args: [balance, 5], // 5 is the LS version for V0.5
-            chain: 'move'
-          });
-
-          // Extract the reserve values
-          const reserve0 = reserves[0];
-          const reserve1 = reserves[1];
-
-          // Get the FA addresses for both tokens
-          const token0FA = await getWrappedFA(lpTypeInfo.token0);
-          const token1FA = await getWrappedFA(lpTypeInfo.token1);
-
-          // Add the reserves to the TVL
-          api.add(token0FA, reserve0);
-          api.add(token1FA, reserve1);
-
-          // console.log(`Added reserves for ${asset_name}: ${token0FA}=${reserve0}, ${token1FA}=${reserve1}`);
-          continue;
-        }
-
-        // For regular assets, add them directly
-        api.add(asset, balance);
-      }
-
-      // Process Canopy Liquidswap vaults
-      const vaultsMetadata = await getCanopyLiquidswapVaultsMetadata(registryAddress);
-      for (const vault of vaultsMetadata) {
-        const vaultInfo = await getCanopyLiquidswapVault(vault)
-        const assetX = await getWrappedFA(vault.token_x_type)
-        const assetY = await getWrappedFA(vault.token_y_type)
-        const balanceX = vaultInfo[0]
-        const balanceY = vaultInfo[1]
-        api.add(assetX, balanceX);
-        api.add(assetY, balanceY);
+      const lookups = await getStaticLookupCache('canopy', api.chain)
+      try {
+        await addVaultBalances(api, lookups)
+      } finally {
+        await lookups.save()
       }
     },
   },

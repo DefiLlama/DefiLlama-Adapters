@@ -13,7 +13,10 @@ async function getPairs(api) {
 
 async function tvl(api) {
   const pairs = await getPairs(api);
-  const tokensAndOwners = pairs.map(d => [d.tokenAddress, d.confidentialTokenAddress]);
+  // ZAMA wrapped into cZAMA is already counted under staking
+  const tokensAndOwners = pairs
+    .filter(d => d.tokenAddress.toLowerCase() !== ZAMA_TOKEN.toLowerCase())
+    .map(d => [d.tokenAddress, d.confidentialTokenAddress]);
   await sumTokens2({ api, tokensAndOwners });
 }
 

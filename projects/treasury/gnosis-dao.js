@@ -78,7 +78,7 @@ module.exports = treasuryExports({
       "0x9c39809dec7f95f5e0713634a4d0701329b3b4d2", // debt variableDebtWBTC
       "0xa13a9247ea42d743238089903570127dda72fe44",
     ],
-    owners: [treasury, treasury1, treasury2, treasury3, treasury4,],
+    owners: [treasury, treasury1, treasury2, treasury3, treasury4, treasurygnosis,], // GNO/SAFE/COW/HOPR moved here 2026-07-21
     ownTokens: [GNO],
     resolveUniV3: true,
   },
@@ -90,9 +90,8 @@ module.exports = treasuryExports({
       "0xEb30C85CC528537f5350CF5684Ce6a4538e13394",
       "0xd4e420bBf00b0F409188b338c5D87Df761d6C894",
       "0xBdF4488Dcf7165788D438b62B4C8A333879B7078",
-      "0x44932e3b1E662AdDE2F7bac6D5081C5adab908c6",
       "0x291B5957c9CBe9Ca6f0b98281594b4eB495F4ec1",
-      "0x3a97704a1b25F08aa230ae53B352e2e72ef52843",
+      ADDRESSES.xdai.AGVE,
       ADDRESSES.xdai.WBTC,
       "0xA26783eAd6C1f4744685c14079950622674ae8A8",
       "0xa99FD9950B5D5dCeEaf4939E221dcA8cA9B938aB",
@@ -106,6 +105,7 @@ module.exports = treasuryExports({
     ],
     owners: [treasurygnosis],
     ownTokens: [gnognosis],
+    blacklistedTokens: ['0x44932e3b1E662AdDE2F7bac6D5081C5adab908c6'], // agWETH: unbacked, liquidityIndex inflated by runaway stable debt rate
     resolveUniV2: true,
   },
 })

@@ -3,7 +3,7 @@ const sdk = require('@defillama/sdk')
 
 const CONTANGO_PROXY = "0x6Cae28b3D09D8f8Fc74ccD496AC986FC84C0C24E";
 const CONTANGO_LENS_PROXY = "0xe03835Dfae2644F37049c1feF13E8ceD6b1Bb72a";
-const goldskyGraphUrl = (chain) => `https://api.goldsky.com/api/public/project_cmgz86r3700015ep2fvxn0ipr/subgraphs/v2-${chain}/v0.0.24/gn`
+const goldskyGraphUrl = (chain, version = '0.0.24') => `https://api.goldsky.com/api/public/project_cmgz86r3700015ep2fvxn0ipr/subgraphs/v2-${chain}/v${version}/gn`
 const PAGE_SIZE = 1000
 
 const excludedIds_arb = [
@@ -13,7 +13,8 @@ const excludedIds_arb = [
   "0x574554485553444300000000000000000bffffffff00000000000000000001e8",
   "0x574554485553444300000000000000000bffffffff0000000000000000000309",
   "0x776545544857455448000000000000000bffffffff0000000000000000003099",
-  "0x777374455448574554480000000000000bffffffff00000000000000000010a7"
+  "0x777374455448574554480000000000000bffffffff00000000000000000010a7",
+  "0x54414e474f555344430000000000000010ffffffff0000000000000000005ace", // TANGO/USDC, lens returns 2.5B TANGO collateral (> 1B supply) and 1.69M USDC debt for a 429k TANGO (~$1.7k) position, so debt is excluded from borrowed too
 ];
 
 const config = {
@@ -26,7 +27,7 @@ const config = {
   optimism: {
     contango: CONTANGO_PROXY,
     contango_lens: CONTANGO_LENS_PROXY,
-    graphUrl: goldskyGraphUrl('optimism'),
+    graphUrl: goldskyGraphUrl('optimism', '0.0.25'),
   },
   ethereum: {
     contango: CONTANGO_PROXY,
@@ -160,44 +161,48 @@ async function getPriceMap(api, tokens) {
   return sdk.coins.getPrices(tokenKeys, api.timestamp ?? 'now').catch(() => ({}))
 }
 
-async function filterPositionsWithPricedCollateral(api, positions) {
-  const prices = await getPriceMap(api, positions.map(({ instrument: { base } }) => base.id))
+function toUSD(api, prices, token, amount) {
+  const priceData = prices[getPriceKey(api, token)]
+  if (!hasUsablePrice(priceData)) return
+  return Number(amount) / 10 ** priceData.decimals * priceData.price
+}
+
+function filterPositionsWithPricedCollateral(api, positions, prices) {
   if (!Object.keys(prices).length) return positions
 
-  const skippedPositions = []
-  const filteredPositions = positions.filter(({ id, instrument: { base } }) => {
-    const priceData = prices[getPriceKey(api, base.id)]
-    const keep = hasUsablePrice(priceData)
-    if (!keep) {
-      skippedPositions.push({id})
-    }
-    return keep
-  })
-
-  if (skippedPositions.length) {
-    console.log(`skipping ${skippedPositions.length} positions with unpriced collateral`)
-  }
+  const filteredPositions = positions.filter(({ instrument: { base } }) => hasUsablePrice(prices[getPriceKey(api, base.id)]))
+  const skipped = positions.length - filteredPositions.length
+  if (skipped) console.log(`skipping ${skipped} positions with unpriced collateral`)
 
   return filteredPositions
 }
 
 const getPositionsTvl = async (api, lens, graphUrl, borrowed, block, excludedIds) => {
   let positions = (await queryPositions(graphUrl, block)).filter(({ id }) => !excludedIds.includes(id))
-  positions = await filterPositionsWithPricedCollateral(api, positions)
-  const parts = positions
-    .map(({ id, instrument: { base, quote } }) => [id, [base.id, quote.id]]);
+  const prices = await getPriceMap(api, positions.flatMap(({ instrument: { base, quote } }) => [base.id, quote.id]))
+  positions = filterPositionsWithPricedCollateral(api, positions, prices)
 
-  const calls = parts.map(([id]) => ({ target: lens, params: [id] }))
-  const balances = await api.multiCall({ calls, abi: abis.balances })
+  const calls = positions.map(({ id }) => ({ target: lens, params: [id] }))
+  // some closed/migrated positions revert on the lens, skip them instead of failing the chain
+  const balances = await api.multiCall({ calls, abi: abis.balances, permitFailure: true })
 
-  balances.forEach(([collateral, debt], i) => {
-    const [base, quote] = parts[i][1]
-    if (borrowed) api.add(quote, debt)
-    else {
-      api.add(quote, -debt);
-      api.add(base, collateral);
-    }
+  let underwater = 0
+  balances.forEach((res, i) => {
+    if (!res) return;
+    const { collateral, debt } = res
+    const { base, quote } = positions[i].instrument
+    if (borrowed) return api.add(quote.id, debt)
+
+    // tvl = user margin = collateral - debt. Underwater positions (e.g. depegged collateral) have no margin
+    // left and would otherwise drag the whole chain negative, so they contribute nothing to tvl
+    const collateralUSD = toUSD(api, prices, base.id, collateral)
+    const debtUSD = toUSD(api, prices, quote.id, debt)
+    if (collateralUSD !== undefined && debtUSD !== undefined && debtUSD >= collateralUSD) return underwater++
+
+    api.add(quote.id, -debt);
+    api.add(base.id, collateral);
   })
+  if (underwater) console.log(`skipping ${underwater} underwater positions`)
 }
 
 const getVaultTvl = async (api, contango, graphUrl, block) => {

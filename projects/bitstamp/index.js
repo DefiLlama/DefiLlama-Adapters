@@ -27,9 +27,28 @@ const config = {
 
 const chains = [
   'bitcoin', 'litecoin', 'ripple',
-  'ethereum', 'avax', 'solana', 'sui',  'xdc', 'near', 'cardano',
+  'ethereum', 'avax', 'solana', 'sui', 'xdc', 'near', 'cardano',
+  'optimism', 'stellar', 'hedera', 'hyperliquid', 'polygon', 'arbitrum',
+  'bsc', 'injective', 'sonic', 'sei', 'flare', 'plasma', 'tezos', 'cosmos', 'monad',
   // 'algorand',
 ]
+
+const NETWORK_ALIASES = {
+  avax: 'avalanche-c-chain',
+  xdc: 'xdc-network',
+  optimism: 'op-mainnet',
+  arbitrum: 'arbitrum-one',
+  hyperliquid: 'hype',
+  sei: 'seievm',
+  plasma: 'xpl',
+  tezos: 'xtz',
+  cosmos: 'atom',
+  monad: 'mon',
+}
+
+function cleanOwners(entry) {
+  return [...new Set((entry?.owners ?? []).map(address => address.split('?')[0]))]
+}
 
 chains.forEach(chain => {
   cexExportsObject[chain] = {
@@ -45,41 +64,72 @@ let _allData
 
 function getAllData() {
   if (!_allData)
-    _allData = _getAllData()
+    _allData = _getAllData().then(normalizeData)
 
   return _allData
+
+  function normalizeData(raw) {
+    const mapped = {}
+    Object.entries(raw).forEach(([network, entry]) => {
+      mapped[network] = { owners: cleanOwners(entry) }
+    })
+    Object.entries(NETWORK_ALIASES).forEach(([chain, network]) => {
+      if (mapped[network]) mapped[chain] = mapped[network]
+    })
+    mapped.ripple = {
+      owners: [...new Set([
+        ...config.ripple.owners,
+        ...(mapped.xrpl?.owners ?? []),
+      ])],
+    }
+    return mapped
+  }
 
   function _getAllData() {
     return getConfig('bitstamp', undefined, {
       fetcher: async () => {
         let page = 1
-        let hasMorePages = true
-        let lastItem
+        let emptyRetries = 0
         const walletChainMapping = {}
-        do {
+        // Bitstamp caps per_page at 100; larger values return HTTP 400
+        const PER_PAGE = 100
+        while (true) {
           sdk.log('fetching page', page)
-          const data = await get('https://www.bitstamp.net/api/v2/wallet_transparency/?perPage=1000&page=' + page)
-          const allWallets = Object.values(data.wallets).flat()
-          const currentLastItem = allWallets[allWallets.length - 1]
+          const data = await get(`https://www.bitstamp.net/api/v2/wallet_transparency/?perPage=${PER_PAGE}&page=${page}`, { timeout: 30000 })
+          const allWallets = Object.values(data.wallets ?? {}).flat()
+          // wallet list is appended to over time, so a page can transiently come
+          // back empty mid-list; retry a few times before accepting it as the end
+          if (!allWallets.length) {
+            if (++emptyRetries < 3) {
+              await new Promise(resolve => setTimeout(resolve, 3000))
+              continue
+            }
+            break // several consecutive empty pages => no more wallets
+          }
+          emptyRetries = 0
 
           allWallets.forEach(({ address, network }) => {
             if (!walletChainMapping[network])
               walletChainMapping[network] = {}
-            walletChainMapping[network][address] = true
+            walletChainMapping[network][address.split('?')[0]] = true
           })
 
           page++
-          hasMorePages = !lastItem || currentLastItem.address !== lastItem.address
-          lastItem = currentLastItem
-        } while (hasMorePages)
+        }
 
         Object.entries(walletChainMapping).forEach(([chain, wallets]) => {
           walletChainMapping[chain] = { owners: Object.keys(wallets) }
         })
 
-        walletChainMapping.avax = walletChainMapping['avalanche-c-chain']
-        walletChainMapping.xdc = walletChainMapping['xdc-network']
-        walletChainMapping.ripple = config.ripple
+        Object.entries(NETWORK_ALIASES).forEach(([chain, network]) => {
+          if (walletChainMapping[network]) walletChainMapping[chain] = walletChainMapping[network]
+        })
+        walletChainMapping.ripple = {
+          owners: [...new Set([
+            ...config.ripple.owners,
+            ...(walletChainMapping.xrpl?.owners ?? []),
+          ])],
+        }
         return walletChainMapping
       }
     })
@@ -98,3 +148,7 @@ module.exports = mergeExports([
   { ethereum: { tvl: getStakedEthTVL({ withdrawalAddresses: withdrawalAddresses, size: 200, sleepTime: 20_000, proxy: true }) } },
 ])
 
+Object.defineProperty(module.exports, '_rawConfig', {
+  value: Object.fromEntries(chains.map((chain) => [chain, { owners: async () => (await getAllData())[chain]?.owners ?? [] }])),
+  enumerable: false,
+})

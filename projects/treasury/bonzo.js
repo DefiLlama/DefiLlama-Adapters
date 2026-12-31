@@ -2,7 +2,7 @@ const { getConfig } = require('../helper/cache')
 const ADDRESSES = require('../helper/coreAssets.json')
 
 const tvl = async (api) => {
-    const { reserves } = await getConfig('bonzo-treasury', "https://data.bonzo.finance/market");
+    const { reserves } = await getConfig('bonzo-treasury', "https://mainnet-data-staging.bonzo.finance/market");
     const treasury = '0x00000000000000000000000000000000005dc4d4'
     const tokens = reserves.map(reserve => [reserve.evm_address, reserve.atoken_address	]).flat()
     tokens.push(ADDRESSES.null)

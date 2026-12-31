@@ -19,6 +19,9 @@ async function tvl(api) {
 // https://github.com/balancednetwork/balanced-java-contracts/wiki/Contract-Addresses
 // https://github.com/DefiLlama/DefiLlama-Adapters/pull/9857#issuecomment-2060842344
 module.exports = {
+  // Balanced v1 was shut down by its team on 2026-12-01: loans liquidated and the ICON hub contracts (which every chain here is read through) made inaccessible: https://docs.balanced.network/
+  // Balanced v2 is a frontend over SODAX and holds no TVL of its own: https://blog.balanced.network/v2-launch/
+  deadFrom: '2026-12-01',
   methodology: "TVL: The total liquidity held on the Balanced exchange and in the Stability Fund. Fees: Collected from traders",
   icon: {
     tvl

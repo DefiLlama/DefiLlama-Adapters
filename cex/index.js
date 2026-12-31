@@ -128,7 +128,9 @@ const configs = {
     bitcoin: "bingCex",
     arbitrum: {
       owners: [
-        "0xd3D3a295bE556Cf8cef2a7FF4cda23D22c4627E8"
+        "0xd3D3a295bE556Cf8cef2a7FF4cda23D22c4627E8",
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
       ]
     },
     bsc: {
@@ -145,7 +147,34 @@ const configs = {
         "0x909C1c195FC0a31758C7169B321B707C9F44886B",
         "0xF7b7775f6D31eC2d14984f1cA3e736F5FB896DA2",
         "0x74E7Fd0b532f88cf8cC50922F7a8f51e3F320Fa7",
-        "0xA1195F0d9B010F86633E1553F1286d74F80eF52B"
+        "0xA1195F0d9B010F86633E1553F1286d74F80eF52B",
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74",
+        "0x434742703055bd20f42142d9d70b0735a5eb1b14"
+      ]
+    },
+    polygon: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    optimism: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    base: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
+      ]
+    },
+    avax: {
+      owners: [
+        "0x0b07f64ABc342B68AEc57c0936E4B6fD4452967E",
+        "0xc3dcd744db3f114f0edf03682b807b78a227bf74"
       ]
     },
     tron: {
@@ -418,9 +447,12 @@ const configs = {
   'bitunix-cex': {
     ethereum: {
       owners: [
+        "0x0988533bCB2e747351F08a365b33E46456C965A1",
         "0x76B0aB5067B3be922ef4698390Ca8bd5812A5080",
         "0x6Fe39F2831caF58529779EFDB73341Aa64df50Ab",
-        "0x431CA183bD6c2fd4a160ac28363D1719f3F12779"
+        "0x431CA183bD6c2fd4a160ac28363D1719f3F12779",
+        "0x044f8A217ed77f89f6Cf2081fB10338Ce44fEee9",
+        "0xbB4881046aF523231cd85Bf7f38A20F316EFf310"
       ]
     },
     ripple: {
@@ -432,6 +464,8 @@ const configs = {
     bitcoin: "bitunixCex",
     tron: {
       owners: [
+        "TGxnRqZTkpVk53djTt4ptzTagJe5t7c4jV",
+        "TBNafQuxJYNR2zoF2i6KQoKV86x66XwgSa",
         "THoW5StbzYdfhh9XUopYYhPJbJWJehoCjo",
         "TDcgiw8HxnhHEhwPf7PYu5RUMpP7EygAXr",
         "THgxDnzzGJYhZXnKKXm6cg1594vhLzmTGx",
@@ -440,7 +474,7 @@ const configs = {
         "TAS4yce3Jh5Rrk94SrViMq9mER3NXkqUXi",
         "TVUuCWs6mUVvMrB527mVspe6nfh4nUdDWR",
         "TFmCzjvmDN3Juk5VbLPctbZ3gx2ziK8ui4",
-        "TGxnRqZTkpVk53djTt4ptzTagJe5t7c4jV"
+        "TRkR8FnSr18tdd1cTXPVhvAUwqLyXFfFtw"
       ]
     },
     arbitrum: {
@@ -513,7 +547,28 @@ const configs = {
       owners: [
         "bc1qfpeps3wcmzk422hvm5jeq5lelnqlzznjwyfy69",
         "37biYvTEcBVMoR1NGkPTGvHUuLTrzcLpiv",
-        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7"
+        "bc1qrd7t2sl5rdfke32qcryyep6r78vyq703mvggq7",
+        "bc1qyna5zfcvdptuz69jylpdprslu2cv8hlwgaz9d3",
+        "bc1qdwtwp2mqjzrqhjz836eeuksj4t7m3kh3lt5qhj",
+        "bc1q4w2krmj2hdy0lvd4s7am28uc9m07xe4k09ssz2",
+        "bc1q2mxgw09mcc6ypupkmlgk3jtkwfye6vlq7da5v2",
+        "bc1q9hsph3w7ttjfatp2pnqjqrzxqdtna5pdu57pd2",
+        "bc1q50yfyplglam9830u4yk2tm6fq236fwfls5eu2z",
+        "bc1q7h3zhfqa64zm06f3xplaw8ul6389gkhksf8nnj",
+        "bc1q4pykf62w0qarhekwtj6kguwgt0a34dcwnmnjkg",
+        "bc1qksqpyzu95ht96ldgyamrhghrfq4uz764hz4dqq",
+        "bc1qzz6wf3x8ekphaq9dncw0z69qz4mzmmwfxvqlrq",
+        "bc1qvsn7duudjjey96lju20fle2jzd6auzmc6cxmy7",
+        "bc1qm78vqumq0k6dmxy6ed0nwt0pmhpwpywpaly9s7",
+        "bc1qqeuv0nevz85uj9cdkdtkfa8avj2avgcnu7qqq8",
+        "bc1qkzeaf5vm39x68jax534p9thh6le9gm4p4e4uxt",
+        "bc1q5al47829m5g05eg00qet7csrcgda2f9ec5rkpw",
+        "bc1q73um3swypfg3pzxutp2cz35kf9hyqz39fyyljl",
+        "bc1qlcqpxnjzwjnz4vylcu4ykzsqvqex6vk0h2gukt",
+        "bc1qu07requ5mqnum8cnea46gd9uk35ypky6xvcq9y",
+        "bc1qurwy2cygts5umylmh40v7w89na6crczd3pek4j",
+        "bc1q3nver666d28gqspk28mdzq62j375tka46v2ws6",
+        "bc1q0yaydt6sagjp824ckhp78dztge0ykmmn2vqhfs",
       ]
     },
     bsc: {
@@ -587,6 +642,29 @@ const configs = {
       ]
     },
     methodology: "This wallets where provide by BitVenus team on the 07/02/2023. *On the 14/07/2023 BitVenus team provided new wallets. A new wallet was provide on the 15/12/2023 by bitvenus team"
+  },
+  'brasil-bitcoin': {
+    bitcoin: 'brasilBitcoin',
+    ethereum: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    polygon: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    base: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    bsc: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    avax: { owners: ['0xed1f81d5c57abcb707c7c7630a43520d54faba10'] },
+    tron: { owners: ['TBAD2QmMFB791CL5p7BtHNxVo47LLdqRDK'] },
+    solana: { owners: ['3YyU2RKQSdns4qf21oTQnuLykbDG5xY8x8uAmAiCUg6a'] },
+    ripple: { owners: ['rMhFPCAoSiam1KecfiSMmfED2kBd1cK8kV'] },
+    litecoin: { owners: ['LfPt4mh2qw5oiCWBXj86M9bgtGpcpGkcUv'] },
+    doge: {
+      owners: [
+        'DSAu8S1pBgiJdMS5113Pg7DR8dRLB5fx3D',
+        'DURXeUVmSkkmNEDwut7vTE2dQGgxU2cVAw',
+        'DF6jz1MEUGxKJCKSgDiotiQTvXzhP42Nfp',
+      ],
+    },
+    bitcoincash: { owners: ['1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J'] },
+    cardano: { owners: ['DdzFFzCqrhsySUZm9V1xtp4zdnrwBYuSNbrtVfKuWJVvZERms2gHnFWHVdrsuzwYW6JZVQzdjrjEeR7eG7r1ACEDvpkAaRh9ggabfLG4'] },
+    ton: { owners: ['UQDbo76Kn8emTyfO76Aqf7XBLkGKxoLG2SOo0xssTBaxJguZ'] },
+    stellar: { owners: ['GCCFXSRGJWI3Q5YOK6OFBHVUIVHJJIFMRBGNQN7XMJCGWCUAZICGBQAQ'] },
   },
   'btse': {
     bitcoin: "btse"
@@ -840,7 +918,17 @@ const configs = {
         "0xbf2d58698a8a215f868cf24baba360c77266b466",
         "0x3864d8f360ba98212a2eddf05a357599f25196c1",
         "0xb840fe2b3fd8f75275240c671d6ec659e4c9a500",
-        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011"
+        "0xe48a4e20be4ea888748c56bdcb632d960cbfb011",
+        "0xfb30ed3485b30303965fcbac84d6e7bf239e75f7",
+        // added on 2026-12-23, listed on https://coinmarketcap.com/exchanges/coinw/
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
+      ]
+    },
+    bsc: {
+      owners: [
+        "0x5baae188c8326f518f6269eb34bb105369660c5d",
+        "0x040D6D590f4deb5013CdfdD7cD0df46eC9fe0f3F"
       ]
     },
     bitcoin: "coinw",
@@ -849,13 +937,21 @@ const configs = {
         "TEdzoWmVaKnSjvbY33FNjkGogo5xKUkSRD",
         "TXWmdMZkLA45WPiKqTMeLvcHPeZSj1npdp",
         "TRg92o9H1T7m5beDvTzqGYJ1CLoyEnjUpB",
-        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3"
+        "TTvYfJhC45kLriLTEAbVawBrBQhAW8shh3",
+        "TTJSNyNUDEfxksaEGjN5hgQsvXSeHvK8Re",
+        "TYiKHAkjs2PR91aRcTVmSKT4orzVt4KZvV"
+      ]
+    },
+    doge: {
+      owners: [
+        "DK4ov8uQFQDKfU8vFTz8FWiEFRg38vkVYP"
       ]
     }
   },
   'crypto-com': {
     bitcoin: "cryptoCom",
     ethereum: {
+      ownTokens: ['0xa0b73e1ff0b80914ab6fe0444e65848c4c34450b'], // CRO
       owners: [
         "0x72a53cdbbcc1b9efa39c834a540550e23463aacb",
         "0x6262998ced04146fa42253a5c0af90ca02dfd2a3",
@@ -1395,6 +1491,7 @@ const configs = {
       owners: [
         "0x10b620f9720C0c6460484A81C59a6297Fa48F817",
         "0xbB916e1E722f69d9fdFE6805f3dEDD51353f8E55",
+        "0xce648A7c1Dd3DaBC9CD2f87C93986A98608F1eEF",
         "0x5B5627C9686c5744534C8aa7d9C312DA88794b8E"
       ]
     },
@@ -1402,7 +1499,8 @@ const configs = {
       owners: [
         "TDZu7rwKeMrcXQRfmzA2fQUb1bCYUoJfPw",
         "TDVBTADNXp7PuLLXdHyLn1v96Q2Kx1GKYE",
-        "TXNUMHHvazAEPyjECzAqVrnCwJV559ijYv"
+        "TXNUMHHvazAEPyjECzAqVrnCwJV559ijYv",
+        "TQ462aQGdVTQ4YYME9AK9QD4osYsnrSX53",
       ]
     },
     bitcoin: "hotcoin",
@@ -1436,10 +1534,21 @@ const configs = {
         "0x72a73dC55a7038cb4707F2a23aC2AE705A8Fa888"
       ]
     },
+    aptos: {
+      owners: [
+        "0xf88e0088e6d25533b81e792fe35ddfab29b6b8d736e06f4f839963fbaab13d9b"
+      ]
+    },
+    sui: {
+      owners: [
+        "0x4e6b8fc3f0f9729488cc2ded8ab2783402d90ca3820f951ab612a5ec3d568025"
+      ]
+    },
     bsc: {
       owners: [
         "0xa1ab382330d6b7a99ee3441e6594e49790294e4e",
         "0xDCd7eFd91A6afD14168352023fCC8939601ea0bc",
+        "0xce648A7c1Dd3DaBC9CD2f87C93986A98608F1eEF",
         "0x6EDA9105761B840F9D24d34Ab1dC28629EcC35fd"
       ]
     }
@@ -1578,7 +1687,8 @@ const configs = {
     },
     solana: {
       owners: [
-        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m"
+        "BLGFthn7CqHsJHkucwiBWyv1BruRYszfmdW5Xg8dFT3m",
+        "B1UaEBdMwDqRzRJV1KqoqhKAUzYUteHoZmiVn6FPjVQr"
       ]
     },
     methodology: "We have collect this wallets from https://levex.com/en/assets/proof-of-reserve."
@@ -1649,7 +1759,8 @@ const configs = {
       owners: [
         "0x29af949c3D218C1133bD16257ed029E92deFb168",
         "0x8Cad96fB23924Ebc37b8CdAFa8400AD856fE4a2C",
-        "0xAeB81c391Ac427B6443310fF1cB73a21E071e5ad"
+        "0xAeB81c391Ac427B6443310fF1cB73a21E071e5ad",
+        "0x052Ed0aD68Ffc470386FDAb82F7046E0b55FD663"
       ]
     },
     cardano: {
@@ -1662,6 +1773,7 @@ const configs = {
   },
   'nexo-cex': {
     ethereum: {
+      ownTokens: ['0xb62132e35a6c13ee1ee0f84dc5d40bad8d815206'], // NEXO
       owners: [
         "0x8fd589aa8bfa402156a6d1ad323fec0ecee50d9d",
         "0xb60c61dbb7456f024f9338c739b02be68e3f545c",
@@ -1682,6 +1794,7 @@ const configs = {
       ]
     },
     polygon: {
+      ownTokens: ['0x41b3966b4ff7b427969ddf5da3627d6aeae9a48e'],
       owners: [
         "0xb60c61dbb7456f024f9338c739b02be68e3f545c",
         "0x9bdb521a97e95177bf252c253e256a60c3e14447",
@@ -2050,19 +2163,57 @@ const configs = {
     ethereum: {
       owners: [
         "0x6081258689a75d253d87cE902A8de3887239Fe80",
-        "0x40b38765696e3d5d8d9d834d8aad4bb6e418e489"
+        "0x40b38765696e3d5d8d9d834d8aad4bb6e418e489",
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270", // cold wallet (IMMUTABLE_RECOVERY_VAULT of JustInTimeFunding)
+        "0x841ed663F2636863D40be4EE76243377dff13a34", // hot/funding wallet (Robinhood 5, sweeps ETH/ERC-20s into 0x1d48...)
       ]
     },
     bitcoin: "robinhood",
     polygon: {
       owners: [
-        "0x6081258689a75d253d87cE902A8de3887239Fe80"
+        "0x6081258689a75d253d87cE902A8de3887239Fe80",
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
       ]
     },
     avax: {
       owners: [
         "0x6081258689a75d253d87cE902A8de3887239Fe80",
-        "0x40b38765696e3d5d8d9d834d8aad4bb6e418e489"
+        "0x40b38765696e3d5d8d9d834d8aad4bb6e418e489",
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
+      ]
+    },
+    arbitrum: {
+      owners: [
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
+      ]
+    },
+    base: {
+      owners: [
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
+      ]
+    },
+    bsc: {
+      owners: [
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
+      ]
+    },
+    optimism: {
+      owners: [
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270",
+        "0x841ed663F2636863D40be4EE76243377dff13a34",
+      ]
+    },
+    robinhood: {
+      owners: [
+        "0xd4A91E5023406903afF83225186e1d1eD18CA587", // JustInTimeFunding, verified source "(c) 2026 Robinhood Markets, Inc.": pays out user withdrawals signed by Robinhood
+        "0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270", // IMMUTABLE_RECOVERY_VAULT of the JustInTimeFunding contract
+        "0x4B431ec432CC11ebd4E460D8eC12057F07b2FFf6", // refills the JustInTimeFunding contract
+        "0x841ed663F2636863D40be4EE76243377dff13a34", // funds 0x4B43..., sends tokens into the recovery vault
       ]
     }
   },
@@ -2175,7 +2326,11 @@ const configs = {
     bitcoin: {
       owners: [
         "3PUAxZ26mF8Ub1oQrc7TK7NvTe93KaNQZP",
-        "bc1q068k89wp2dt3v7wrp8uyscd3llvz6tytz3ve8pd4e2f6z9a5kdjqtqe505"
+        "bc1q068k89wp2dt3v7wrp8uyscd3llvz6tytz3ve8pd4e2f6z9a5kdjqtqe505",
+        "37d9BCaP6kDqZEuRrF2Cp4etu62M4R5b9o",
+        "37xfkbus1PjR621UF1zQLodcFKfVnNLUaU",
+        "32d8mJBoCjDNTNGhewpdgFirF5gD8hKAhf",
+        "bc1qpw04l8zq083qm809ald8a2w52ntvcrwne85e4s88pwf2d3afgwns5t3ua8"
       ]
     },
     ethereum: {
@@ -2258,6 +2413,7 @@ const configs = {
   'woo-cex': {
     bitcoin: "wooCEX",
     ethereum: {
+      ownTokens: ['0x4691937a7508860F876c9c0a2a617E7d9E945D4B'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2266,6 +2422,7 @@ const configs = {
       ]
     },
     fantom: {
+      ownTokens: ['0x6626c47c00F1D87902fc13EECfaC3ed06D5E8D8a'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2274,6 +2431,7 @@ const configs = {
       ]
     },
     avax: {
+      ownTokens: ['0xabc9547b534519ff73921b1fba6e672b5f58d083'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2282,6 +2440,7 @@ const configs = {
       ]
     },
     bsc: {
+      ownTokens: ['0x4691937a7508860F876c9c0a2a617E7d9E945D4B'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2290,6 +2449,7 @@ const configs = {
       ]
     },
     arbitrum: {
+      ownTokens: ['0xcAFcD85D8ca7Ad1e1C6F82F651fA15E33AEfD07b'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2298,6 +2458,7 @@ const configs = {
       ]
     },
     polygon: {
+      ownTokens: ['0x1B815d120B3eF02039Ee11dC2d33DE7aA4a8C603'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",
@@ -2306,6 +2467,7 @@ const configs = {
       ]
     },
     optimism: {
+      ownTokens: ['0x871f2F2ff935FD1eD867842FF2a7bfD051A5E527'], // WOO
       owners: [
         "0x0d83f81bc9f1e8252f87a4109bbf0d90171c81df",
         "0x63DFE4e34A3bFC00eB0220786238a7C6cEF8Ffc4",

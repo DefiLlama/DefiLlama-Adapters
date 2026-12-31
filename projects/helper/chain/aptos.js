@@ -1,74 +1,51 @@
 const sdk = require('@defillama/sdk')
+const { PromisePool } = require('@supercharge/promise-pool')
 
-const http = require('../http')
-const { getEnv } = require('../env')
 const coreTokensAll = require('../coreAssets.json')
 const { transformBalances } = require('../portedTokens')
-const { log, getUniqueAddresses, sliceIntoChunks } = require('../utils')
-const { GraphQLClient } = require("graphql-request");
+const { log, getUniqueAddresses, sliceIntoChunks, sleep } = require('../utils')
 
+const aptos = sdk.chains.aptos
 
-const endpoint = () => getEnv('APTOS_RPC')
-const movementEndpoint = () => getEnv('MOVE_RPC')
+const endpoint = () => aptos.getEndpoint({ chain: 'aptos' })
+const movementEndpoint = () => aptos.getEndpoint({ chain: 'move' })
 
 const endpointMap = {
   aptos: endpoint,
   move: movementEndpoint,
 }
 
+// The public Movement endpoint rate limits (429) for longer than the sdk's own retries last
+// (3 attempts, ~1.5s): Meridian AMM and Canopy fail on it in production every day.
+// On `move`, a rate limit that outlasts the sdk retries is waited out before giving up.
+const MOVE_RATE_LIMIT_WAITS = [3, 6, 9, 12, 15] // seconds
 
+async function withRateLimitRetry(chain, fn) {
+  if (chain !== 'move') return fn()
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= MOVE_RATE_LIMIT_WAITS.length || !sdk.chains.rpc.isRateLimitError(e)) throw e
+      await sleep(MOVE_RATE_LIMIT_WAITS[attempt] * 1000)
+    }
+  }
+}
+
+// raw GET against the node, `api` is the path (e.g. `/v1/accounts/0x1/resources`)
 async function aQuery(api, chain = 'aptos') {
-  return http.get(`${endpointMap[chain]()}${api}`)
+  return withRateLimitRetry(chain, () => aptos.get({ chain, path: api }))
 }
 
 async function getResources(account, chain = 'aptos') {
-  const data = []
-  let cursor
-  let pageLen = 0
-
-  do {
-    let url = `${endpointMap[chain]()}/v1/accounts/${account}/resources?limit=9999`
-    if (cursor) url += '&start=' + cursor
-    const res = await http.getWithMetadata(url)
-
-    const page = Array.isArray(res?.data)
-      ? res.data
-      : Array.isArray(res?.data?.resources)
-        ? res.data.resources
-        : Array.isArray(res?.data?.data)
-          ? res.data.data
-          : Array.isArray(res?.data?.items)
-            ? res.data.items
-            : []
-
-    data.push(...page)
-    pageLen = page.length
-    sdk.log('fetched resource length', pageLen)
-    cursor = res.headers['x-aptos-cursor']
-  } while (pageLen === 9999 && cursor)
-  return data
+  return withRateLimitRetry(chain, () => aptos.getResources({ chain, account }))
 }
 
 async function getResource(account, key, chain = 'aptos') {
   if (typeof chain !== 'string') chain = 'aptos'
-  let url = `${endpointMap[chain]()}/v1/accounts/${account}/resource/${key}`
-  const { data } = await http.get(url)
+  const data = await withRateLimitRetry(chain, () => aptos.getResource({ chain, account, type: key }))
+  if (data === null || data === undefined) throw new Error(`Failed to get resource ${key} of ${account} on ${chain}`)
   return data
-}
-
-async function getFungibles(tokenAddress, owners, balances) {
-  if (!owners?.length) return;
-
-  await Promise.all(
-    owners.map(async (ownerRaw) => {
-      const owner = ownerRaw.toLowerCase();
-      const url = `${endpointMap['aptos']()}/v1/accounts/${owner}/balance/${tokenAddress}`;
-
-      const tokenAmount = await http.get(url);
-      if (!tokenAmount) return;
-      sdk.util.sumSingleBalance(balances, tokenAddress, tokenAmount)
-    })
-  );
 }
 
 function dexExport({
@@ -117,34 +94,118 @@ function dexExport({
   }
 }
 
+// `/v1/accounts/{account}/balance/{token}` (coin type or fungible asset address)
 async function getBalance(account, token, chain = 'aptos') {
-  let url = `${endpointMap[chain]()}/v1/accounts/${account}/balance/${token}`
-  return await http.get(url)
+  return aptos.get({ chain, path: `/v1/accounts/${account}/balance/${token}` })
 }
 
-const FA_BALANCES_QUERY = `query SumTokensFaBalances($addresses: [String!]!) {
-  current_fungible_asset_balances(where: { owner_address: { _in: $addresses } }) {
+// The aptoslabs indexer limits anonymous callers to 40000 compute units per 300s per IP ("Per anonymous IP rate
+// limit exceeded"). Every indexer query goes through the sdk transport, which sends APTOS_API_KEY when it is set,
+// rotates over the indexer endpoints and retries; a rate limit that outlasts those retries is waited out here.
+const INDEXER_RATE_LIMIT_WAITS = [10, 20, 40, 80] // seconds
+
+async function withIndexerRetry(fn) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (attempt >= INDEXER_RATE_LIMIT_WAITS.length || !sdk.chains.rpc.isRateLimitError(e)) throw e
+      await sleep(INDEXER_RATE_LIMIT_WAITS[attempt] * 1000)
+    }
+  }
+}
+
+// GraphQL query against the chain's indexer, returns `data`
+async function indexerQuery(query, variables = {}, chain = 'aptos') {
+  return withIndexerRetry(() => aptos.indexerQuery({ chain, query, variables }))
+}
+
+// The indexer answers at most 100 rows per query whatever `limit` asks for (checked: limit 1000 -> 100 rows), so a
+// query without paging silently drops the rest. Filtering on the wanted assets keeps wallets full of airdropped
+// tokens from needing dozens of pages.
+const INDEXER_PAGE_SIZE = 100
+const FA_BALANCES_QUERY = `query SumTokensFaBalances($owners: [String!]!, $tokens: [String!]!, $offset: Int!, $limit: Int!) {
+  current_fungible_asset_balances(
+    where: { owner_address: { _in: $owners }, asset_type: { _in: $tokens } }
+    offset: $offset, limit: $limit, order_by: [{ owner_address: asc }, { asset_type: asc }]
+  ) {
     amount
     asset_type
   }
 }`
+
+const startOfTodayUtc = () => Math.floor(Date.now() / 86400000) * 86400
+
+// a token (coin module or fungible asset metadata object) that does not exist at the requested
+// ledger version — not deployed yet, or an invalid entry like nullAddress — holds no balance there;
+// the indexer returns no row for it, so probe each token once per ledger version and skip missing ones.
+async function tokenExistsAtVersion({ chain, token, ledgerVersion }) {
+  if (aptos.isFungibleAssetAddress(token)) {
+    const metadata = await aptos.getResource({ chain, account: token, type: '0x1::fungible_asset::Metadata', ledgerVersion })
+    return metadata !== null
+  }
+  const moduleAddr = token.slice(0, token.indexOf('::'))
+  const coinInfo = await aptos.getResource({ chain, account: moduleAddr, type: `0x1::coin::CoinInfo<${token}>`, ledgerVersion })
+  return coinInfo !== null
+}
+
+async function sumTokensAtTimestamp({ balances, owners, tokens, timestamp, chain }) {
+  const ledgerVersion = await aptos.getVersionAtTimestamp({ chain, timestamp })
+  const activeTokens = []
+  const { errors: tokenErrors } = await PromisePool
+    .withConcurrency(5)
+    .for(tokens)
+    .process(async token => {
+      if (await tokenExistsAtVersion({ chain, token, ledgerVersion })) activeTokens.push(token)
+    })
+  if (tokenErrors && tokenErrors.length) throw tokenErrors[0]
+  if (!activeTokens.length) return
+
+  const { errors } = await PromisePool
+    .withConcurrency(5)
+    .for(owners)
+    .process(async owner => {
+      for (const token of activeTokens) {
+        const amount = await aptos.getBalance({ chain, account: owner, coinType: token, ledgerVersion })
+        sdk.util.sumSingleBalance(balances, token, amount)
+      }
+    })
+  if (errors && errors.length) throw errors[0]
+}
 
 async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], tokens = [], api, chain = 'aptos' }) {
   if (api) chain = api.chain
   const uniqueOwners = getUniqueAddresses(owners, true)
   const validTokens = tokens.filter(token => !blacklistedTokens.includes(token));
 
+  // The indexer's `current_fungible_asset_balances` view only returns the latest state, so a run for
+  // a past timestamp reads every owner's balances at the ledger version of that timestamp instead.
+  let timestamp = api?.timestamp
+  if (timestamp instanceof Date) timestamp = Math.floor(timestamp.getTime() / 1000)
+  if (typeof timestamp === 'number' && timestamp > 1e12) timestamp = Math.floor(timestamp / 1000)
+  if (chain === 'aptos' && timestamp && timestamp < startOfTodayUtc()) {
+    if (!uniqueOwners.length || !validTokens.length) return transformBalances(chain, balances)
+    await sumTokensAtTimestamp({ balances, owners: uniqueOwners, tokens: validTokens, timestamp, chain })
+    return transformBalances(chain, balances)
+  }
+
   // On aptos the indexer's `current_fungible_asset_balances` view returns balances for many owners in
   // a single query (asset_type is the coin type for coin-standard assets, matching the REST /balance result),
   // so we avoid the O(owners * tokens) per-call REST loop. Other chains (e.g. movement) have no such indexer.
   if (chain === 'aptos') {
-    const tokenSet = new Set(validTokens)
-    for (const ownerChunk of sliceIntoChunks(uniqueOwners, 50)) {
-      const { current_fungible_asset_balances: rows } = await graphQLClient.request(FA_BALANCES_QUERY, { addresses: ownerChunk })
-      rows.forEach(({ amount, asset_type }) => {
-        if (!tokenSet.has(asset_type)) return;
-        sdk.util.sumSingleBalance(balances, asset_type, amount);
-      })
+    if (!validTokens.length) return transformBalances(chain, balances)
+    // the indexer stores owners in the 64-hex form; FA asset_types may be queried in short or 64-hex form
+    const paddedOwners = [...new Set(uniqueOwners.map(owner => aptos.normalizeAddress(owner)))]
+    const queryTokens = [...new Set(validTokens.flatMap(token =>
+      token.includes('::') || !/^0x[0-9a-fA-F]+$/.test(token) ? [token] : [token, aptos.normalizeAddress(token)]
+    ))]
+    for (const ownerChunk of sliceIntoChunks(paddedOwners, 50)) {
+      // the indexer never returns more than INDEXER_PAGE_SIZE rows, so every chunk is paged until a short page
+      for (let offset = 0; ; offset += INDEXER_PAGE_SIZE) {
+        const { current_fungible_asset_balances: rows } = await indexerQuery(FA_BALANCES_QUERY, { owners: ownerChunk, tokens: queryTokens, offset, limit: INDEXER_PAGE_SIZE })
+        rows.forEach(({ amount, asset_type }) => sdk.util.sumSingleBalance(balances, asset_type, amount))
+        if (rows.length < INDEXER_PAGE_SIZE) break
+      }
     }
     return transformBalances(chain, balances)
   }
@@ -162,92 +223,29 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
   return transformBalances(chain, balances)
 }
 
+// POST `/v1/tables/{table}/item` with the raw `{ key_type, value_type, key }` body
 async function getTableData({ table, data, chain = 'aptos' }) {
-  const response = await http.post(`${endpointMap[chain]()}/v1/tables/${table}/item`, data)
-  return response
+  return withRateLimitRetry(chain, () => aptos.post({ chain, path: `/v1/tables/${table}/item`, body: data }))
 }
 
 async function function_view({ functionStr, type_arguments = [], args = [], ledgerVersion = undefined, chain = 'aptos' }) {
-  let path = `${endpointMap[chain]()}/v1/view`
-  if (ledgerVersion !== undefined) path += `?ledger_version=${ledgerVersion}`
-  const response = await http.post(path, { "function": functionStr, "type_arguments": type_arguments, arguments: args })
+  const response = await withRateLimitRetry(chain, () => aptos.view({ chain, function: functionStr, typeArguments: type_arguments, args, ledgerVersion }))
   return response.length === 1 ? response[0] : response
 }
 
 function hexToString(hexString) {
-  if (hexString.startsWith('0x')) hexString = hexString.slice(2);
-  const byteLength = hexString.length / 2;
-  const byteArray = new Uint8Array(byteLength);
-
-  for (let i = 0; i < byteLength; i++) {
-    const hexByte = hexString.substr(i * 2, 2);
-    byteArray[i] = parseInt(hexByte, 16);
-  }
-
-  const decoder = new TextDecoder('utf-8');
-  const stringValue = decoder.decode(byteArray);
-
-  return stringValue
+  return aptos.hexToString(hexString)
 }
 
 function sumTokensExport(options) {
   return async (api) => sumTokens({ ...api, api, ...options })
 }
 
-const graphQLClient = new GraphQLClient("https://api.mainnet.aptoslabs.com/v1/graphql");
-
-// Query to get the latest block.
-const latestBlockQuery = `query LatestBlock {
-  block_metadata_transactions(order_by: {version: desc}, limit: 1) {
-    block_height
-  }
-}`;
-
-// Query to get a block.
-const blockQuery = `query Block($block: bigint) {
-  block_metadata_transactions(limit: 1, where: {block_height: {_eq: $block}}) {
-    timestamp
-    version
-  }
-}`;
-
-// Query to get a block range.
-const blockRangeQuery = `query Block($firstBlock: bigint, $limit: Int) {
-  block_metadata_transactions(limit: $limit, where: {block_height: {_gte: $firstBlock}}, order_by: {block_height: asc}) {
-    timestamp
-    version
-  }
-}`;
-
-// Given a timestamp, returns the transaction version that is closest to that timestamp.
+// Given a timestamp (Date or unix seconds), returns the last ledger version at or before it.
 const timestampToVersion = async (timestamp, minBlock = 0, chain = 'aptos') => {
   if (chain !== 'aptos') throw new Error('Unsupported chain');
-  let left = minBlock;
-  let right = await graphQLClient.request(latestBlockQuery).then(r => Number(r.block_metadata_transactions[0].block_height));
-  let middle;
-  while (left + 100 < right) {
-    middle = Math.round((left + right) / 2);
-    const middleBlock = await graphQLClient.request(blockQuery, { block: middle }).then(r => r.block_metadata_transactions[0]);
-    const middleBlockDate = new Date(middleBlock.timestamp);
-    if (middleBlockDate.getTime() === timestamp.getTime()) {
-      return Number(middleBlock.version);
-    }
-    if (timestamp.getTime() < middleBlockDate.getTime()) {
-      right = middle;
-    } else {
-      left = middle + 1;
-    }
-  }
-  const blocks = await graphQLClient.request(
-    blockRangeQuery,
-    { firstBlock: left, limit: right - left }
-  ).then(r => r.block_metadata_transactions);
-  const mappedBlocks = blocks.map((e) => ({
-    version: Number(e.version),
-    delta: Math.abs(timestamp.getTime() - new Date(e.timestamp).getTime())
-  }));
-  mappedBlocks.sort((a, b) => a.delta - b.delta);
-  return mappedBlocks[0].version;
+  const seconds = timestamp instanceof Date ? Math.floor(timestamp.getTime() / 1000) : Number(timestamp)
+  return aptos.getVersionAtTimestamp({ chain, timestamp: seconds, minBlock })
 }
 
 module.exports = {
@@ -262,6 +260,7 @@ module.exports = {
   sumTokensExport,
   getTableData,
   function_view,
+  indexerQuery,
   hexToString,
   timestampToVersion
 };

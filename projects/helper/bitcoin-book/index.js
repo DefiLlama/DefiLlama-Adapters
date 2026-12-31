@@ -1,11 +1,9 @@
 const imports = [
-  ["wbtc", "./wbtc.js"],
   ["bitmex", "./bitmex.js"],
   ["kucoin", "./kucoin.js"],
   ["okex", "./okex.js"],
   ["chakra", "./chakra.js"],
   ["bitkub", "./bitkub-cex.js"],
-  ["coinbasebtc", "./coinbase-btc.js"],
 ];
 const { sumTokensExport } = require("../sumTokens.js");
 const fetchers = require("./fetchers.js");
@@ -27,16 +25,16 @@ const magpie = [
   "bc1ppgxcpqq7vm5ckl3unryndeqheut8lanjtpng9jwxjdv6m53w9wuqx4fqy8",
 ];
 
-function getBTCExport(key) {
+function getBTCExport(key, opts = {}) {
   if (!module.exports[key]) throw new Error(`No export found for ${key}`);
   const value = module.exports[key];
 
-  if (Array.isArray(value)) return sumTokensExport({ owners: value });
+  if (Array.isArray(value)) return sumTokensExport({ ...opts, owners: value });
 
   if (typeof value === "function")
     return async (api) => {
       let owners = await value(api);
-      return sumTokensExport({ owners })(api);
+      return sumTokensExport({ ...opts, owners })(api);
     };
 
   throw new Error(`Unsupported BTC export type for ${key}`);
@@ -47,6 +45,8 @@ module.exports = {
   getBTCExport,
 
   hemiBTC: [
+    // Custody address from Hemi vault 0x58f7b8d7a7291AAEcE0febb39aa4e877387e61E4.
+    "1QDhzsteETKuw1M5kWHEjzaAmHSGhpH8zr",
     "16NuSCxDVCAXbKs9GRbjbHXbwGXu3tnPSo",
     "1GawhMSUVu3bgRiNmejbVTBjpwBygGWSqf",
     "bc1q4lpa9d5zxehge7vx86784gcxy23hc3xwp3gl422venswe6pvhh5qpn9xfj",
@@ -60,17 +60,7 @@ module.exports = {
   "poloniex-cex": [
     "1LgW4RA5iE98khRJ58Bhx5RLABP3QGjn9y",
     "33Mz8zrWx6yei6itk2mjfCytdKJZEwKeM6",
-    "1McbLy27nLVzJ4ubMnFm3jxnQ3nbq2mpr2",
     "1PrHfPbcLyHTUHxjizAgauCNXvjnh5LEex",
-    "1NBX1UZE3EFPTnYNkDfVhRADvVc8v6pRYu",
-    "17vH7EX655n5L4iPAfVXPn3rVzZbrgKYBC",
-    "14XKsv8tT6tt8P8mfDQZgNF8wtN5erNu5D",
-    "13hxUsGWnJgH2vzscAUrYm7pxgWzTvez7x",
-    "1M3Y4dgeg8zVdQ41BXTaWyFUUmc2e6fF2b",
-    "1QJt83Cb6S6Tm5chFwyn46XSBGYbS8unXB",
-    "13r8PhQ9Gk1KavpJzjc8ELjEw3kBQKLRHq",
-    "1NVuvqYpZPnWSd5Fvx15dq6u39ongzxLL2",
-    "1KVpuCfhftkzJ67ZUegaMuaYey7qni7pPj",
     "1DMpkJ5QHu6rnWehZjVkZxsRTW7VRHk7yk",
   ],
   ainn: [
@@ -164,7 +154,9 @@ module.exports = {
 
     // Bitcoin Custodian Addresses
     "131fpYjELat58RVzPp2A9Bo8oNuKiP4vxg",
-    "15G6tKbavXQ1ynipkZTPAMjEtuosN1Pkmg",
+    "13btmzTg63MpdozLoyeVYCeRbXe4dWN52a",
+    "1DtXWGnqWrZEk7XQarSkDUidbFdK7bj44n",
+    "1JABsaDFCi28sp2uAmbajNJ2NvEiEMETtM",
     "1Eyg5NRf5dTPeFGZ5CPJ5o6v1a3dYpeZsi",
     "155FvRapVDRbFYxaxGxJ9eCQjgr7X2yC6g",
     "bc1q745ywhqsssknaw8s5ycgkv0gulddnasn4tfsjwgm66tvgp2pqpys0zjzt8",
@@ -307,6 +299,8 @@ module.exports = {
     'bc1pyz7l3u2wdhvdwgej0n6myhp6wzrr0qa3982l7zq5v3k5f6fxgmyqg5vkxu'
   ],
   merlin: [
+    "18uXVhRrCZW4QXx5nxgF4ZwzqVfSNseo4B", //add on 13/11/2026
+    "17S9U4SdX3Bs39EbT5Qf6gntf5XSc4FWJN", //add on 13/11/2026
     "bc1qtu66zfqxj6pam6e0zunwnggh87f5pjr7vdr5cd",
     "15zVuow5e9Zwj4nTrxSH3Rvupk32wiKEsr",
     "bc1q4gfsheqz7ll2wdgfwjh2l5hhr45ytc4ekgxaex",
@@ -406,6 +400,8 @@ module.exports = {
     "3PYizTwdQy34GbpzC2D5QmfatUeetc2sEE",
     "bc1q8pmj4kgvmg0yqpjhqwr9gqxhktlndzultkwaaz",
     "bc1qlz4as7vs8jr5glhxtee3a0vr40j56uslg24r0w",
+    "bc1qdca77e2gr5wsatvpe2narhmskvpcz4szvpv8q3",
+    "bc1q7dyf3uqpr4s5a87a4gkcw7t74u0rxzr76mgmxv",
   ],
   bigone: [
     "bc1qu02z43yduyjx6saeea4l54qqulvz568qnzgaes",
@@ -442,6 +438,21 @@ module.exports = {
     "32qqF3w9W96S6br5x3cR75fgtFZwshjh4X",
     "3NnoMUQnURz29QLJcvQ5Xy6ztgJ4TYmqY3",
     "33orXrdG44b7uexFP7Yxdqy1m3FirNtdTE",
+    "3PSEjhkUQDGRNDPWqAcPhy9tEY6g6AHgPN", // add on 18/09/2026
+    "33FyMfJMRnqNvQiPDvE13L9cRHaEAXQziE", // add on 18/09/2026
+    "bc1q6mejasmfzd7hlasnlsnxuptwjk5y7dl3h0g3zj", // add on 21/10/2026
+    "bc1p3dfge99g2ulp8ry7almgr64fmwqzfxqclgh5mca39rzl2lw3zvasavfyzu", // add on 21/10/2026
+    "bc1ps398h24s2zwm763k0n6c7hq9y4r6jm94pf6mxntrwprtj47nyt8q8qacet", // add on 21/10/2026
+    "bc1p0jm3ucw8sh7edx37lw06ce9aaem09tcx2yr2zuenqr33hqce3lps67k0ns", // add on 21/10/2026
+    "bc1pk0ynqw5zt36sep3eq5qe3c70w7vcwremwv092e02e0htm9wlm7zsf4dvt6", // add on 21/10/2026
+    "19E7ErLwXbACKhfNoBAngYK6DBPukmx9V1", // add on 09/11/2026
+    "1EDu33g4TfWtQHktDK9uNS6GvhqhrmqP2q", // add on 09/11/2026
+    "bc1qzq59tf7jxah3zdgc8y5p2uzdgsqnmma39wzltm", // add on 24/12/2026
+    "bc1q53mpynyadu8tg2jynhyv74tkk96whpgkeff084", // add on 24/12/2026
+    "bc1qullphdh963gnqk7ke38ccua9d73htw7acgg2jm", // add on 24/12/2026
+    "12US8Zpaz4kDccmsQMhxTCEBkjQdjysDDk", // add on 24/12/2026
+    "1FzbGDDHXbHuQeeVQDTmDuhS8XttdXaLhA", // add on 24/12/2026
+    "1N9fW4j4MhyFap4CoRuo1t13QMQXruu1ff", // add on 24/12/2026
   ],
   bitmake: [
     // wallet provide by a bitmake team
@@ -458,6 +469,8 @@ module.exports = {
     "3D7pZri6kLqXDQMbf5G8De39K36eBaNKBG",
     "bc1qhx6x3c3nhyh4d2fsujjcaatc27xslyg6zju8p5",
     "bc1qdg5fr2zq0w0r8l3hggm25uhdc7rjqs5r0az508",
+    "bc1qqvh272ufc4mnpdhlruk09d24wq6fc72m683ey9",
+    "bc1qr0netg2yrfnsmrwkvag74jpcq4pwyjvh795avv",
   ],
   bitvenus: [
     //  '3FdoFGYYcD1EU7ekrt2x2u2mFrjmxouMJG',
@@ -483,6 +496,21 @@ module.exports = {
     "1L153qzyQdrnYuPDeGyyBEHmXyUqWXHzTn",
     "bc1qwyc5km9j23enhtfke96wt9ejqe9hwdpg222f7f",
     "1BKWQjCcRGjs9TozqbUEiPnehtzGVmHPXT",
+    "bc1q9v9lcpmzk8wf9uvv07szm5t445rnr2capk5mey",
+    "bc1qtkrjaaqy3l42zmu7wrw7wn44xkzxxtqespjavk",
+    "19XXnYoRw1diwT7MWksBfJ9HoWUKmZV2FG",
+    "1LGr6KF5emU4Rcv3c7Wc3afHmAMrv3DkdH",
+    "12QXuVZgtKX778BaEDkxLGwQgNWicuqPLz",
+    "1HnQHvzTAf3UwE3QjQqqTysHXZ7VkacrAk",
+    "1BLUP7N6aWtCK7d1m7YotX45133ovvqoEC",
+    "1G1gDkRoSi7CGku8TEdAD1zi9UiYR9u4NT",
+    "1BFZkdFDn6Ytis96ThiQiEVU8GK2JPTu5g",
+    "18fqk53PMGnSoKZwj5jok6NhTHfMgRXS2o",
+    "19KgH9DUFTfCLD2kB2PTmeaiuRpvgR4qqH",
+    "1HKRR1uBxcj9xWyP4xpwTM2L65oXwTcr6W",
+    "19kiDf7Mqv9pYWhzCa6EK1nYYQEDEXER6Z",
+    "1E7EjV19u4yKdyXeEfR3H4Rpqpyzr1fJM6",
+    "13fYEp6iYQcpLzbV3HQLAkqrhiN3ZMfdem",
   ],
   btse: ["bc1qaxyju6n2x2tednv8e7hgnhnz44vrfcmuhjxpfk"],
   bybit: [
@@ -512,6 +540,8 @@ module.exports = {
     "1HDnsptgeJ6fYFHCgd1TFzLSRpuVcV51GL",
     "1Nb9NUVWpjruzafXh2uKK5v5xxEEL1hPrH",
     "1P7o14PYsuiaj57DUDWoeD8f36fsc4VgVf",
+    "bc1qknl6p2cmw30cyx3fz4sdvjjqf6sj682qndcerk",
+    "bc1q3krff4s70lx4wfgnrr0ux2c09flcp5rgs2d8k6",
   ],
   cakeDefi: ["3GcSHxkKY8ADMWRam51T1WYxYSb2vH62VL"],
   coindcx: [
@@ -578,6 +608,7 @@ module.exports = {
   coinw: [
     "14Z9KSmCo1UjvBiXj2j9er35GmGmaFxsmE",
     "1KYBKqRjGbRynSiyoiHndULssXrEeWhvU8",
+    "bc1q42kvqt0e3f27qhd2ucnprarl5ywpuj7tu0h9v2",
   ],
   cryptoCom: [
     "bc1qpy4jwethqenp4r7hqls660wy8287vw0my32lmy",
@@ -645,7 +676,10 @@ module.exports = {
     "1FhncfokiSDagazXbuVqKQ6ew4oyDmAzhG",
     "1FLKsCiEsABS7LysfDA8R181TQ6eLjoxPv",
     "1L1SN3BxXaXEAzzGcWqjF9svxmN6F2mBoR",
-    "16G1xYBbiNG78LSuZdMqp6tux5xvVp9Wxh"
+    "16G1xYBbiNG78LSuZdMqp6tux5xvVp9Wxh",
+    "38PFUcFi7o7RVYYJjWCodU9t9yiQ9Qt8Gw", // add on 22/10/2026
+    "1MEPB525tEHRFLdq6aR8d2t8jaaRQj2iWX", // add on 22/10/2026
+    "bc1phqnz3j2a6dh2srwmfv9mnznvv68fxvhu0u683nmhe6v52fagtcsqlmrtge", // Gate Babylon staking, add on 06/11/2026
   ],
   hashkey: [
     "bc1qyvppkaa74d9jvtz664a6uxmj09hf0eyg3uhx4h",
@@ -870,6 +904,7 @@ module.exports = {
     "3PiGxVdpMjWSsH8X8BypdwcsmPW5cmE4Ta",
     "bc1qw6mntl39vdtle2fczl8dzds43x02z556yp3249",
     "39rotuMW6jxjPrZ3Fn7DJJkPZZstWZh6ck",
+    "bc1qczuvn0a58h57k7hzjef86fp5c3l0s27vrynzme",
   ],
   pionexCex: [
     "bc1qs0jdyydyd4kv7fwqre4suhz33mcuy3838xdsla",
@@ -914,6 +949,7 @@ module.exports = {
     "19EgVpboqNjortWyhJSDAGRvHDtduqiSfr",
     "19AtrEvJv7UY75tvWkXMxLUAYibxpZhFfN",
     "17PpCEuQUT7xxP1ocfhvFdwQyrB5dG1dQP",
+    "bc1qauuwm79lmmhyddqe0j5y3dd3t65k50ge003ssw",
   ],
   robinhood: [
     "bc1qprdf80adfz7aekh5nejjfrp3jksc8r929svpxk",
@@ -949,6 +985,8 @@ module.exports = {
     "bc1qqdme8aca3xrpuy6y5nn2rxpyqwsm52sy89pup5",
     "bc1q6ln9rpknwmvaur2qrfeqztz7kjz003kzr3h30n",
     "bc1qzzr6f2yh649nytecxt8z9nlex0nxrkxletelf0eqdf56tfuzn3wshthqg9",
+    "bc1q6qy9na6gqx44kpfdhn586hdecuzxa53snyurq4",
+    "bc1quvvgsuyky3lccuhdwte0jyq7d0d7lvmkrv7p7u",
   ],
   indiaCovid: ["bc1q220k2449fau0pxu9hfn28q3w4k99ep9hwsa5fa"],
   wooCEX: [
@@ -1031,12 +1069,6 @@ module.exports = {
     "bc1q0gw7fexuwthyf9wwzrjn4h0flj5veflwgzdxx0727gt9upfk0cfqfjv42k",
     "bc1qfpk3fj2u9kaw8qq96snm72dws5hyxxym5tf8tn",
   ],
-  coinbaseltc: [
-    "LTbMyvoyfSuQNqG5cGihin6BCbiZay11rU",
-    "LVeXnSCw2ci7qq2EGcNwjZqhQ73KrJHNJE",
-    "ltc1qhac8t52gdh8fzeft4ygzxn05nluwwecjrzel99",
-    "LP3k3DmN21xmCay3b5yReLKQKvViCnDPhi",
-  ],
   prosper: [
     "bc1qcrdvx3dvq35kawsp02033pwla244rr6hptg982", //https://app.prosper-fi.com/stats#dao-treasury
   ],
@@ -1094,6 +1126,11 @@ module.exports = {
     "bc1qn4xndkgx0df9jwv79uwrlreaq3luwh3thu5s2traqp3z9kufst6qqwh5tf",
   ],
   tothemoon: ["bc1q50uxvgu5paqj22fg27s352wggev70xs9f8lhnk"],
+  brasilBitcoin: [
+    "bc1qz2e9mgn0awjwmwxxkzlj0s42yegqtkktys6t7w",
+    "bc1qpy7j4ck2ytthl8lcu5cm6ryjeu0nr7sk76q4zx",
+    "1BrasiLb2KMbdtuhb1chAVnS2FvcNGfV9J",
+  ],
   indodax: [
     "bc1q38fx9nxc0urh6dln2950j3eetedhwml0xhlfce",
     "bc1qvnk8xkw9esmujpjz00hs4706j3803s9nf5z2px",
@@ -1138,7 +1175,10 @@ module.exports = {
     "14yyRRiEMJ5q5LmDCH4Nf6Emx7UKhoRfxR",
     "16pP3Pm2PEVZiMREQ6FJXieTWKE5ZMPfpU",
   ],
-  sodex: ["bc1p6hclvynsavpzggt7qdadq3dcrlzhcregpys8r3tx5p03jvx0ve9qvc8tju"],
+  sodex: [
+    "bc1p6hclvynsavpzggt7qdadq3dcrlzhcregpys8r3tx5p03jvx0ve9qvc8tju",
+    "bc1qj7nf62drtxgtssgslvyp6dyqrq7a3yfjj84zv4",
+  ],
   weex: [
     "bc1p3rynzzrpldcwmpqv5k7n98zxazrqm86arzsdzmmgkv4xvnjru3rqc2rs2g",
     "1KKXSMqYsuZPpmnEz2cx8tQAQ2ukFmyeBb",
@@ -1155,11 +1195,108 @@ module.exports = {
     "3AHghpZ5GAU7rjTXHv4Xmfe6BLavJxnzbo",
     "3Pr9uMzcEtmmCLShywSrsHq6Xqy9taEdXh",
   ],
-  circleBTC: [
-    '1JkKmG26nUBcPS99TsCVsReSXvLkEai4ca',
-    '1KVBNjpYfJvASdzeTAwqNbe9WecpKyugM3',
-    '1HkJ6hcN4h4PtUYHiSi1hrUEUKQJmedM6z',
-    '1FXxhAa9yKCG8WgCTrbSsdGKuC6QzN3Gq9',
+  circleBTCSeed: [
+    // Reserve addresses published by Circle: https://www.circle.com/cirbtc
+    '1F57JXMdM5xMogaiaVGCGqvKQfwMuwBZeb',
+    '1HEp43tjgTrE21M7PEKrKE4gfkcGrtQ79T',
+    '16otYETMdosFtbxDqF2ZsHT351z4JCPKqY',
+    '1C2ZC8LrQ2xBWhmJR32cQoHder6wiypugY',
+    '1HgRjHVomqR9YUJn6y4JnWbj1GxtzkVHgs',
+    '1KJuyKvZGCVNXubxs2EgWjWRRRp86jo4gN',
+    '1PHRTsqJdF9Bb7srt6VNAuA9kyxvCWNtUz',
+    '1FVCsevyXDG8ccT5fKSjtd7X8Pun5SQMxy',
+    '18TLL5Bnv86mynLcBHLJ88Cdb8Ty7Da2Ho',
+    '1STHSYmHMvU2TUEGit56k6XP8h6M9EAqJ',
+    '1CPiCkLxEioQoBtuXMo7DaePuQGeotW8FC',
+    '1P2io37HByqDsJzsJyPLRYDWPtyBaGEhpr',
+    '18xywY3FMurswT4fkJTTLujYWFRTA9kBDb',
+    '18G5bM1cij8joMq7eGGp4SMEsavJap13rj',
+    '1LEsF8YPfcmJaRyLXrH8pAJxRMYhYCH4BQ',
+    '12CDhP8CFnG8jXtb5TiuFewYaDcNNrShiJ',
+    '19vc3ujZkbiRLpBDDWrLFYdHuVTDp2PifL',
+    '19kqciPyqDpWRqSih1P78jvLzpc5sThwL4',
+    '1Ei6WBLivWvwn7zpepRM74eP1dTomzn45i',
+    '1PamLyUBv2nwt6LFvR5VUz6RwwPmLFdWdp',
+    '12xQWiLYGcFyRDr2esP2FvAxhiN6dv3EYn',
+    '1M72G6Cz6SrPLLuZbyYG5LwLtbfb6sPedR',
+    '1E4ppAoF6wZ5YzwFZ7RNGq57nS9WHrBaDg',
+    '1FGaHLNa9CsbRuKELjUkitM9ax9xvnJ5V3',
+    '1G1EqQNm62eMnnTNGDy5Ncm2CsXHEU4ciM',
+    '1FbdoJxqMZr7ofoSSzVpsM2nPu5qyXJUGo',
+    '19sW499mu1eRDCuPZUug4S9ePjZgim8dcs',
+    '144pUn1WtG53Rywg6UTTkbkBqMMfyuAxpQ',
+    '18JzhLqLU91nJfpeEV8cfS8Wif3Dg2vZZb',
+    '1AYfEnDs5U3ZnbVQVKtBzvrCc2imNfKXtZ',
+    '1JKpghjd6XURZ1Gp3szfUaH9qg1Jyt2jJm',
+    '1ANUqvmEvo11fMRgBTbAkMLbmY5758aqpB',
+    '16biLBRp4yDbYKtRrZmMSWhKaCUEn7nhVv',
+    '1GsXiRC19dDoF5K8EvyTHvM1J3Hv56Hxin',
+    '1FtNfVDjd4JRk8iLJRxUsxMxvHS3upMJoK',
+    '1Egn2YFQcbVzpgN3ep6x6oZjUygm2ovwWH',
+    '1KW2b1NJNrvJStEpVo172UjaBXNQBDdj5a',
+    '1BjzqL6BMKkL8b9uhi4vRbUf3jyjAtwhaU',
+    '1HbVZyREFLcRgUDeZLyBmDUi9HZjmAMHre',
+    '18V66rdcaPJuk2iqfAQ5rgCDiuQAEimSSU',
+    '1KV2tTHEsFMq8PpgcVQLbpjcxCiAcDXazz',
+    '1KfoQSRHTybVB5m6qMJePCcQLqNjffJjU6',
+    '1Q4MhRZSac15J6hEP6dGzso5gtaLafhU4p',
+    '146stYWkMmMXXZenJYCm8uRgz5QKfGsrWE',
+    '1LBery2qF3NUnYocRWGimHKRdjttGxg5Jk',
+    '1ExFAxNjKdEFjS91PjVA7T8adwz3CDa8qB',
+    '1Dk8DkAnwitBQYXmUmtS4oveUAHQXcnAaa',
+    '18Hh3U121mqgpF1RwqZhp3PNK6LN4vxvN2',
+    '1PqNrm2zKjm7R4d2GJG7WnEV1Rvza8JdLS',
+    '1G1cVajv7Lbyyn294AwDYnrX32R1SrNjNA',
+    '15NEn2U1mDcdLtdxyngCeEjYN5uzWefAu1',
+    '1GUekr2kr1AjwWozbAkdCNCoCht3uqFqjp',
+    '1Mx7FztYG1ABnBxCkMmzHWFQZDq9ooqnay',
+    '1E1Uzaa3JxMFeANvLeipozH1sZ9S3HySNq',
+    '15qWWRJbtgMNNPuqKbpFbk6NyW63GmKjZ1',
+    '17XqbGcxKpgZv7uojy1ab1GPRhBz8QKozv',
+    '1ED6tUES2BHZga9bknXP8KnU8vwuPbneV4',
+    '1AMhGh4jAmrk9BqYNUGs76kPMCrpGQXuTn',
+    '18f391Xk6hyvpM3FPkXvRMW9R5FRW6jebn',
+    '1Jnj5FA7qxNwoGQThB3fAKfYQFcpA8hh4m',
+    '1BBaYSt47tSKGortVxWWtVYYJRVvEEr5nb',
+    '18r8zWmXqhv45sYYa5DCzZSQWhZeKJ8E9V',
+    '17wESz8M3WoFJqsQUiMT7ZZ9rrWUJUtf8v',
+    '1EQDX92Yxbtac8Z9psKFhm8hcjnSaBFCAi',
+    '1C4ZCgZTH8yjPsUkf38N2iD52pRPeY34d9',
+    '1JGmRw1Qxubpi9EXbrkBGLQ3TfREXEE61U',
+    '16Fown8aeFGStZEp5G8ZnGaw9FHJkg3c24',
+    '1E6MHEfz9EdKmr2BzQRW8jau3VsYMwDoKm',
+    '12EvFAboQyAjFhJ38Ab2QirzePaH3iFoFq',
+    '1LJus5dBiHv8rW99WfDGAbiEaJkVVAzwBS',
+    '1C7mwSvNWWRVsZVaiqoEtXjQqY1PDB4vdN',
+    '12HjLKbMEBYmupxBB94rXcrFtUnugYSRjo',
+    '1A6KhvMzqRT5fZgJaz6Cxm2i5qghoFLeLJ',
+    '1BpEUZe2J3fRwziUcmeJtMhPUwBuFvTNpe',
+    '1AatVpJ9Mt2bfWdEJ3tRKBJ4PSuuqSwmrQ',
+    '1PdmKfmvcRAL8G7Sfivg2aoc6eaB6tQ34i',
+    '1PUTij5dgHo27RnB7trH8hPTi8FktTMizg',
+    '137gzPT1Zo8KD6WHYgcy1kXHchs7jWjspa',
+    '1AUJqDoXcprihXzMdSqWzjuqJB2Zw378mT',
+    '126UGm5GysitDuubktyAdz3xHQyEzUMC7d',
+    '1NviDkC3SJGWf9CNw1iHqCLTB2TcJQ74gf',
+    '1KTVi3vh59yHxNE2xW5VbSbdZtvL8rqRWR',
+    '1DZzHw8a7nBU9XwmqrySVrpWAkeo5kAak7',
+    '1NzV1Db8GUSQjHnKujGWE2qjoZydi3rVnu',
+    '1GihBu7svHrzhK3u7JekVcHoynK7Mkftsr',
+    '1NNeRfHBGUsA8DDth5ubRbAR18iXiCeeZJ',
+    '1HEURXUzMns3Xbbwb2sswZ8tey23pRRL68',
+    '1K4n18PY2a1zdsoGnYzxMBLZSxcRgJLJzh',
+    '1EZzddu6KJQx3x5xmkPoxMZ2rFD7vsSpJS',
+    '14qfXVq5UeGJJ4zJFem27DpvwPHuV6P3RT',
+    '1EVqdVFoXZZ8318KqL2SMxvBUqE3p3Ea6a',
+    '1KAfR1mMMEQvF3HMb8gafHxndpsEYXcdKa',
+    '1Jdnr5g4s5PkjH8WfD9n4YGCdR48rUiExu',
+    '17diuwozfGRLNyLAypwHLV8gF68RsMU6op',
+    '1DZ2brFm6KWnRyom96vx4EyhAaPtEboQiv',
+    '1MNci4Kozau7LznawsjcM6xqtiPdymz63p',
+    '19kG1ruta8TsnxUVzaeEeccgM9yVVZbRis',
+    '17H9gwbYUvWW1Buxi2e3UCQNthXL9s4VL2',
+    '1GeX3PW57hm6abouU2p7NwY9hn5Knk8P9j',
+    '18WuQvwR6gRKW9kvKMfhqCPdxr3G7oXH9K',
   ],
   subfrost: [
     // The FROST signer set's taproot output keys that hold the BTC backing frBTC.
@@ -1179,9 +1316,7 @@ module.exports = {
 };
 
 imports.forEach(([key, file]) => {
-  try {
-    module.exports[key] = require(file);
-  } catch (e) {
-    console.error(`Error importing ${key} from ${file}:`, e);
-  }
+  module.exports[key] = require(file);
 });
+
+module.exports.circleBTC = () => fetchers.circleBTC(module.exports.circleBTCSeed);

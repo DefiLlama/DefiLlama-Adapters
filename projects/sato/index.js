@@ -10,8 +10,9 @@ async function tvl(api) {
 }
 
 module.exports = {
+  doublecounted: true, // the ETH reserve sits in SatoHook, whose ETH balance is already counted in Uniswap V4 TVL
   methodology:
     'Counts the ETH reserve returned by curveReserveEth() on the verified SatoHook contract. This excludes feesAccrued and does not include secondary-market liquidity.',
-  start: 1777818827,
+  start: '2026-05-03',
   ethereum: { tvl },
 }

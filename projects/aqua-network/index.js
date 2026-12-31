@@ -1,4 +1,4 @@
-const { callSoroban } = require('../helper/chain/stellar')
+const { callSoroban, getTokenBalance } = require('../helper/chain/stellar')
 
 // Aqua Soroban AMM LiquidityPoolRouter contract. Retrieves all pools via the
 // router's get_tokens_sets_count + get_pools_for_tokens_range, then reads each
@@ -6,6 +6,10 @@ const { callSoroban } = require('../helper/chain/stellar')
 const ROUTER = 'CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK'
 
 const TOKEN_SETS_PAGE = 25n
+
+const blacklistedPools = new Set([
+  'CCNXGPE4AQCSNEBZO3XJDKKDI3CRLYMVS6UWBBTVDLALLWMJEXBORQ2A', // SolvBTC/xSolvBTC stableswap: volume is wash-traded by a bot fleet funded from a single wallet
+])
 
 async function tvl(api) {
   const totalSets = await callSoroban(ROUTER, 'get_tokens_sets_count')
@@ -18,7 +22,9 @@ async function tvl(api) {
     ])
     for (const [tokens, poolsMap] of batch) {
       for (const poolAddr of Object.values(poolsMap)) {
-        const reserves = await callSoroban(poolAddr, 'get_reserves')
+        if (blacklistedPools.has(poolAddr)) continue
+        // some stable pools of yield tokens (ySOL, yUSDC...) revert on get_reserves, read their token balances instead
+        const reserves = await callSoroban(poolAddr, 'get_reserves').catch(() => Promise.all(tokens.map(token => getTokenBalance(token, poolAddr))))
         if (!reserves) continue
         for (let j = 0; j < tokens.length; j++) {
           if (reserves[j] && reserves[j] > 0n) api.add(tokens[j], reserves[j].toString())

@@ -20,13 +20,17 @@ coreAssets = JSON.parse(JSON.stringify(coreAssets))
 
 const ibcChains = ['ibc', 'terra', 'terra2', 'crescent', 'osmosis', 'kujira', 'stargaze', 'juno', 'injective', 'cosmos', 'provenance', 'comdex', 'umee', 'orai', 'persistence', 'fxcore', 'neutron', 'quasar', 'chihuahua', 'sei', 'archway', 'migaloo', 'secret', 'aura', 'xpla', 'bostrom', 'joltify', 'nibiru',
   'kopi', 'elys', "pryzm", "mantra", 'agoric', 'band', 'axiome', 'allora',
-  'celestia', 'dydx', 'dungeon', 'carbon', 'milkyway', 'regen', 'sommelier', 'stride', 'prom', 'babylon', 'xion', 'zigchain',
-  'akash', 'fetchhub'
+  'celestia', 'dydx', 'dungeon', 'carbon', 'milkyway', 'regen', 'sommelier', 'stride', 'prom', 'babylon', 'xion', 'zigchain', 'thorchain',
+  'akash', 'fetchhub', 'initia', 'luxa',
 ]
-const caseSensitiveChains = [...ibcChains, ...svmChains, 'tezos', 'ton', 'algorand', 'aptos', 'near', 'bitcoin', 'waves', 'tron', 'litecoin', 'polkadot', 'ripple', 'elrond', 'cardano', 'stacks', 'sui', 'ergo', 'mvc', 'renec', 'doge', 'stellar', 'massa', 'aleo',
+const caseSensitiveChains = [...ibcChains, ...svmChains, 'canton', 'mina', 'decred', 'tezos', 'ton', 'algorand', 'aptos', 'near', 'bitcoin', 'waves', 'tron', 'litecoin', 'polkadot', 'ripple', 'elrond', 'cardano', 'stacks', 'sui', 'ergo', 'mvc', 'renec', 'doge', 'stellar', 'massa', 'aleo',
   'eclipse', 'acala', 'aelf', 'aeternity', 'alephium', 'bifrost', 'bittensor', 'verus', 'dash', 'qubic', 'constellation', 'supra',
-  'kaspa', 'bsv', 'arweave', 'pi',
+  'kaspa', 'bsv', 'arweave', 'pi', 'zcash', 'firo', 'handshake', 'flux', 'bitcoincash', 'gnoland', 'kusama', 'filecoin', 'neo3', 'ontology', 'proton',
 ]
+
+// DEPRECATED: Do NOT add new entries to fixBalancesTokens or transformTokens (for chain mappings or unpriced tokens).
+// If a token needs pricing, request it in the PR description if the token is listed on CoinGecko or has an on-chain 
+// pool with at least $30k liquidity (include chain, token address, and CoinGecko ID or pool link).
 
 const transformTokens = {
   // Sample Code
@@ -42,6 +46,12 @@ const ibcMappings = {
 }
 
 const fixBalancesTokens = {
+  // OmniCoin L1 (chain 88008): USDC arrives as an ICTT ERC20TokenRemote minted
+  // 1:1 against collateral on Avalanche; the coins service has no price for the
+  // bridged address on this chain.
+  xom: {
+    '0x81f4072fcca24d373ffcb34c248995dfc6c1219c': { coingeckoId: 'usd-coin', decimals: 6 },
+  },
   provenance: {
     'ueurc.figure.se': { coingeckoId: 'euro-coin', decimals: 6 },
     'pm.pool.asset.3hjz8rcr3pejdc3msntlvy': { coingeckoId: 'usd-coin', decimals: 0 },

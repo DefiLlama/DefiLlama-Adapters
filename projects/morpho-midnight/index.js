@@ -13,6 +13,45 @@ const config = {
     ],
     blacklistedMarketIds: [],
   },
+  ethereum: {
+    midnight: '0x471686c42792F93528B000beF54bC10E3aa2045f',
+    fromBlock: 25798183,
+    blacklistedTokens: [
+      // These vaults lend their underlying into Morpho Blue and post their shares as collateral to Midnight
+      '0x26c46acb48b46cc99ccb3cf6c365bdafa2556e80', // Tenor USD3/USDC Collateral Vault
+      '0x09409fa71bcfd3f433571dbeec0c0a9c19b0d30e', // Tenor wsrUSD/USDC Collateral Vault
+      '0xe3891d8ca7e00bc42157d9bb5797c88d9159aac6', // Tenor reUSD/USDC Collateral Vault
+      '0x226ecbf4755a5f81ed721e18c3fda11f004ea9e0', // Tenor siUSD/USDC Collateral Vault
+      '0x7579a75658a7a0b7d277296dfaeecf4018746091', // Tenor WETH/USDC Collateral Vault
+      '0xef6955d886fce26d87753da45192ea50f59dc91c', // Tenor strUSD/USDC Collateral Vault
+      '0xe1bdb88ee5dbace653ecd2123e8396bb5ba8adc5', // Tenor wstETH/WETH Collateral Vault
+    ],
+    blacklistedMarketIds: [],
+  },
+  arbitrum: {
+    midnight: '0xD2bBF921881c5BeF86D6181EaEd3da7c4661ccfE',
+    fromBlock: 523873663,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  arc: {
+    midnight: '0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0',
+    fromBlock: 20320779,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  robinhood: {
+    midnight: '0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632',
+    fromBlock: 65366296,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
+  tempo: {
+    midnight: '0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D',
+    fromBlock: 42413205,
+    blacklistedTokens: [],
+    blacklistedMarketIds: [],
+  },
 }
 
 const marketCreatedEvent = 'event MarketCreated((uint256 chainId,address midnight,address loanToken,(address token,uint256 lltv,uint256 liquidationCursor,address oracle)[] collateralParams,uint256 maturity,uint256 rcfThreshold,address enterGate,address liquidatorGate) market,bytes32 indexed id_)'
@@ -36,11 +75,19 @@ async function tvl(api) {
 async function borrowed(api) {
   const { midnight } = config[api.chain]
   const markets = await getMarkets(api)
-  const totalUnits = await api.multiCall({ abi: 'function totalUnits(bytes32) view returns (uint128)', target: midnight, calls: markets.map(m => ({ params: [m.id] })) })
-  markets.forEach((market, i) => api.add(market.loanToken, totalUnits[i]))
+  const calls = markets.map(m => ({ params: [m.id] }))
+  const [totalUnits, withdrawable] = await Promise.all([
+    api.multiCall({ abi: 'function totalUnits(bytes32) view returns (uint128)', target: midnight, calls }),
+    api.multiCall({ abi: 'function withdrawable(bytes32) view returns (uint128)', target: midnight, calls }),
+  ])
+  // totalUnits = outstanding debt + withdrawable (repaid, not yet withdrawn, already counted in tvl)
+  markets.forEach((market, i) => api.add(market.loanToken, BigInt(totalUnits[i]) - BigInt(withdrawable[i])))
 }
 
 module.exports = {
-  methodology: 'Every Midnight market is enumerated on-chain from MarketCreated events. TVL is the collateral held in the Midnight contract. Borrowed is outstanding debt read per-market from totalUnits.',
-  base: { tvl, borrowed },
+  methodology: 'Every Midnight market is enumerated on-chain from MarketCreated events. TVL is the collateral held in the Midnight contract. Borrowed is outstanding debt, read per market as totalUnits minus withdrawable (repaid assets not yet withdrawn by lenders, which stay in the contract and are already counted in TVL).',
 }
+
+Object.keys(config).forEach(chain => {
+  module.exports[chain] = { tvl, borrowed }
+})

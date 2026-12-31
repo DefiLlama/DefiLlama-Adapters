@@ -1,4 +1,8 @@
 const { sumTokens2 } = require('../helper/unwrapLPs')
+const { getCache, setCache } = require('../helper/cache')
+
+const CACHE_PROJECT = 'mint-club-v2'
+const TOKEN_BOND_ABI = 'function tokenBond(address) view returns (address, uint16, uint16, uint40, address reserveToken, uint256)'
 
 module.exports = {
   methodology: "Calculates the total collateral value of all the Mint.club V2 Bonding Curve protocols and staking pools.",
@@ -88,9 +92,38 @@ chains.forEach(chain => {
   const BOND_CONTRACT = V2_BOND_CONTRACTS[chain] ?? '0xc5a076cad94176c2996B32d8466Be1cE757FAa27'
   module.exports[chain] = {
     tvl: async (api) => {
-      const tokens = await api.fetchList({ lengthAbi: 'tokenCount', itemAbi: 'tokens', target: BOND_CONTRACT })
-      const rTokens = (await api.multiCall({ calls: tokens, itemAbi: 'tokens', target: BOND_CONTRACT, abi: 'function tokenBond(address) view returns (address,  uint16, uint16,  uint40,  address reserveToken, uint256)' })).map(i => i.reserveToken)
-      return sumTokens2({ api, owner: BOND_CONTRACT, tokens: rTokens, permitFailure: true, blacklistedTokens: ownTokens[chain] })
+      // `tokens(i)` is append-only (26k+ tokens on Base) and each token's reserveToken never changes,
+      // so we cache the discovered reserveTokens and only scan newly created indices.
+      const count = Number(await api.call({ abi: 'uint256:tokenCount', target: BOND_CONTRACT }))
+      const now = Math.floor(Date.now() / 1000)
+      const isCurrentRun = !api.timestamp || api.timestamp > now - 3600
+      const cache = isCurrentRun ? await getCache(CACHE_PROJECT, `${chain}-${BOND_CONTRACT.toLowerCase()}`) : {}
+      const cachedCount = Number.isInteger(cache.count) && cache.count <= count ? cache.count : 0
+      const reserveSet = new Set(Array.isArray(cache.reserveTokens) && cachedCount > 0 ? cache.reserveTokens : [])
+
+      if (count > cachedCount) {
+        const indices = Array.from({ length: count - cachedCount }, (_, i) => cachedCount + i)
+        const newTokens = await api.multiCall({ abi: 'function tokens(uint256) view returns (address)', target: BOND_CONTRACT, calls: indices, permitFailure: true })
+        const firstTokenMiss = newTokens.findIndex(t => !t)
+        const okTokens = firstTokenMiss === -1 ? newTokens : newTokens.slice(0, firstTokenMiss)
+        const bonds = await api.multiCall({ calls: okTokens, target: BOND_CONTRACT, abi: TOKEN_BOND_ABI, permitFailure: true })
+        let advanced = 0
+        for (let i = 0; i < bonds.length; i++) {
+          if (!bonds[i]?.reserveToken) break
+          reserveSet.add(bonds[i].reserveToken.toLowerCase())
+          advanced++
+        }
+        // also include any reserve tokens returned after a failed gap for this run without advancing past the gap
+        bonds.slice(advanced).forEach(b => { if (b?.reserveToken) reserveSet.add(b.reserveToken.toLowerCase()) })
+        if (isCurrentRun && advanced > 0) {
+          await setCache(CACHE_PROJECT, `${chain}-${BOND_CONTRACT.toLowerCase()}`, {
+            count: cachedCount + advanced,
+            reserveTokens: [...reserveSet],
+          })
+        }
+      }
+
+      return sumTokens2({ api, owner: BOND_CONTRACT, tokens: [...reserveSet], permitFailure: true, blacklistedTokens: ownTokens[chain] })
     }
   }
   

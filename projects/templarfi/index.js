@@ -1,3 +1,4 @@
+const ADDRESSES = require('../helper/coreAssets.json')
 const { default: BigNumber } = require('bignumber.js')
 const { call, sumSingleBalance } = require('../helper/chain/near')
 
@@ -49,6 +50,9 @@ const CONTRACTS_TO_SKIP = new Set([
   'proxy-oracle-ixlmdejtrsy-ixlmusdc-1.v1.tmplr.near',
   'proxy-gov-ixlmdejtrsy-ixlmusdc-1.v1.tmplr.near',
 ]);
+
+// every new market ships with a gov proxy and an oracle proxy under these prefixes; none of them are markets
+const NON_MARKET_PREFIXES = ['proxy-gov-', 'proxy-oracle-']
 
 const FAST_FAIL_PATTERNS = ['does not exist', 'Buffer', 'Received undefined']
 
@@ -104,7 +108,7 @@ function detectCrossChainToken(tokenId) {
   // FXRP reaches Ethereum through a lock-and-mint bridge from Flare, so the
   // underlying liquidity stays locked on Flare and is attributed there
   if (tokenId === 'eth-0xce6170ea245dc8d1f275a710a062b70f125f0110.omft.near') {
-    return { chain: 'flare', token: 'flare:0xad552a648c74d49e10027ab8a618a3ad4901c5be' }
+    return { chain: 'flare', token: 'flare:' + ADDRESSES.flare.FXRP }
   }
 
   // Ethereum tokens via omnichain bridge
@@ -302,7 +306,7 @@ async function fetchDeploymentsFromContract(registryContract) {
   }
 
   return deployments.filter(deployment => {
-    if (CONTRACTS_TO_SKIP.has(deployment)) {
+    if (CONTRACTS_TO_SKIP.has(deployment) || NON_MARKET_PREFIXES.some(p => deployment.startsWith(p))) {
       console.log(`Skipping known non-market contract: ${deployment}`)
       return false
     }
@@ -435,7 +439,7 @@ const SUPPORTED_CHAINS = ['near', 'stellar', 'ethereum', 'bitcoin', 'zcash', 'so
 
 module.exports = {
   methodology: 'TVL is calculated by summing the net borrow asset liquidity (deposits minus outstanding loans) and full collateral deposits for each market deployment. Assets are attributed to their origin chain (Stellar, Ethereum, Flare, Bitcoin).',
-  start: 1754902109,
+  start: '2025-08-11',
 }
 
 SUPPORTED_CHAINS.forEach(chain => {

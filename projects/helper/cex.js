@@ -4,6 +4,7 @@ const { sumTokensExport } = require('../helper/sumTokens')
 const sdk = require('@defillama/sdk')
 const { getCEXTokensOnBinanceOnChain } = require('./utils/cex')
 const { svmChainsSet } = require('./svmChainConfig')
+const { addHypercoreBalances } = require('./chain/hyperliquid')
 
 const defaultTokens = {
   ethereum: [
@@ -53,7 +54,7 @@ const defaultTokens = {
     '0x11eef04c884e24d9b7b4760e7476d06ddf797f36', //MX TOKEN, mecx exchange token
     '0xa4be4cDC552891a6702E1aE9645EF445179a4463', //FON
     '0x356A5160F2B34BC8d88FB084745465eBBbed0174', //invi
-    '0x9813037ee2218799597d83D4a5B6F3b6778218d9', //bone
+    ADDRESSES.ethereum.BONE, //bone
     '0xf3b9569F82B18aEf890De263B84189bd33EBe452',//caw
     // '0x04abeda201850ac0124161f037efd70c74ddc74c',//nest -- old token, hacked
     '0x9d71CE49ab8A0E6D2a1e7BFB89374C9392FD6804',//nvir
@@ -100,6 +101,7 @@ const defaultTokens = {
     '0x1ffEFD8036409Cb6d652bd610DE465933b226917', //ever
     '0xaaa9214f675316182eaa21c85f0ca99160cc3aaa', //QANX
     ADDRESSES.ethereum.SNX, //SNX
+    '0x96f6ef951840721adbf46ac996b59e0235cb985c', //  USDY
     '0xe76c5b78f93909d34404e9eb4c1f19e7582a5de1', //H (Humanity Protocol)
     ADDRESSES.ethereum.ETHFI, //ETHFI (ether.fi)
     '0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f', //GHO (Aave stablecoin)
@@ -139,6 +141,11 @@ const defaultTokens = {
     '0x8de39b057cc6522230ab19c0205080a8663331ef', // WOJAK
     '0xa3ee21c306a700e682abcdfe9baa6a08f3820419', // CTC
     '0xba47214edd2bb43099611b208f75e4b42fdcfedc', // GOOGLON
+    '0x8ed97a637a790be1feff5e888d43629dc05408f6', // NPC
+    '0xaa7a9ca87d3694b5755f213b5d04094b8d0f0a6f', // TRAC
+    '0xeD35af169aF46a02eE13b9d79Eb57d6D68C1749e', // OMI
+    '0xb0076de78dc50581770bba1d211ddc0ad4f2a241', // EDGEX
+    '0x66761fa41377003622aee3c7675fc7b5c1c2fac5', // CPOOL
   ],
   tron: [
     nullAddress,
@@ -150,7 +157,7 @@ const defaultTokens = {
     'TUPM7K8REVzD2UdV4R5fe5M8XbnR2DdoJ6', // HTX
     'TPFqcBAaaUMCSVRCqPaQ9QnzKhmuoLR6Rc', //USD1
     'TXDk8mbtRbXeYuMNS83CfKPaYYT8XWv9Hz', //USDD
-    'TAFjULxiVgT4qWk6UZwjqwZXTSaGaqnVp4', // BTT
+    ADDRESSES.tron.BTT, // BTT
     'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7', // WIN
     'TFczxzPhnThNSqr5by8tvxsdCFRRz6cPNq', // NFT
   ],
@@ -163,7 +170,7 @@ const defaultTokens = {
     ADDRESSES.polygon.WBTC, //WBTC
     ADDRESSES.polygon.USDC, //USDC
     ADDRESSES.polygon.DAI, //DAI
-    '0x2AB0e9e4eE70FFf1fB9D67031E44F6410170d00e', //xen
+    ADDRESSES.ethpow.vvXEN, //xen
     '0x0169ec1f8f639b32eec6d923e24c2a2ff45b9dd6', //ALGB
     '0xd0258a3fd00f38aa8090dfee343f10a9d4d30d3f', //voxel
     '0xa3f751662e282e83ec3cbc387d225ca56dd63d3a', //APEPE (Ape Pepe)
@@ -171,6 +178,10 @@ const defaultTokens = {
     '0x7bebd226154e865954a87650faefa8f485d36081', // ZIG
   ],
   algorand: [],
+  cardano: [
+    nullAddress, // ADA
+    '279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f534e454b', // SNEK
+  ],
   solana: [
     ADDRESSES.solana.USDC, // USDC
     ADDRESSES.solana.USDT, // USDT
@@ -190,6 +201,7 @@ const defaultTokens = {
     'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof', //RENDER
     'Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk', //USELESS
     '4eDf52YYzL6i6gbZ6FXqrLUPXbtP61f1gPSFM66M4XHe', //SOON
+    'HNg5PYJmtqcmzXrv6S9zP1CDKk5BgDuyFBxbvNApump', //ALCH
   ],
   bsc: [
     nullAddress,
@@ -249,11 +261,44 @@ const defaultTokens = {
     '0xc07e1300dc138601fa6b0b59f8d0fa477e690589', // Q
     '0x9558a9254890b2a8b057a789f413631b9084f4a3', // AIN
     '0x55ad16bd573b3365f43a9daeb0cc66a73821b4a5', // AIOT
+    '0xd69a4b260ef021ccd4e1c5f5a4fb522b032ce831', // MCAT
+    '0x10d4183389e99233db3cc981c43443ebd28ebd5e', // DGAI
+    '0x3d4f0513e8a29669b960f9dbca61861548a9a760', // BANANAS
+    '0x444045b0ee1ee319a660a5e3d604ca0ffa35acaa', // BTW
+    '0x570a5d26f7765ecb712c0924e4de545b89fd43df', // SOL
+    "0x3ee2200efb3400fabb9aacf31297cbdd1d435d47", // ADA
+    "0xba2ae424d960c26247dd6c32edc70b295c744c43", // DOGE
+    "0xF8A0BF9cF54Bb92F17374d9e9A321E6a111a51bD", // LINK
+    "0x7083609fce4d1d8dc0c979aab8c869ea2c873402", // DOT
+    "0x2859e4544c4bb03966803b044a93563bd2d0dd4d", // SHIB
+    "0x4338665cbb7b2485a8855a139b75d5e34ab0db94", // LTC
+    "0x1d2f0da169ceb9fc7b3144628db156f3f6c60dbe", // XRP
+    "0xa2b726b1145a4773f68593cf171187d8ebe4d495", // INJ
+    "0x1fa4a73a3f0133f0025378af00236f3abdee5d63", // NEAR
+    "0x6FDcdfef7c496407cCb0cEC90f9C5Aaa1Cc8D888", // VET
+    "0xfb6115445Bff7b52FeB98650C87f44907E58f802", // AAVE
+    "0x62d0a8458ed7719fdaf978fe5929c6d342b0bfce", // BEAM
+    ADDRESSES.bsc.CAKE, // CAKE
+    "0x0D8Ce2A99Bb6e3B7Db580eD848240e4a0F9aE153", // FIL
+    "0x43C934A845205F0b514417d757d7235B8f53f1B9", // XLM
+    "0x1Ba42e5193dfA8B03D15dd1B86a3113bbBEF8Eeb", // ZEC
+    "0x000Ae314E2A2172a039B26378814C252734f556A", // ASTER
+    "0x9d10a1ec41Fe7878429BB457e31F9b050D38c633", // BDX
+    "0xc69b16cf18cea1e5d0bb6a1a9db802097790ddd2", // CNPY
+    "0x277add739c6e0477616948357af9e79fe1ec9b80", // AEON
+
   ],
   eos: [
     ["eosio.token", "EOS", "eos"],
     ["tethertether", "USDT", "tether"],
     ["core.vaulta", "A", "vaulta"],
+  ],
+  citrea: [
+    nullAddress,
+    '0x547afd93b9c47d552059feb556909e017f8a9b25',  // CTR
+  ],
+  radixdlt: [
+    ADDRESSES.radixdlt.XRD,
   ],
   arbitrum: [
     nullAddress,
@@ -261,7 +306,7 @@ const defaultTokens = {
     ADDRESSES.arbitrum.USDT, // USDT
     ADDRESSES.arbitrum.DAI, // DAI
     '0x09e18590e8f76b6cf471b3cd75fe1a1a9d2b2c2b', //aidoge
-    '0x088cd8f5ef3652623c22d48b1605dcfe860cd704', //vela
+    // '0x088cd8f5ef3652623c22d48b1605dcfe860cd704', //vela
     ADDRESSES.arbitrum.LPT, //lpt
     '0x51fc0f6660482ea73330e414efd7808811a57fa2', //premia
     '0x25d887ce7a35172c62febfd67a1856f20faebb00', //pepe
@@ -281,6 +326,17 @@ const defaultTokens = {
     '0x22af33fe49fd1fa80c7149773dde5890d3c76f3b', // BNKR
     '0x16ee7ecac70d1028e7712751e2ee6ba808a7dd92', // FUN
     '0xe0cd4cacddcbf4f36e845407ce53e87717b6601d', // ICNT
+    '0xed6e000def95780fb89734c07ee2ce9f6dcaf110', // EDGE
+    '0xfb31f85a8367210b2e4ed2360d2da9dc2d2ccc95', // EDEL
+    '0xc0634090F2Fe6c6d75e61Be2b949464aBB498973', // KEETA
+    '0x11030f79109269d796fd0fb956d6244e502757f7', // CTR
+    '0xb095274743941e953c746f9c228da9c18bb6ec29', // LAPTOP
+    '0x5ab3d4c385b400f3abb49e80de2faf6a88a7b691', // FLOCK
+  ],
+  arc: [
+    nullAddress,
+    ADDRESSES.arc.USDC,
+    ADDRESSES.arc.cirBTC,
   ],
   avax: [
     nullAddress,
@@ -290,13 +346,20 @@ const defaultTokens = {
     '0xabc9547b534519ff73921b1fba6e672b5f58d083', // WOO
     ADDRESSES.avax.USDC_e, //USDC.e
   ],
+  morph: [
+    nullAddress,
+    ...Object.values(ADDRESSES.morph),
+    '0x389C08Bc23A7317000a1FD76c7c5B0cb0b4640b5', // BGB
+  ],
   near: [
     'usdt.tether-token.near',
+    '17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1', // USDC (native)
   ],
   optimism: [
     nullAddress,
     ADDRESSES.optimism.OP, //OP
     ADDRESSES.optimism.USDT,  //USDT
+    '0x01bFF41798a0BcF287b996046Ca68b395DbC1071', // USDT0
     ADDRESSES.optimism.USDC,  //USDC
     ADDRESSES.optimism.DAI, // DAI
     '0x217d47011b23bb961eb6d93ca9945b7501a5bb11' //thales
@@ -334,7 +397,7 @@ const defaultTokens = {
     ADDRESSES.cronos.USDC,
     ADDRESSES.cronos.USDT,
     ADDRESSES.cronos.WBTC,
-    "0xe44fd7fcb2b1581822d0c862b68222998a0c299a" //weth
+    ADDRESSES.cronos.weth //weth
   ],
   ton: [
     nullAddress,
@@ -342,10 +405,10 @@ const defaultTokens = {
     ADDRESSES.ton.TON_1,
     ADDRESSES.ton.TON_2,
     ADDRESSES.ton.TON_3,
-    'EQAIb6KmdfdDR7CN1GBqVJuP25iCnLKCvBlJ07Evuu2dzP5f', // USDe
-    'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS', // DOGS
-    'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT', // NOT
-    'EQD-cvR0Nz6XAyRBvbhz-abTrRC6sI5tvHvvpeQraV9UAAD7', // CATI
+    ADDRESSES.ton.USDe, // USDe
+    ADDRESSES.ton.DOGS, // DOGS
+    ADDRESSES.ton.NOT, // NOT
+    ADDRESSES.ton.CATI, // CATI
   ],
   sui: [
     '0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI', // SUI
@@ -353,12 +416,12 @@ const defaultTokens = {
     '0x76a49ebaf991fa2d4cb6a352af14425d453fe2ba6802b5ed2361b227150b6689::take::TAKE', // TAKE
     '0xee962a61432231c2ede6946515beb02290cb516ad087bb06a731e922b2a5f57a::us::US', // US
     '0x9f854b3ad20f8161ec0886f15f4a1752bf75d22261556f14cc8d3a1c5d50e529::magma::MAGMA', // MAGMA
-    '0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP', // DEEP
+    ADDRESSES.sui.DEEP, // DEEP
     '0x06864a6f921804860930db6ddbe2e16acdf8504495ea7481637a1c8b9a8fe54b::cetus::CETUS', // CETUS
     '0x35169bc93e1fddfcf3a82a9eae726d349689ed59e4b065369af8789fe59f8608::mmt::MMT', // MMT
     '0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE', // BLUE
-    '0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL', // WAL
-    '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC', // USDC
+    ADDRESSES.sui.WAL, // WAL
+    ADDRESSES.sui.USDC_CIRCLE, // USDC
     '0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA', // IKA
     '0x8993129d72e733985f7f1a00396cbd055bad6f817fee36576ce483c8bbb8b87b::sudeng::SUDENG', // HIPPO
     '0x4c981f3ff786cdb9e514da897ab8a953647dae2ace9679e8358eec1e3e8871ac::dmc::DMC', // DMC
@@ -379,6 +442,7 @@ const defaultTokens = {
     ADDRESSES.aptos.USDC,
     ADDRESSES.aptos.USDT,
     ADDRESSES.aptos.USDt,
+    ADDRESSES.aptos.USDC_3,
     '0xee962a61432231c2ede6946515beb02290cb516ad087bb06a731e922b2a5f57a::us::US', // US
     ADDRESSES.aptos.USD1, // USD1
     '0x2a8227993a4e38537a57caefe5e7e9a51327bf6cd732c1f56648f26f68304ebc', // KGEN
@@ -418,6 +482,7 @@ const defaultTokens = {
     nullAddress,
     ADDRESSES.plasma.USDT0,
     ADDRESSES.plasma.WXPL,
+    '0x1b64b9025eeBB9A6239575dF9Ea4b9Ac46D4d193', // XAUt0
   ],
   wc: [
     nullAddress,
@@ -449,11 +514,11 @@ const defaultTokens = {
   ],
   taiko: [
     nullAddress,
-    '0xA9d23408b9bA935c230493c40C73824Df71A0975', // TAIKO
+    ADDRESSES.taiko.TAIKO, // TAIKO
   ],
   megaeth: [
     nullAddress,
-    '0x28b7e77f82b25b95953825f1e3ea0e36c1c29861', // MEGA
+    ADDRESSES.megaeth.MEGA, // MEGA
   ],
   stable: [
     nullAddress,
@@ -470,6 +535,12 @@ const defaultTokens = {
     ADDRESSES.stable.USDT0, //USD₮0
     '0x87b4a8176B3Df6b71e26CC095edcAf4Db07506B4', //PAYPAL USD
   ],
+  robinhood: [
+    nullAddress,
+    ADDRESSES.robinhood.PONS, // PONS
+    ADDRESSES.robinhood.CASHCAT, // CASHCAT
+    ADDRESSES.robinhood.USDG, // USDG
+  ],
 }
 
 function cexExports(config) {
@@ -482,7 +553,7 @@ function cexExports(config) {
       : (config.bitcoin && typeof config.bitcoin.key === 'string' ? config.bitcoin.key : undefined)
     if (btcKey) {
       const { getBTCExport } = require('./bitcoin-book/index.js')
-      btcExport = getBTCExport(btcKey)
+      btcExport = getBTCExport(btcKey, { skipCache: true })
       config = { ...config }
       delete config.bitcoin
     }
@@ -494,7 +565,7 @@ function cexExports(config) {
   }
   if (btcExport) exportObj.bitcoin = { tvl: btcExport }
   chains.forEach(chain => {
-    let { tokensAndOwners, owners, tokens, blacklistedTokens, fungibleAssets } = config[chain]
+    let { tokensAndOwners, owners, tokens, blacklistedTokens = [], fungibleAssets, ownTokens = [], ...rest } = config[chain]
 
     if (!tokensAndOwners && !tokens && chain !== 'solana') {
       tokens = defaultTokens[chain]
@@ -504,7 +575,7 @@ function cexExports(config) {
       }
     }
 
-    const options = { ...config[chain], owners, tokens, chain, blacklistedTokens }
+    const options = { ...rest, tokensAndOwners, owners, tokens, chain, blacklistedTokens: [...ownTokens, ...blacklistedTokens] }
     if (svmChainsSet.has(chain)) options.solOwners = owners // count native balances on all SVM chains
     if (chain === 'solana') {
       if (!options.blacklistedTokens) options.blacklistedTokens = []
@@ -513,19 +584,40 @@ function cexExports(config) {
     }
     if (chain === 'ton') options.onlyWhitelistedTokens = true
     if (chain === 'aptos' && Array.isArray(fungibleAssets)) options.fungibleAssets = fungibleAssets
-    exportObj[chain] = { tvl: async (api) => {
-      // supports dynamic owners lists passed as a function
-      const owners = typeof options.owners === 'function' ? await options.owners(api) : options.owners
-      let tokens = options.tokens
-      const binanceTokensOnChain = await getCEXTokensOnBinanceOnChain(chain)
-      if (binanceTokensOnChain.length) {
-        console.log(`Adding ${binanceTokensOnChain.length} Binance tokens on ${chain} to the token list.`)
-        tokens = [...(options.tokens ?? []), ...binanceTokensOnChain]
+    exportObj[chain] = {
+      tvl: async (api) => {
+        // supports dynamic owners lists passed as a function
+        const owners = typeof options.owners === 'function' ? await options.owners(api) : options.owners
+        let tokens = options.tokens
+        const binanceTokensOnChain = await getCEXTokensOnBinanceOnChain(chain)
+        if (binanceTokensOnChain.length) {
+          console.log(`Adding ${binanceTokensOnChain.length} Binance tokens on ${chain} to the token list.`)
+          tokens = [...(options.tokens ?? []), ...binanceTokensOnChain]
+        }
+        // while filling historical data, some tokens may not exist on the chain yet, so we permit failure
+        // not on tron: its rpc rejects whole batches (cpu timeout / rate limit) and permitFailure would turn that into zero balances
+        const runtimeOptions = { ...options, owners, tokens, permitFailure: chain !== 'tron' }
+        // every owner is checked against every token (~70 defaults + ~400 Binance listed ones on ethereum), so a leg
+        // with a few hundred owners is 100k-200k balanceOf calls: 1000 a request instead of the default 300
+        if (chain === 'ethereum') runtimeOptions.multiCallChunkSize = 1000
+        if (chain === 'bitcoin') runtimeOptions.skipCache = true
+        if (chain === 'solana') runtimeOptions.solOwners = owners
+        // hyperliquid owners hold funds both on HyperEVM (summed above) and on HyperCore
+        // (spot + perp margin), which no on-chain lookup sees
+        if (chain === 'hyperliquid')
+          await addHypercoreBalances({ api, owners, blacklistedTokens: options.blacklistedTokens })
+
+        return sumTokensExport(runtimeOptions)(api)
       }
-      const runtimeOptions = { ...options, owners, tokens }
-      if (chain === 'solana') runtimeOptions.solOwners = owners
-      return sumTokensExport(runtimeOptions)(api)
-    } }
+    }
+
+    if (ownTokens.length > 0) {
+      exportObj[chain].ownTokens = async (api) => {
+        let owners = typeof options.owners === 'function' ? await options.owners(api) : options.owners
+        if (!owners) owners = [...new Set(tokensAndOwners.map(([, owner]) => owner))]
+        return sumTokensExport({ chain, owners, tokens: ownTokens, permitFailure: chain !== 'tron' })(api)
+      }
+    }
   })
   if (config.bep2) {
     exportObj.bsc = exportObj.bsc ?? { tvl: () => ({}) }

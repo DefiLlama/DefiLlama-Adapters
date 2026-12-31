@@ -4,14 +4,23 @@ const { sumTokens } = require('./helper/sumTokens');
 const { sumTokens2 } = require('./helper/unwrapLPs');
 const sdk = require('@defillama/sdk');
 
-let ret;
+let lockAddressPromise;
 async function getLockAddress() {
   // This is an api which could get wanchain bridge's lockAddress, balance, tvl and price;
   // The information is updated every 1 hour.
-  if (!ret) {
-    ret = await get("https://bridge-api.wanchain.org/api/tvl");
+  if (!lockAddressPromise) {
+    lockAddressPromise = get("https://bridge-api.wanchain.org/api/tvl").catch((e) => {
+      lockAddressPromise = undefined;
+      throw e;
+    });
   }
-  return ret.data.address;
+  const res = await lockAddressPromise;
+  const addresses = res?.data?.address;
+  if (!addresses || typeof addresses !== "object" || Array.isArray(addresses) || !Object.keys(addresses).length) {
+    lockAddressPromise = undefined;
+    throw new Error("Wan Bridge API returned no lock addresses");
+  }
+  return addresses;
 }
 
 const chainsMap = {
@@ -63,6 +72,13 @@ const lockAddress = {
 Object.keys(lockAddress).map((chain) => {
   module.exports[chain] = {
     tvl: async (api) => {
+      // skip problematic chains
+      const problematicChains = ['clover', 'noble'];
+      if (problematicChains.includes(chain)) {
+        // console.log(`Skipping problematic chain: ${chain}`);
+        return {};
+      }
+
       if (!lockAddress[chain]) {
         let ret = await getLockAddress();
         if (chainsMap[chain]) {
@@ -72,21 +88,14 @@ Object.keys(lockAddress).map((chain) => {
         }
 
         if (!lockAddress[chain]) {
-          // console.log(`lockAddress[${chain}] is not found`);
-          return {}
+          lockAddressPromise = undefined;
+          throw new Error(`Wan Bridge lock address for ${chain} is missing`);
         }
       }
       
       // if chain is nonEVM, use sumTokens2
       const nonEVMChains = ['bitcoin', 'litecoin', 'doge', 'ripple', 'cardano', 'solana', 'tron'];
       const isEVMChain = !nonEVMChains.includes(chain);
-      
-      // skip problematic chains
-      const problematicChains = ['clover', 'noble'];
-      if (problematicChains.includes(chain)) {
-        // console.log(`Skipping problematic chain: ${chain}`);
-        return {};
-      }
       
       if (isEVMChain) {
         // if chain is EVM, use sumTokens2

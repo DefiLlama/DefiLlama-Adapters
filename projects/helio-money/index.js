@@ -1,6 +1,9 @@
 const { getConfig } = require("../helper/cache");
 const { staking } = require("../helper/staking");
 
+// slisBNB staked for Binance Launchpool, counted in lista-launchpool-staking
+const SLISBNB_PROVIDER = "0xfD31e1C5e5571f8E7FE318f80888C1e6da97819b".toLowerCase();
+
 const lisLPs = [
   "0xe8f4644637f127aFf11F9492F41269eB5e8b8dD2", // Lista LP Stable-LP
   "0xFf5ed1E64aCA62c822B178FFa5C36B40c112Eb00", // Lista LP aSnBNB-WBNB
@@ -29,11 +32,12 @@ module.exports = {
   methodology: "The TVL is calculated by summing the values of tokens held in the specified vault addresses",
   hallmarks: [
     ['2022-12-02', "aBNBc exploit"],
+    ['2026-10-01', "CDP sunset announced, migrate to Lista Lending or unwind by Oct 31"],
   ],
   bsc: {
     tvl: async (api) => {
       const { data: tokensAndOwners } = await getConfig('helio/vaults', 'https://api.lista.org/api/defiLlama/cdp-vault-list');
-      return api.sumTokens({ tokensAndOwners })
+      return api.sumTokens({ tokensAndOwners: tokensAndOwners.filter(([, owner]) => owner.toLowerCase() !== SLISBNB_PROVIDER) })
     },
     pool2,
     staking: staking('0xd0C380D31DB43CD291E2bbE2Da2fD6dc877b87b3', '0xFceB31A79F71AC9CBDCF853519c1b12D379EdC46')

@@ -59,7 +59,7 @@ let allControllers = {
 let yieldMarkets = {
   ethereum: [
     "0x02285AcaafEB533e03A7306C55EC031297df9224", // dDAI
-    "0x109917F7C3b6174096f9E1744e41ac073b3E1F72", // dUSDx
+    // "0x109917F7C3b6174096f9E1744e41ac073b3E1F72", // dUSDx: retired USDx pool no longer supports getInterestByXToken
     "0x16c9cF62d8daC4a38FB50Ae5fa5d51E9170F3179", // dUSDC
     "0x868277d475E0e475E38EC5CdA2d9C83B5E1D9fc8" // dUSDT
   ],
@@ -156,8 +156,10 @@ async function getTVLOfdToken(api) {
   let dTokens = yieldMarkets[api.chain];
   if (!dTokens) return;
   const uTokens = await api.multiCall({ abi: 'address:token', calls: dTokens })
-  const bals = await api.multiCall({ abi: 'uint256:getTotalBalance', calls: dTokens })
-  api.add(uTokens, bals)
+  const bals = await api.multiCall({ abi: 'uint256:getTotalBalance', calls: dTokens, permitFailure: true })
+  uTokens.forEach((token, i) => {
+    if (bals[i] != null) api.add(token, bals[i])
+  })
 }
 
 function getTVLByChain(chain) {
@@ -167,7 +169,7 @@ function getTVLByChain(chain) {
       await api.sumTokens({ ownerTokens })
     }
 
-    await getTVLOfdToken(api);
+    // await getTVLOfdToken(api);
     return api.getBalances()
   }
 }

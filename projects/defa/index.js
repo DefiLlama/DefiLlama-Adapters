@@ -45,15 +45,20 @@ async function zigchainTvl(api) {
 }
 
 // ============================================================
-// Starknet — Cairo TVL Logger (get_active_tvl)
-// Queries the on-chain Logger contract via Starknet RPC.
-// The contract returns active liquidity in DeFa starknet contracts denominated in USD
-// with 6 decimal places.
+// Starknet — Cairo TVL Loggers (get_active_tvl)
+// Queries the on-chain Logger contracts via Starknet RPC.
+// The contracts return active liquidity in DeFa starknet contracts denominated in
+// USD with 6 decimal places.
 // ============================================================
 
-// TVL logger (get_active_tvl, get_tvl_snapshot). Verified 2026-07-03:
-// get_active_tvl returns ~$224,994 of active TVL on mainnet.
-const STARKNET_TVL_CONTRACT = "0x0595a45952ef488d49342cd4fdf062482ab51c0718fcd8c11ff6614034b0939d";
+// TVL loggers (get_active_tvl, get_tvl_snapshot). Same contract class, one per
+// product line, each reporting active liquidity in USD with 6 decimals:
+//   [0] invoice-backed credit pools
+//   [1] STRK-20 privacy stack
+const STARKNET_TVL_CONTRACTS = [
+  "0x0595a45952ef488d49342cd4fdf062482ab51c0718fcd8c11ff6614034b0939d",
+  "0x07ed00c528379652e6790d1b9fa2b65ee1e0004dfdfd9d6b90fb2937f9e5fc9b",
+];
 
 const getActiveTvlAbi = {
   name: "get_active_tvl",
@@ -64,10 +69,17 @@ const getActiveTvlAbi = {
 };
 
 async function starknetTvl(api) {
-  const activeTvl = await call({ target: STARKNET_TVL_CONTRACT, abi: getActiveTvlAbi });
+  const results = await Promise.all(
+    STARKNET_TVL_CONTRACTS.map((target) => call({ target, abi: getActiveTvlAbi }))
+  );
 
-  const starknetValue = Number(activeTvl) / 1e6;
-  if (!Number.isFinite(starknetValue) || starknetValue <= 0) throw new Error("Starknet TVL is invalid");
+  let starknetValue = 0;
+  results.forEach((activeTvl, i) => {
+    const value = Number(activeTvl) / 1e6;
+    if (!Number.isFinite(value) || value <= 0)
+      throw new Error(`Starknet TVL is invalid for ${STARKNET_TVL_CONTRACTS[i]}`);
+    starknetValue += value;
+  });
 
   api.addCGToken("usd-coin", starknetValue);
   return api.getBalances();

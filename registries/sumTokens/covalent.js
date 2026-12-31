@@ -42,12 +42,17 @@ module.exports = {
     },
   },
   "arbitrum": {
+    "methodology": "Counts ETH held by the Arbitrum One Bridge and every ERC-20 held by the L1 gateway escrows registered in the L1GatewayRouter: the standard ERC20 gateway, the generic custom gateway, and the token-specific custom-gateway escrows (Sky, Lido wstETH, Graph, Livepeer). Token lists are auto-discovered per escrow.",
+    "start": "2021-05-28",
     "ethereum": {
       "owners": [
         "0xa3A7B6F88361F48403514059F1F16C8E78d60EeC",
         "0x8315177aB297bA92A06054cE80a67Ed4DBd7ed3a",
         "0xcEe284F754E854890e311e3280b767F80797180d",
-        "0xA10c7CE4b876998858b1a9E12b10092229539400"
+        "0xA10c7CE4b876998858b1a9E12b10092229539400", // Sky L1 escrow (DAI + USDS/sUSDS gateways)
+        "0x0F25c1DC2a9922304f2eac71DCa9B07E310e8E5a", // Lido wstETH L1 gateway (self-custodies)
+        "0x36aFF7001294daE4C2ED4fDEfC478a00De77F090", // Graph GRT escrow (L1GraphTokenGateway.escrow())
+        "0x6A23F4940BD5BA117Da261f98aae51A8BFfa210A"  // Livepeer LPT escrow (L1LPTGateway.l1LPTEscrow())
       ],
       "fetchCoValentTokens": true,
       "permitFailure": true
@@ -68,10 +73,28 @@ module.exports = {
     },
   },
   "base": {
+    "methodology": "Counts assets escrowed on Ethereum for Base's canonical bridge: ETH in the OptimismPortal, ERC-20s in the L1StandardBridge, and the custom Lido wstETH and Sky USDS/sUSDS escrows.",
     "ethereum": {
       "owners": [
         "0x3154Cf16ccdb4C6d922629664174b904d80F2C35",
-        "0x49048044D57e1C92A77f79988d21Fa8fAF74E97e"
+        "0x49048044D57e1C92A77f79988d21Fa8fAF74E97e",
+        "0x9de443AdC5A411E83F1878Ef24C3F52C61571e72", // Lido wstETH L1 bridge/escrow for Base
+        "0x7F311a4D48377030bD810395f4CCfC03bdbe9Ef3"  // Sky SkyLink BASE_ESCROW (USDS, sUSDS)
+      ],
+      "fetchCoValentTokens": true
+    },
+  },
+  "blast-bridge": {
+    "hallmarks": [
+      ['2026-10-02', 'Blast L2 shutdown announced, bridge withdrawals until Oct 26'],
+    ],
+    "ethereum": {
+      "owners": [
+        "0xa230285d5683C74935aD14c446e137c8c8828438",
+        "0x98078db053902644191f93988341E31289E1C8FE",
+        "0x5F6AE08B8AeB7078cf2F96AFb089D7c9f51DA47d",
+        "0x9D31771458B421C7EA8A06CB8D12663E91617869", // BlastExit, shutdown merkle claim contract funded by the Blast admin Safe on 2026-10-31
+        "0x23eA8c6ACEb5673BBd712137cE2Aa33db36CB513"  // BlastExit2, second claim contract funded by the same Safe on 2026-11-03
       ],
       "fetchCoValentTokens": true
     },
@@ -152,7 +175,8 @@ module.exports = {
         "0x3F6cE1b36e5120BBc59D0cFe8A5aC8b6464ac1f7",
         "0x091dF5E1284E49fA682407096aD34cfD42B95B72",
         "0x450D55a4B4136805B0e5A6BB59377c71FC4FaCBb",
-        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E"
+        "0x8AdeE124447435fE03e3CD24dF3f4cAE32E65a3E",
+        "0xbFbE28646a1d7847be1b79fBcF0222dD5402b688"
       ],
       "fetchCoValentTokens": true
     },
@@ -184,7 +208,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xbaedb5b6da67f96b4125f17dd92f618696494bd3",
-        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9"
+        "0x14ea6add7fa61001bd2e38100bfdf2cd710e44d9",
+        "0x25652862217d243D6F4418845D884399F73374cF"
       ],
       "fetchCoValentTokens": true
     },
@@ -259,7 +284,7 @@ module.exports = {
     "flare": {
       "tokensAndOwners": [
         [
-          "0x12e605bc104e93B45e1aD99F9e555f659051c2BB",
+          ADDRESSES.flare.sFLR,
           "0x19831cfB53A0dbeAD9866C43557C1D48DfF76567"
         ],
         [
@@ -409,10 +434,34 @@ module.exports = {
       ]
     },
   },
-  "immutable-zkevm": {
-    "ethereum": {
-      "owner": "0xBa5E35E26Ae59c7aea6F029B68c6460De2d13eB6",
+  "horizen-bridge": {
+    // Horizen is an OP Stack L3 (Caldera) settling to Base. https://docs.horizen.io/horizen-chain/bridging/how-bridging-works
+    "methodology": "Counts assets escrowed on Base for Horizen's canonical bridge: ETH in the OptimismPortal and ERC-20s in the L1StandardBridge. ZEN, USDC and cbBTC reach Horizen through Stargate and are not included.",
+    "start": "2025-11-17", // first deposit through the OptimismPortal
+    "base": {
+      "owners": [
+        "0xf4a6cc4171fda694439f856d912777aa6ab05369", // L1StandardBridge
+        "0x78e794d10a355468A0e7A14AA1a9F9A253D78784"  // OptimismPortal2, L1StandardBridge.messenger().portal()
+      ],
       "fetchCoValentTokens": true
+    },
+  },
+  "immutable-zkevm": {
+    "methodology": "Counts ETH and ERC-20s escrowed on Ethereum in Immutable zkEVM's RootERC20BridgeFlowRate. IMX is Immutable's own token and is counted under staking.",
+    "ethereum": {
+      "tvl": {
+        "owner": "0xBa5E35E26Ae59c7aea6F029B68c6460De2d13eB6",
+        "blacklistedTokens": [
+          "0xF57e7e7C23978C3cAEC3C3548E3D615c346e79fF" // IMX
+        ],
+        "fetchCoValentTokens": true
+      },
+      "staking": {
+        "owner": "0xBa5E35E26Ae59c7aea6F029B68c6460De2d13eB6",
+        "tokens": [
+          "0xF57e7e7C23978C3cAEC3C3548E3D615c346e79fF"
+        ]
+      }
     },
   },
   "injective": {
@@ -456,12 +505,29 @@ module.exports = {
     },
   },
   "linea": {
+    "methodology": "Counts assets escrowed on Ethereum for Linea's canonical bridge: ETH in the LineaRollup and ERC-20s in the TokenBridge. LINEA is Linea's own token and is counted under staking.",
     "ethereum": {
-      "owners": [
-        "0xd19d4B5d358258f05D7B411E21A1460D11B0876F",
-        "0x051F1D88f0aF5763fB888eC4378b4D8B29ea3319"
-      ],
-      "fetchCoValentTokens": true
+      "tvl": {
+        "owners": [
+          "0xd19d4B5d358258f05D7B411E21A1460D11B0876F",
+          "0x051F1D88f0aF5763fB888eC4378b4D8B29ea3319"
+        ],
+        "blacklistedTokens": [
+          "0x1789e0043623282D5DCc7F213d703C6D8BAfBB04" // LINEA
+        ],
+        "fetchCoValentTokens": true
+      },
+      "staking": {
+        "owners": [
+          "0xd19d4B5d358258f05D7B411E21A1460D11B0876F",
+          "0x051F1D88f0aF5763fB888eC4378b4D8B29ea3319"
+        ],
+        "tokens": [
+          "0x1789e0043623282D5DCc7F213d703C6D8BAfBB04"
+        ],
+        // LINEA was deployed at block 23033087 (2025-07-30), after the listing start: earlier reads count 0 instead of throwing
+        "permitFailure": true
+      }
     },
   },
   "lisk-l2": {
@@ -486,11 +552,27 @@ module.exports = {
     },
   },
   "mantle": {
+    "methodology": "Counts assets escrowed on Ethereum for Mantle's canonical bridge: ETH and MNT in the OptimismPortal and ERC-20s in the L1StandardBridge. MNT is Mantle's own token and is counted under staking.",
     "ethereum": {
-      "owners": [
-        "0x95fC37A27a2f68e3A647CDc081F0A89bb47c3012"
-      ],
-      "fetchCoValentTokens": true
+      "tvl": {
+        "owners": [
+          "0x95fC37A27a2f68e3A647CDc081F0A89bb47c3012",
+          "0xc54cb22944F2bE476E02dECfCD7e3E7d3e15A8Fb" // OptimismPortal, holds bridged ETH and MNT since the Tectonic upgrade (2024-03-15)
+        ],
+        "blacklistedTokens": [
+          "0x3c3a81e81dc49A522A592e7622A7E711c06bf354" // MNT
+        ],
+        "fetchCoValentTokens": true
+      },
+      "staking": {
+        "owners": [
+          "0x95fC37A27a2f68e3A647CDc081F0A89bb47c3012",
+          "0xc54cb22944F2bE476E02dECfCD7e3E7d3e15A8Fb"
+        ],
+        "tokens": [
+          "0x3c3a81e81dc49A522A592e7622A7E711c06bf354"
+        ]
+      }
     },
   },
   "megaeth-bridge": {
@@ -504,9 +586,21 @@ module.exports = {
     },
   },
   "metis": {
+    "methodology": "Counts ETH and ERC-20s escrowed on Ethereum in Metis's L1StandardBridge. METIS is Metis's own token and is counted under staking.",
     "ethereum": {
-      "owner": "0x3980c9ed79d2c191A89E02Fa3529C60eD6e9c04b",
-      "fetchCoValentTokens": true
+      "tvl": {
+        "owner": "0x3980c9ed79d2c191A89E02Fa3529C60eD6e9c04b",
+        "blacklistedTokens": [
+          "0x9E32b13ce7f2E80A01932B42553652E053D6ed8e" // METIS
+        ],
+        "fetchCoValentTokens": true
+      },
+      "staking": {
+        "owner": "0x3980c9ed79d2c191A89E02Fa3529C60eD6e9c04b",
+        "tokens": [
+          "0x9E32b13ce7f2E80A01932B42553652E053D6ed8e"
+        ]
+      }
     },
   },
   "mint-chain": {
@@ -523,7 +617,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x8B34b14c7c7123459Cf3076b8Cb929BE097d0C07",
-        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21"
+        "0x735aDBbE72226BD52e818E7181953f42E3b0FF21",
+        "0x5e8eC123a07bfdFbfc1183Bc9721cAb4AFb9e939"
       ],
       "fetchCoValentTokens": true
     },
@@ -571,11 +666,60 @@ module.exports = {
       "fetchCoValentTokens": true
     },
   },
+  "omni-bridge": {
+    // https://github.com/Near-One/omni-bridge
+    "timetravel": false,
+    "methodology": "Tokens locked in the Omni Bridge locker contracts: ERC20/native tokens in the lockers on Ethereum, Base and Arbitrum, SPL vaults on Solana, and NEAR-native tokens locked in omni.bridge.near. Bridged representations (omft/factory.bridge.near mints) are excluded to avoid double counting.",
+    "ethereum": {
+      "owner": "0xe00c629aFaCCb0510995A2B95560E446A24c85B9",
+      "tokens": [ADDRESSES.null],
+      "fetchCoValentTokens": true
+    },
+    "base": {
+      "owner": "0xd025b38762B4A4E36F0Cde483b86CB13ea00D989",
+      "tokens": [ADDRESSES.null],
+      "fetchCoValentTokens": true
+    },
+    "arbitrum": {
+      "owner": "0xd025b38762B4A4E36F0Cde483b86CB13ea00D989",
+      "tokens": [ADDRESSES.null],
+      "fetchCoValentTokens": true
+    },
+    "polygon": {
+      "owner": "0xd025b38762B4A4E36F0Cde483b86CB13ea00D989",
+      "tokens": [ADDRESSES.null],
+      "fetchCoValentTokens": true
+    },
+    "bsc": {
+      "owner": "0x073C8a225c8Cf9d3f9157F5C1a1DbE02407f5720",
+      "tokens": [ADDRESSES.null],
+      "fetchCoValentTokens": true
+    },
+    "solana": {
+      // token vaults are owned by the bridge program's "authority" PDA, native SOL sits in the "sol_vault" PDA
+      "owners": ["FvULawNPGBbuwYus74ECaQoV1oH9Tk6XPN7VPN51NYds"],
+      "solOwners": ["6tckHFBpiJ8YgYN8FUskvtvTpXQZ55g5LHeo1kvELoDQ"]
+    },
+    "near": {
+      "owners": ["omni.bridge.near"],
+      "tokens": [
+        "wrap.near",
+        "edge-fast.near",
+        "token.0xshitzu.near",
+        "token.publicailab.near",
+        "cfi.consumer-fi.near",
+        "token.rhealab.near",
+        "jlu-1018.meme-cooking.near",
+        "purge-558.meme-cooking.near"
+      ]
+    },
+  },
   "orderly": {
     "ethereum": {
       "owners": [
         "0xe07eA0436100918F157DF35D01dCE5c11b16D1F1",
-        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84"
+        "0x91493a61ab83b62943E6dCAa5475Dd330704Cc84",
+        "0x06E8Ea261aC5c738cEc064554e3895880aDB019A"
       ],
       "fetchCoValentTokens": true
     },
@@ -617,23 +761,35 @@ module.exports = {
     },
   },
   "polygon": {
+    "methodology": "Counts assets escrowed on Ethereum for Polygon PoS: ERC-20s in the ERC20Predicate, ETH in the EtherPredicate and POL/MATIC in the plasma DepositManager. POL staked by validators and delegators in the StakeManager is reported under staking.",
     "start": "2020-05-30",
     "ethereum": {
-      owners: [
-        '0x40ec5B33f54e0E8A33A975908C5BA1c14e5BbbDf',
-        '0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30',
-        '0x401F6c983eA34274ec46f84D70b31C151321188b',
-        '0x5e3Ef299fDDf15eAa0432E6e66473ace8c13D908',
-      ],
-      tokens: [
-        ADDRESSES.null,
-        ADDRESSES.ethereum.MATIC,
-      ],
-      "blacklistedTokens": [
-        "0x99fe3b1391503a1bc1788051347a1324bff41452"
-      ],
-      fetchCoValentTokens: true,
-      permitFailure: true,
+      tvl: {
+        owners: [
+          '0x40ec5B33f54e0E8A33A975908C5BA1c14e5BbbDf',
+          '0x8484Ef722627bf18ca5Ae6BcF031c23E6e922B30',
+          '0x401F6c983eA34274ec46f84D70b31C151321188b',
+        ],
+        tokens: [
+          ADDRESSES.null,
+          ADDRESSES.ethereum.MATIC,
+          ADDRESSES.ethereum.POL,
+        ],
+        "blacklistedTokens": [
+          "0x99fe3b1391503a1bc1788051347a1324bff41452"
+        ],
+        fetchCoValentTokens: true,
+        permitFailure: true,
+      },
+      // StakeManager: validator and delegator stake, not bridge escrow
+      staking: {
+        owner: '0x5e3Ef299fDDf15eAa0432E6e66473ace8c13D908',
+        tokens: [
+          ADDRESSES.ethereum.MATIC,
+          ADDRESSES.ethereum.POL,
+        ],
+        permitFailure: true,
+      },
     },
   },
   "polygonZk": {
@@ -645,6 +801,44 @@ module.exports = {
   "pulsechain-bridge": {
     "ethereum": {
       "owner": "0x1715a3E4A142d8b698131108995174F37aEBA10D",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.ethereum.DAI,
+        ADDRESSES.ethereum.WETH,
+        ADDRESSES.ethereum.USDC,
+        ADDRESSES.ethereum.USDT,
+        ADDRESSES.ethereum.WBTC,
+        ADDRESSES.ethereum.LINK,
+        ADDRESSES.ethereum.LUSD,
+        ADDRESSES.ethereum.UNI,
+        ADDRESSES.ethereum.STETH,
+        ADDRESSES.ethereum.SUSHI,
+        ADDRESSES.ethereum.FRAX,
+        ADDRESSES.ethereum.MATIC,
+        ADDRESSES.ethereum.SNX,
+        "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39", // HEX
+        "0xfc4913214444af5c715cc9f7b52655e788a569ed", // ICSA
+        "0x0d86eb9f43c57f6ff3bc9e23d8f9d82503f0e84b", // MAXI
+        "0x6982508145454ce325ddbe47a25d4ec3d2311933", // PEPE
+        "0x3819f64f282bf135d62168c1e513280daf905e06", // HDRN
+        "0x6b32022693210cd2cfc466b9ac0085de8fc34ea6", // DECI
+        "0xd31a59c85ae9d8edefec411d448f90841571b89c", // SOL
+        "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce", // SHIB
+        "0x6b0956258ff7bd7645aa35369b55b61b8e6d6140", // LUCKY
+        "0xcfcffe432a48db53f59c301422d2edd77b2a88d7", // TEXAN
+        "0x12970e6868f88f6557b76120662c1b3e50a646bf", // LADYS
+        "0xf55cd1e399e1cc3d95303048897a680be3313308", // TRIO
+        "0xb369daca21ee035312176eb8cf9d88ce97e0aa95", // SKOL
+        "0xcfeb09c3c5f0f78ad72166d55f9e6e9a60e96eec", // VEMP
+        "0xcf0c122c6b73ff809c693db761e7baebe62b6a2e", // FLOKI
+        "0x767fe9edc9e0df98e07454847909b5e959d7ca0e", // ILV
+        "0xe9f84d418b008888a992ff8c6d22389c2c3504e0", // BASE
+        "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2", // MKR
+        "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9", // AAVE
+        "0xa0b73e1ff0b80914ab6fe0444e65848c4c34450b", // CRO
+        "0x68749665ff8d2d112fa859aa293f07a622782f38", // XAUt
+        "0x45804880de22913dafe09f4980848ece6ecbaf78", // PAXG
+      ],
       "fetchCoValentTokens": true
     },
   },
@@ -740,7 +934,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0xeb9bf100225c214Efc3E7C651ebbaDcF85177607",
-        "0x88e529a6ccd302c948689cd5156c83d4614fae92"
+        "0x88e529a6ccd302c948689cd5156c83d4614fae92",
+        "0x67B4de6FfA66EF201Ea6099A89cA397D56622E31" // ETHLockbox (OP Stack Upgrade 16), OptimismPortal.ethLockbox()
       ],
       "fetchCoValentTokens": true
     },
@@ -835,26 +1030,32 @@ module.exports = {
     },
   },
   "taiko-bridge": {
+    "methodology": "Counts assets escrowed on Ethereum for Taiko's canonical bridge: ETH in the Bridge and ERC-20s in the ERC20Vault. TAIKO is Taiko's own token and is counted under staking.",
     "ethereum": {
-      "owners": [
-        "0xd60247c6848B7Ca29eDdF63AA924E53dB6Ddd8EC",
-        "0x996282cA11E5DEb6B5D122CC3B9A1FcAAD4415Ab"
-      ],
-      "fetchCoValentTokens": true
+      "tvl": {
+        "owners": [
+          "0xd60247c6848B7Ca29eDdF63AA924E53dB6Ddd8EC",
+          "0x996282cA11E5DEb6B5D122CC3B9A1FcAAD4415Ab"
+        ],
+        "blacklistedTokens": [
+          "0x10dea67478c5F8C5E2D90e5E9B26dBe60c54d800" // TAIKO
+        ],
+        "fetchCoValentTokens": true
+      },
+      "staking": {
+        "owners": [
+          "0xd60247c6848B7Ca29eDdF63AA924E53dB6Ddd8EC",
+          "0x996282cA11E5DEb6B5D122CC3B9A1FcAAD4415Ab"
+        ],
+        "tokens": [
+          "0x10dea67478c5F8C5E2D90e5E9B26dBe60c54d800"
+        ]
+      }
     },
   },
   "tzwrap": {
     "ethereum": {
       "owner": "0x5Dc76fD132354be5567ad617fD1fE8fB79421D82",
-      "fetchCoValentTokens": true
-    },
-  },
-  "unichain": {
-    "ethereum": {
-      "owners": [
-        "0x81014F44b0a345033bB2b3B21C7a1A308B35fEeA",
-        "0x0bd48f6B86a26D3a217d0Fa6FfE2B491B956A7a2"
-      ],
       "fetchCoValentTokens": true
     },
   },
@@ -943,7 +1144,8 @@ module.exports = {
     "ethereum": {
       "owners": [
         "0x3e2Ea9B92B7E48A52296fD261dc26fd995284631",
-        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054"
+        "0x1a0ad011913A150f69f6A19DF447A0CfD9551054",
+        "0xD8AE5D4abB3D69656FEFF511839dd839A551104c"
       ],
       "fetchCoValentTokens": true
     },
@@ -978,7 +1180,8 @@ module.exports = {
         "0x944644Ea989Ec64c2Ab9eF341D383cEf586A5777",
         "0x674bdf20A0F284D710BC40872100128e2d66Bd3f"
       ],
-      "fetchCoValentTokens": true
+      "fetchCoValentTokens": true,
+      "permitFailure": true
     },
     "taiko": {
       "owners": ["0x3e71a41325e1d6B450307b6535EC48627ac4DaCC"],
@@ -1107,6 +1310,7 @@ module.exports = {
     "unichain": {
       "owners": ["0x322e86E6c813d77a904C5B4aa808a13E0AD4412f", "0x354869495Fd916ADAFc0626C3d60115240dc06f1"],
       "fetchCoValentTokens": true,
+      permitFailure: true,
       "tokenConfig": { "ignoreMissingChain": true }
     },
     "wc": {

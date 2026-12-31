@@ -68,6 +68,7 @@ const abiv2 = {
 }
 
 module.exports = {
+  deadFrom: '2026-12-21', // BSC TVL is $0; stable debt on WBNB/DAI compounds on abandoned bad debt
   ethereum: {
     tvl: ethTvl,
   },

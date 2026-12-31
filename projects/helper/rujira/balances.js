@@ -20,6 +20,8 @@ const DENOM_TO_COINGECKO = {
   'avax-avax': 'avalanche-2',
   'bsc-bnb': 'binancecoin',
   'tron-trx': 'tron',
+  'zec-zec': 'zcash',
+  'sol-sol': 'solana',
 }
 
 function parseDecimal(value) {

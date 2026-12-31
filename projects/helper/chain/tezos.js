@@ -1,9 +1,11 @@
+// TzKT transport lives in @defillama/sdk (`sdk.chains.tezos`, `TEZOS_TZKT` overrides the indexer url);
+// this file keeps the TVL helpers (token blacklist, address transform, sumTokens, LP resolution).
 const ADDRESSES = require('../coreAssets.json')
-const http = require('../http')
 const sdk = require('@defillama/sdk')
-const { PromisePool } = require('@supercharge/promise-pool')
 
-const RPC_ENDPOINT = 'https://api.mainnet.tzkt.io'
+const tezos = sdk.chains.tezos
+
+const RPC_ENDPOINT = tezos.getTzktEndpoint()
 
 const usdtAddressTezos = ADDRESSES.tezos.USDt
 const transformAddressDefault = t => t == "tezos" ? "coingecko:tezos" : 'tezos:' + t
@@ -25,10 +27,10 @@ const tokenBlacklist = [
 ]
 
 async function getTokenBalances(account, includeTezosBalance = true, { balances = {}, transformAddress = transformAddressDefault } = {}) {
-  const response = await http.get(`${RPC_ENDPOINT}/v1/tokens/balances?account=${account}&sort.desc=balance&offset=0&limit=40&select=balance,token.id%20as%20id,token.contract%20as%20contract,token.tokenId%20as%20token_id`)
+  const response = await tezos.getTokenBalances({ address: account })
   response.forEach((item) => {
-    let token = item.contract.address
-    if (item.token_id !== '0') token += '-' + item.token_id
+    let token = item.contract
+    if (item.tokenId !== '0') token += '-' + item.tokenId
 
     if (!tokenBlacklist.includes(token))
       sdk.util.sumSingleBalance(balances, transformAddress(token), item.balance)
@@ -40,26 +42,23 @@ async function getTokenBalances(account, includeTezosBalance = true, { balances 
   return balances
 }
 
+// tez balance as a Number (whole tez)
 async function getTezosBalance(account) {
-  const balance = await http.get(`${RPC_ENDPOINT}/v1/accounts/${account}/balance`)
+  const balance = await tezos.getBalance({ address: account })
   return +balance / 10 ** 6
 }
 
 async function getStorage(account) {
-  return http.get(`${RPC_ENDPOINT}/v1/contracts/${account}/storage`)
+  return tezos.getContractStorage({ contract: account })
 }
 
+// one page of big map keys -> { key: value } (object keys are indexed by their hash)
 async function getBigMapById(id, limit = 1000, offset = 0, key, value) {
-  const response = await http.get(
-    `${RPC_ENDPOINT}/v1/bigmaps/${id}/keys?limit=${limit}&offset=${offset}` + (key ? `&key=${key}` : '') + (value ? `&value=${value}` : '')
-  );
-  let map_entry;
-  const mapping = {};
-  for (map_entry of response) {
-    if (typeof map_entry.key === 'object' && map_entry.hash) map_entry.key = map_entry.hash;
-    mapping[map_entry.key] = map_entry.value;
-  }
-  return mapping;
+  const params = { limit, offset }
+  if (key) params.key = key
+  if (value) params.value = value
+  const response = await tezos.tzkt({ path: `/v1/bigmaps/${id}/keys`, params })
+  return tezos.bigMapKeysToObject(response)
 }
 
 async function addDexPosition({ balances = {}, account, transformAddress }) {
@@ -85,15 +84,32 @@ async function resolveLPPosition({ balances = {}, owner, lpToken, transformAddre
   return balances
 }
 
+// TzKT filters by a list of accounts (`account.in` / `address.in`), so owners are read 100 per request
+// instead of one token request plus one tez balance request each
+const OWNERS_PER_REQUEST = 100
+
 async function sumTokens({ owners = [], balances = {}, includeTezos = false }) {
-  const { errors } = await PromisePool.withConcurrency(5)
-    .for(owners)
-    .process(async item => {
-      await getTokenBalances(item, includeTezos, { balances })
+  const times = {} // an owner listed twice is counted twice, as it was when each owner was its own request
+  owners.forEach(owner => { times[owner] = (times[owner] ?? 0) + 1 })
+  const uniqueOwners = Object.keys(times)
+
+  for (let i = 0; i < uniqueOwners.length; i += OWNERS_PER_REQUEST) {
+    const group = uniqueOwners.slice(i, i + OWNERS_PER_REQUEST).join(',')
+    const rows = await tezos.tzktAll({ path: '/v1/tokens/balances', params: { 'account.in': group, 'balance.ne': '0' } })
+    rows.forEach(({ account, token = {}, balance }) => {
+      let tokenKey = token.contract?.address ?? token.contract
+      if (String(token.tokenId ?? '0') !== '0') tokenKey += '-' + token.tokenId
+      if (tokenBlacklist.includes(tokenKey)) return
+      for (let n = 0; n < times[account.address]; n++)
+        sdk.util.sumSingleBalance(balances, transformAddressDefault(tokenKey), String(balance ?? '0'))
     })
 
-  if (errors && errors.length)
-    throw errors[0]
+    if (!includeTezos) continue
+    const accounts = await tezos.tzktAll({ path: '/v1/accounts', params: { 'address.in': group, select: 'address,balance' } })
+    accounts.forEach(({ address, balance }) => {
+      sdk.util.sumSingleBalance(balances, transformAddressDefault('tezos'), times[address] * balance / 10 ** 6)
+    })
+  }
 
   return balances
 }

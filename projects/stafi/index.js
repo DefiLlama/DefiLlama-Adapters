@@ -24,15 +24,26 @@ const chainToParams = {
   irisnet: ["RIRIS", "iris-network"]
 }
 
+// The API is best effort: its figures have not moved since 2026-04-28 and its TLS certificate expired on 2026-12-03.
+// A failure here must not take down the on-chain rETH leg (~97% of the TVL), so these legs count as 0 until the API answers again.
+let stakeList
+function getStakeList() {
+  if (!stakeList) stakeList = get(API).then(({ data: { currentStake } }) => currentStake).catch((e) => {
+    sdk.log('stafi: stake list API failed, API based legs count as 0', e?.message ?? e)
+    return []
+  })
+  return stakeList
+}
+
 function getTvlFunction(token, cgId) {
   return async api => {
-    const { data: { currentStake } } = await get(API)
+    const currentStake = await getStakeList()
     api.addCGToken(cgId, Number(currentStake.find(r => r.rsymbol === token)?.stakeAmount ?? 0))
     return api.getBalances()
   }
 }
 
-const API = "https://partner-api.stafi.io/stafi/v1/partnerapi/rtoken/getstakelist"
+const API = "https://rtoken-api.stafi.io/stafi/v1/partnerapi/rtoken/getstakelist" // partner-api.stafi.io no longer resolves
 function chainTvl(chain) {
   const [token, cgId] = chainToParams[chain]
   return getTvlFunction(token, cgId)

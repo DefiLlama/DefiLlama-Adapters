@@ -12,8 +12,9 @@ module.exports = {
 
 async function tvl(api) {
     const chainConfig = config[api.chain]
-    const {address: parallelizerAddress, fromBlock} = chainConfig
-    const collaterals = await api.call({  abi: 'address[]:getCollateralList', target: parallelizerAddress, block: fromBlock})
+    const {address: parallelizerAddress} = chainConfig
+    // read at the run's block: sei RPCs prune state, the deployment block (config.fromBlock) is no longer served
+    const collaterals = await api.call({  abi: 'address[]:getCollateralList', target: parallelizerAddress })
     return sumTokens2({ api, owner: parallelizerAddress, tokens: collaterals })
 }
 

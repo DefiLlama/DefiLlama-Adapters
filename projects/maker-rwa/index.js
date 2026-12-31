@@ -67,11 +67,12 @@ const tvl = async (api) => {
 
   const ilks = await api.multiCall({ abi: abi.ilk, calls: owners })
   const res = await api.multiCall({ abi:  abi.ilks, calls: ilks, target:'0x35D1b3F3D7966A1DFe207aa4514C12a259A0492B' })
-  res.forEach(i => api.add(ADDRESSES.ethereum.DAI, i.art))
+  // the Vat stores normalized debt: DAI debt = art * rate / 1e27, rate being the accumulated stability fee
+  res.forEach(i => api.add(ADDRESSES.ethereum.DAI, BigInt(i.art) * BigInt(i.rate) / 10n ** 27n))
 }
 
 module.exports = {
-  methodology: `Counts all the tokens being used as collateral of CDPs. On the technical level, we get all the collateral tokens by fetching events, get the amounts locked by calling balanceOf() directly, unwrap any uniswap LP tokens and then get the price of each token from coingecko`,
+  methodology: `Counts the DAI debt of Sky (MakerDAO) real-world-asset (RWA) vaults as recorded in the Vat, stability fees included up to each vault's last fee collection.`,
   start: '2017-12-18', // 12/18/2017 @ 12:00am (UTC)
   ethereum: {
     tvl

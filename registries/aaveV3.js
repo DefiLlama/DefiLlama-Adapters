@@ -10,16 +10,26 @@ const configs = {
     ethereum: ['0x53519c32f73fE1797d10210c4950fFeBa3b21504'],
   },
   'tydro': {
-    ink: '0x96086C25d13943C80Ff9a19791a40Df6aFC08328',
+    ink: {
+      poolDatas: ['0x96086C25d13943C80Ff9a19791a40Df6aFC08328'],
+      // Ethena backing wallet (also excluded on aave-v3) supplies almost all of the USDT0 here, which is borrowed against USDe (USDe loop)
+      blacklist_lenders: [
+        { user: '0xb8734a14fbd4aa2d44e6aa830405ffc861ba313c' },
+        { user: '0x3feaa7483fcfba130e68b41369dd78ff30465459' },
+      ],
+    },
   },
   'voltage-lending': {
     fuse: ['0x87cB512CFB0f18F4Dd9652a186922cf6A4e63213'],
   },
   'unilend-protocol': {
-    unit0: ['0x99118c1Ca7D0DC824719E740d4b4721009a267d6'],
+    unit0: {
+      poolDatas: ['0x99118c1Ca7D0DC824719E740d4b4721009a267d6'],
+      isInsolvent: true,
+    },
   },
   'purrlend': {
-    hyperliquid:{poolDatas: ['0xa8Ca6a4A485485910aA4023b9963Dfd2f3A5aeb0'], isInsolvent: true},
+    hyperliquid: { poolDatas: ['0xa8Ca6a4A485485910aA4023b9963Dfd2f3A5aeb0'], isInsolvent: true },
     megaeth: { poolDatas: ['0xfCaE4E9Acb1E5C78aa699d43c5cc0eAC5399E754'], isInsolvent: true },
   },
   // --- newly migrated aaveV3Export protocols ---
@@ -28,15 +38,15 @@ const configs = {
   },
   'ploutos': {
     hallmarks: [],
-    base:       { poolDatas: ['0x7dcb86dC49543E14A98F80597696fe5f444f58bC'], isInsolvent: true },
-    arbitrum:   { poolDatas: ['0x0F65a7fBCb69074cF8BE8De1E01Ef573da34bD59'], isInsolvent: true },
-    polygon:    { poolDatas: ['0x6A9b632010226F9bBbf2B6cb8B6990bE3F90cb0e'], isInsolvent: true },
-    katana:     { poolDatas: ['0x4DC446e349bDA9516033E11D63f1851d6B5Fd492'], isInsolvent: true },
-    plasma:     { poolDatas: ['0x9C48A6D3e859ab124A8873D73b2678354D0B4c0A'], isInsolvent: true },
-    hemi:       { poolDatas: ['0x0F65a7fBCb69074cF8BE8De1E01Ef573da34bD59'], isInsolvent: true },
-    ethereum:   { poolDatas: ['0x1A875c28610F0155D377bBD725cc59d055e2D192'], isInsolvent: true },
-    avax:       { poolDatas: ['0xA5217D7cceAa7DCdcc613E88DcFc98A0f145b384'], isInsolvent: true },
-    hyperliquid:{ poolDatas: ['0x429e14fCa77b0eC3FAf32a65d09Da97e67E82826'], isInsolvent: true },
+    base: { poolDatas: ['0x7dcb86dC49543E14A98F80597696fe5f444f58bC'], isInsolvent: true },
+    arbitrum: { poolDatas: ['0x0F65a7fBCb69074cF8BE8De1E01Ef573da34bD59'], isInsolvent: true },
+    polygon: { poolDatas: ['0x6A9b632010226F9bBbf2B6cb8B6990bE3F90cb0e'], isInsolvent: true },
+    katana: { poolDatas: ['0x4DC446e349bDA9516033E11D63f1851d6B5Fd492'], isInsolvent: true },
+    plasma: { poolDatas: ['0x9C48A6D3e859ab124A8873D73b2678354D0B4c0A'], isInsolvent: true },
+    hemi: { poolDatas: ['0x0F65a7fBCb69074cF8BE8De1E01Ef573da34bD59'], isInsolvent: true },
+    ethereum: { poolDatas: ['0x1A875c28610F0155D377bBD725cc59d055e2D192'], isInsolvent: true },
+    avax: { poolDatas: ['0xA5217D7cceAa7DCdcc613E88DcFc98A0f145b384'], isInsolvent: true },
+    hyperliquid: { poolDatas: ['0x429e14fCa77b0eC3FAf32a65d09Da97e67E82826'], isInsolvent: true },
   },
   'hyperloan': {
     hallmarks: [
@@ -90,18 +100,41 @@ const configs = {
   'zona': {
     pharos: {
       poolDatas: ['0xA91424C666193C2b2fb684E25dEadf03B333f49A']
-    }
+    },
+    robinhood: {
+      poolDatas: ['0x3e477EE4B379d212B0833Af7441763355D4A1724']
+    },
   },
   'kaskad': {
     igra: {
       poolDatas: ['0xFEaD8E14e58ecF72B5cD585458f07523F173E2F4']
-    }
-  },
-  'velkonix': {
-    megaeth: {
-      poolDatas: ['0x6da56B769B42952CACA18D37Feda3015FDB2fE67'],
     },
-  }
+    robinhood: {
+      poolDatas: ['0x9ff935c295925540077416042E3A0e1bE5276401']
+    },
+  },
+  'velkonix': { megaeth: { poolDatas: ['0x6da56B769B42952CACA18D37Feda3015FDB2fE67'], }, },
+  'oter-fi': { robinhood: { poolDatas: ['0xD95D42BAd744821af78da755C6fC012f10ad1824'], }, },
+  'neverland': {
+    methodology: "TVL includes Aave V3 lending pools. Staking tracks DUST locked in veDUST for governance and incentives. Borrowed amounts track debt across all lending markets.",
+    monad: {
+      poolDatas: [
+        '0xfd0b6b6F736376F7B99ee989c749007c7757fDba', // canonical market (multi-reserve)
+        '0xeEb78818C026A3c1b82804627d101e27Ce5E60CB', // isolated market (AUSD + PT-AUSD tokens)
+        '0xD2638FB3b0b5cb81a6Cdc856Cb72f95CB4103C43', // isolated market (WMON + PT-shMON tokens)
+        '0x5Db4aE52ec0Ac110c10e11580E6A85D66179ccb4', // isolated market (syzUSD + USDC + USDT0 + AUSD tokens) 
+      ],
+      staking: ['0xBB4738D05AD1b3Da57a4881baE62Ce9bb1eEeD6C', '0xAD96C3dffCD6374294e2573A7fBBA96097CC8d7c'], // dustLock, DUST
+    },
+  },
+  'openfi': {
+    pharos: { poolDatas: ['0x3EF4724f0f2fabfA0ba96AfC711D64e6BE3367Fb'] },
+    bsc: { poolDatas: ['0xeFD74781D9C468FFE6a4d8CA7720E8EF0223744E'] },
+  },
+  'bnq': {
+    hemi: '0xB3D711832d1cf0F03D34D74d8a560071d52319a3', // PoolDataProvider (PoolAddressesProvider 0x381D905bA4bc8378E09A910b4EDbC763A0F2dc92)
+  },
+  'trench-lending': {  pulse: ['0x5671eCEC7975Ba4061b3e349F2Af050a42c840b2'] }
 }
 
 module.exports = buildProtocolExports(configs, aaveV3ExportFn)

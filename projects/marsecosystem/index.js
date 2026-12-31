@@ -26,13 +26,14 @@ async function calculate(api, localPools, remotePools) {
   const localPoolsBalances = await api.multiCall({
     calls: localPools.map(v => ({ target: v.address, params: v.masterChefAddress })),
     abi: 'erc20:balanceOf',
+    permitFailure: true,
   })
 
 
   const lpPositions = [];
 
   localPools.map((v, i) => {
-    if (v.baseToken == v.quoteToken) {
+    if (v.baseToken == v.quoteToken && localPoolsBalances[i]) {
       api.add(v.address, localPoolsBalances[i]);
     } else {
       // lpPositions.push({ token: v.address, balance: localPoolsBalances[i] });  // already counted as part of dex
@@ -42,10 +43,11 @@ async function calculate(api, localPools, remotePools) {
   const remotePoolsBalances = await api.multiCall({
     calls: remotePools.map(v => ({ target: v.masterChefAddress, params: [v.pid] })),
     abi: abi.sharesTotal,
+    permitFailure: true,
   })
 
   remotePools.map((v, i) => {
-    if (v.baseToken == v.quoteToken) {
+    if (v.baseToken == v.quoteToken && remotePoolsBalances[i]) {
       api.add(v.address, remotePoolsBalances[i]);
     } else {
       // lpPositions.push({ token: v.address, balance: remotePoolsBalances[i] });  // already counted as part of dex

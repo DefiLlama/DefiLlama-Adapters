@@ -58,7 +58,10 @@ module.exports = {
 };
 
 // vaults that were deployed through factory but are uninitialized and unused
-const ignoreList  = {mantle : ["0x3f7a9ea2403F27Ce54624CE505D01B2204eDa030"]}
+const ignoreList  = {
+  mantle: ["0x3f7a9ea2403F27Ce54624CE505D01B2204eDa030"],
+  ethereum: ["0xF9ab542616A0C8fA94e41c968622C3b2367F5ad1"], // deprecated vault, reverts token0
+}
 Object.keys(config).forEach(chain => {
   module.exports[chain] = {
     tvl: async (api) => {
@@ -72,6 +75,7 @@ Object.keys(config).forEach(chain => {
           eventAbi: 'event VaultCreated(address indexed uniPool, address indexed vault)',
           onlyArgs: true,
           fromBlock,
+          onlyUseExistingCache: true,
         })
         logs.forEach((log) => allLogs.push({ factory, log, chain, factoryType }));
       }
@@ -90,18 +94,19 @@ Object.keys(config).forEach(chain => {
       ghoVaults = ghoVaults.filter(ignoreVault);
 
       // ===== Non Izumi & Non GHO vaults only =====
-      let token0s = await api.multiCall({ abi: "address:token0", calls: vaults })
-      let token1s = await api.multiCall({ abi: "address:token1", calls: vaults })
+      let token0s = await api.multiCall({ abi: "address:token0", calls: vaults, permitFailure: true })
+      let token1s = await api.multiCall({ abi: "address:token1", calls: vaults, permitFailure: true })
       // ===== Izumi vaults only =====
-      token0s.push(...(await api.multiCall({ abi: "address:tokenX", calls: izumiVaults })))
-      token1s.push(...(await api.multiCall({ abi: "address:tokenY", calls: izumiVaults })))
+      token0s.push(...(await api.multiCall({ abi: "address:tokenX", calls: izumiVaults, permitFailure: true })))
+      token1s.push(...(await api.multiCall({ abi: "address:tokenY", calls: izumiVaults, permitFailure: true })))
 
-      const bals = await api.multiCall({ abi: ABI.underlyingBalance, calls: [...vaults, ...izumiVaults] })
+      const bals = await api.multiCall({ abi: ABI.underlyingBalance, calls: [...vaults, ...izumiVaults], permitFailure: true })
       
       // All non-GHO vaults
-      bals.forEach(({ amount0Current, amount1Current }, i) => {
-        api.add(token0s[i], amount0Current)
-        api.add(token1s[i], amount1Current)
+      bals.forEach((bal, i) => {
+        if (!bal || !token0s[i] || !token1s[i]) return
+        api.add(token0s[i], bal.amount0Current)
+        api.add(token1s[i], bal.amount1Current)
       })
 
       // ===== GHO Vaults Only =====

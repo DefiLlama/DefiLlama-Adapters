@@ -7,7 +7,8 @@ const BASE_AAVE_POOLS = {
 };
 const FLUID_POOL_ADDRESSES = {
     'USDC': '0xf42f5795D9ac7e9D757dB633D693cD548Cfd9169',
-    'wstETH': '0x896E39f0E9af61ECA9dD2938E14543506ef2c2b5'
+    'wstETH': '0x896E39f0E9af61ECA9dD2938E14543506ef2c2b5',
+    'EURC': '0x1943FA26360f038230442525Cf1B9125b5DCB401',
 };
 const MORPHO_POOL_ADDRESSES = {
     'Universal - USDC': '0xB7890CEE6CF4792cdCC13489D36D9d42726ab863',
@@ -37,7 +38,12 @@ const MORPHO_POOL_ADDRESSES = {
     'RockawayX Midas USDC Prime': '0xAE4181CFB5aaA08bbE77d269c6B595672b9F9Edc',
     'Ethena x Steakhouse USDC': '0xBeEfF0be997Cca5B1c13A7433c2004637975739e',
     'Gauntlet USDC Frontier V2': '0x1deEfABEe758AAbdC29a542B24ca3b75aFD56765',
-    'Clearstar Core ETH V2': '0xBCA4E2E24A7cFa776E4282CC8Eb06f04738b71da'
+    'Clearstar Core ETH V2': '0xBCA4E2E24A7cFa776E4282CC8Eb06f04738b71da',
+    'Steakhouse High Yield USDC V2': '0xbeeff7aE5E00Aae3Db302e4B0d8C883810a58100',
+    'Noon Ecosystem Vault': '0x8B12106a70FE2F8bB255F691f1CF9a9ccfB278AF',
+    'Yearn OG USDC V2': '0xe7D0DBE3493830e2Ab62619211A2BfF0Fc60dB42',
+    'Steakhouse Prime ETH': '0xbeef00f0A818894a2Cf111644A5098421611100E',
+    'Re7 Venice Ecosystem USDC': '0xcC4e96a59599A121014CB3351eaAc44020ACeD29',
 };
 const SPARK_POOL_ADDRESSES = {
     'USDC': '0x3128a0F7f0ea68E7B7c9B00AFa7E41045828e858'
@@ -53,7 +59,10 @@ const HARVEST_POOLS = {
     'USDC': '0x90613e167D42CA420942082157B42AF6fc6a8087', 
     'USDC - Autopilot': '0x0d877Dc7C8Fa3aD980DfDb18B48eC9F8768359C4',
     'USDC - 40 Acres': '0xC777031D50F632083Be7080e51E390709062263E',
-    'WETH - Autopilot': '0x7872893e528Fe2c0829e405960db5B742112aa97'
+    'WETH - Autopilot': '0x7872893e528Fe2c0829e405960db5B742112aa97',
+    'AAPLc - IPOR Carry Trade': '0x35eF1F2F187b326A93a3D74441F38fDcfF85Ce48',
+    'METAc - IPOR Carry Trade': '0xfE63614d41C70DeccdF6b5770A8500e287A654A4',
+    'GOOGLc - IPOR Carry Trade': '0x23cd4F9A8251193b3AC798E4E52B542d63634438',
 };
 const WASABI_POOLS = {
     USDC: '0x1C4a802FD6B591BB71dAA01D8335e43719048B24',
@@ -76,7 +85,8 @@ const BASE_EULER_POOLS = {
 const SUPERFORM_POOLS = {
     'Flagship Base USDC SuperVault': '0x11820afe50ea96851ee2bdbae329d97771e41ec6',
     'Flagship Base WETH SuperVault': '0x0e70c10fa06931f7b878653a15aecc86145c1af7', 
-    'Flagship Base CBBTC SuperVault': '0xfc8a6526ffcd8248b8d0f8dac8037dbe438924ce'
+    'Flagship Base CBBTC SuperVault': '0xfc8a6526ffcd8248b8d0f8dac8037dbe438924ce',
+    'NVDAC': '0xc441a2cc3a528b6312740448a70cc4d40f4d7bfc',
 };
 
 const BASE_YEARN_POOLS = {
@@ -87,6 +97,50 @@ const IPOR_POOLS = {
     WETH: '0x17d0f109ee895bad0b68aa104aa72bd0b003ad8e',
     'cbETH Looper': '0x5900c3b72458f12967dc1bef35b92d271f5cdbc1',
     'TAU cbETH Dynamic Looping': '0xe883426b4fc84a7f5cc86415cabbef43e73a4cc8',
+    'Nvidia Carry Trade': '0xfb132f4c6d9dcf4f80483ea7d96c5a5dccfcfe83',
+    'Apple Carry Trade': '0x31744e44d6af88225c1dbefbe5df8308faea641b',
+    'Meta Carry Trade': '0xcd19f18884bf388b866d05cdd1ae351133821f01',
+    'Google Carry Trade': '0x01dbdb9748ecf71b1ffbb62f5cb41318531ba362',
+};
+
+// Share tokens with no Llama price. Held out of allPoolTokens and counted as underlying.
+const UNPRICED_VAULTS = [
+    '0xd46a3c2d958d0a2cb098d48c48dc19fe3a710f37', // IPOR Fusion USDC
+    '0x363600ac7173e8d91bcfee68d711bb93e992c110', // Superform GOOGLc
+    '0x301a1ceb684d62833101b373ab6c395349b24033', // Superform AAPLc
+    '0xc63374bf46d7a9654a96b14a3dc363c92b26d5a3', // Superform METAc
+    '0xaf0edf09ec7f9357292f6bc6445a09aa84a31fa7', // Superform TSLAC
+    '0x7778192c7e2c22a27c63d63485699888148d5919', // Superform MSFTC
+    '0x02b12a394f0a98b80e53d85f6831041932f1b621', // Superform SPCXC
+    '0xde09e16675b667b6abb6d7910d6e009f630bcb96', // IPOR Nvidia Carry Trade Tezos
+    '0x61aef0bb9ad09c0d736b047f2b7bc69e566467ea', // IPOR Google Carry Trade Tezos
+    '0x5014a72ecffe45477359eb0afd97fb03ecd6c9e8', // IPOR Meta Carry Trade Tezos
+];
+
+// Wallet holds the share token. convertToAssets lives on the Machine, not the share.
+const MAKINA_PAIRS = [
+    { share: '0xB862067aa005bE1530cB0CEDFdF33658f9Bb1E01', machine: '0x473aD980F67487C03A8cf2A50C2a501C488bF9a3' }, // yNVDAc
+    { share: '0x91Faa9a75aED4CcF3e96f84C50BB9C2A5f3E6d1d', machine: '0x2ad7de46614FefEE6702b626dACa480538132510' }, // yAAPLc
+    { share: '0x4fAce8A423fc7C99E10c0dfe92fBd9633aA863fD', machine: '0x82FC5772a6fd76D308444963359c796954Ff3651' }, // yGOOGLc
+    { share: '0x34Ee32b53E8F167240a16b771B54F4D96d454ACD', machine: '0xc4aD7A9146bFEC1E0ce71345199172CA8824A220' }, // yMETAc
+    { share: '0x2864E4da1e818aAE5982C2D9B7634e459c4e2E86', machine: '0x55f1B3CB53d2bfbC67F7cb01D3D84d240Af7c2c4' }, // yAMZNc
+    { share: '0xAA27E79974EFa53276A866697FFF626f1cd0C7B4', machine: '0x073d562A17815e0266be74CAF15FbBD9D0f9B9a1' }, // yMSFTc
+    { share: '0x0dE17a4Ec93e389A501925139E5FeEF30BE3d368', machine: '0x584BEC800e3C0AE5B12FC329C9bCb30fD424f758' }, // yTSLAc
+];
+
+// Morpho Blue market ids. Not ERC-20s, so they stay out of allPoolTokens.
+const MORPHO_BLUE_MARKETS = [
+    '0xd4a903dc6d949519060c7707f9604fdc9772c046e05c2e3a8fce0bd7196e4109', // USDC/cbXRP
+    '0x73527ddd796e6d4f48387adaae36f6f3d49d606d7f2a15eb0c931416a58875d8', // USDC/cbDOGE
+    '0xd7520ad198b497b6eb75bc690268f4597630dbc12e305e9d4105843bab36e41d', // USDC/cbADA
+    '0xe458a501c1103ca3b256f2bcb45d223263fb34b6349d82675494ce3a94ce1327', // USDC/cbZEC
+    '0x76629002c9fdb20fb2092053a4f22c5c65e04a81887218b9546f2a2d82b4c0a8', // USDC/cbHYPE
+    '0x7dc02ff6c536b1d49d7fba770438d79f5bd1f1c78884629b7d1aaee19675782b', // USDC/SOL
+    '0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda', // USDC/WETH
+];
+
+const AUTOFINANCE_POOLS = {
+    USDC: '0x9c6864105AEC23388C89600046213a44C384c831', // baseUSD
 };
 
 // const BASE_YO_PROTOCOL_POOLS = {
@@ -109,6 +163,7 @@ const allPoolTokens = [
     ...Object.values(BASE_EULER_POOLS),
     ...Object.values(BASE_YEARN_POOLS),
     ...Object.values(IPOR_POOLS),
+    ...Object.values(AUTOFINANCE_POOLS),
     // ...Object.values(BASE_YO_PROTOCOL_POOLS),
     // ...Object.values(BASE_LAZY_SUMMER_POOLS),
     COMPOUND_TOKEN_ADDRESS,
@@ -117,5 +172,8 @@ const allPoolTokens = [
 ]
 
 module.exports = {
-  allPoolTokens
+  allPoolTokens,
+  unpricedVaults: UNPRICED_VAULTS,
+  makinaPairs: MAKINA_PAIRS,
+  morphoBlueMarkets: MORPHO_BLUE_MARKETS,
 };

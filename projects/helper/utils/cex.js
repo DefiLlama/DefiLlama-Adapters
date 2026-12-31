@@ -31,7 +31,7 @@ const binanceNetworkMapping = {
   // STATEMINT: 'polkadot',
   // OPBNB: 'op_bnb',
   CELO: 'celo',
-  // KAVAEVM: 'kava',
+  KAVAEVM: 'kava',
   XLM: 'stellar',
   LUNC: 'terra',
   // 2 tokens
@@ -68,7 +68,7 @@ const binanceNetworkMapping = {
   ROSE: 'oasis',
   TOMO: 'tomochain',
   MA: 'manta',
-  PLUME: 'plume',
+  PLUME: 'plume_mainnet',
   MANTRA: 'mantra',
   ETHW: 'ethpow',
   IOTX: 'iotex',

@@ -18,10 +18,14 @@ Object.keys(config).forEach(chain => {
         offset += length
         hasMore = pagePairs.length === length
       } while (hasMore)
-      const tokenXs = await api.multiCall({ abi: 'address:xToken', calls: pairs })
-      const tokenYs = await api.multiCall({ abi: 'address:yToken', calls: pairs })
-      const tokensAndOwners2 = [tokenXs.concat(tokenYs), pairs.concat(pairs)]
-      return sumTokens2({ tokensAndOwners2, api })
+      const tokenXs = await api.multiCall({ abi: 'address:xToken', calls: pairs, permitFailure: true })
+      const tokenYs = await api.multiCall({ abi: 'address:yToken', calls: pairs, permitFailure: true })
+      const tokensAndOwners = []
+      pairs.forEach((pair, i) => {
+        if (tokenXs[i]) tokensAndOwners.push([tokenXs[i], pair])
+        if (tokenYs[i]) tokensAndOwners.push([tokenYs[i], pair])
+      })
+      return sumTokens2({ tokensAndOwners, api, permitFailure: true })
     }
   }
 })

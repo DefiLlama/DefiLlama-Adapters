@@ -21,7 +21,9 @@ module.exports = {
       '0x2b6b0d140122236d9a31014f01e1d5290b8a5310',
       '0x27780c3bbd33ca49e7c9ef414890e6b0a6131600',
       '0xef03313a5741c6c7bBC3BDb2D2C114128820f742',
-
+      '0x8db144eef6d8a4f5c20d582d75dd7f209e53f75b',
+      '0xd5f9f6c8fad5dad4360ba1b827bfdfe20185dd23',
+      '0x26f9c789dae102d9dcbbbd9f7a9dddadbe1e92e5',
     ],
   },
   ethereum: {

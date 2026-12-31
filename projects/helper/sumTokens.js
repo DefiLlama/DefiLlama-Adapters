@@ -1,14 +1,11 @@
 const { ibcChains, getUniqueAddresses } = require('./tokenMapping')
-const { get, post, } = require('./http')
+const { get, } = require('./http')
 const { sumTokens2: sumTokensEVM, nullAddress, } = require('./unwrapLPs')
 const { svmChains, svmChainsSet, } = require('./svmChainConfig')
 const sdk = require('@defillama/sdk')
-const { RateLimiter } = require("limiter");
+const avaxX = require('./chain/avaxX')
 
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+const { xrpl } = sdk.chains
 
 const helpers = {
   "eos": require("./chain/eos"),
@@ -26,12 +23,20 @@ const helpers = {
   "near": require("./chain/near"),
   "bitcoin": require("./chain/bitcoin"),
   "litecoin": require("./chain/litecoin"),
+  "bitcoincash": require("./chain/bitcoincash"),
   "dash": require("./chain/dash"),
   "kaspa": require("./chain/kaspa"),
+  "kadena": require("./chain/kadena"),
   "bsv": require("./chain/bsv"),
   "arweave": require("./chain/arweave"),
   "pi": require("./chain/pi"),
   "polkadot": require("./chain/polkadot"),
+  "kusama": require("./chain/kusama"),
+  "filecoin": require("./chain/filecoin"),
+  "neo3": require("./chain/neo3"),
+  "ontology": require("./chain/ontology"),
+  "proton": require("./chain/proton"),
+  "massa": require("./chain/massa"),
   "acala": require("./chain/acala"),
   "bifrost": require("./chain/bifrost"),
   "aelf": require("./chain/aelf"),
@@ -42,14 +47,27 @@ const helpers = {
   "starknet": require("./chain/starknet"),
   "brc20": require("./chain/brc20"),
   "doge": require("./chain/doge"),
+  "firo": require("./chain/firo"),
+  "handshake": require("./chain/handshake"),
+  "zcash": require("./chain/zcash"),
   "bittensor": require("./chain/bittensor"),
   "fuel": require("./chain/fuel"),
   "radixdlt": require("./chain/radixdlt"),
   "stellar": require("./chain/stellar"),
   "aleo": require("./chain/aleo"),
   "qubic": require("./chain/qubic"),
+  "saseul": require("./chain/saseul"),
   "constellation": require("./chain/constellation"),
   "supra": require("./chain/supra"),
+  "icp": require("./chain/icp"),
+  "canton": require("./chain/canton"),
+  "conflux": require("./chain/conflux"),
+  "nervos": require("./chain/nervos"),
+  "iota": require("./chain/iota"),
+  "mina": require("./chain/mina"),
+  "decred": require("./chain/decred"),
+  "casper": require("./chain/casper"),
+  "flux": require("./chain/flux"),
 }
 
 svmChains.forEach(chain => {
@@ -61,6 +79,7 @@ svmChains.forEach(chain => {
 const altEVMHelper = {
   "astar": require("./chain/astar"),
   "evmos": helpers.cosmos,
+  "oasis": require("./chain/oasis"), // oasis1... consensus accounts; 0x owners stay on the Emerald EVM path
 }
 
 const geckoMapping = {
@@ -96,12 +115,25 @@ async function sumTokens(options) {
 
   if (token) tokens = [token]
   if (owner) owners = [owner]
+  if (chain === 'avax') owners = await addAvaxXChainBalances(options, owners)
   const evmAddressExceptions = new Set(['tron', 'xdc'])
   const nonEvmOwnerFound = !evmAddressExceptions.has(chain) && owners.some(o => !o.startsWith('0x'))
   const isAltEvm = altEVMHelper[chain] && nonEvmOwnerFound
 
   if (!ibcChains.includes(chain) && !helpers[chain] && !specialChains.includes(chain) && !isAltEvm) {
     if (nonEvmOwnerFound) throw new Error('chain handler missing: ' + chain)
+    if (chain === 'xdc') {
+      // exchanges and XDC explorers print addresses as "xdc" + 40 hex chars; the RPC only accepts the 0x form
+      const toEvm = (address) => typeof address === 'string' && /^xdc[0-9a-fA-F]{40}$/.test(address) ? '0x' + address.slice(3) : address
+      options = {
+        ...options,
+        owners: owners.map(toEvm),
+        tokens: tokens.map(toEvm),
+        tokensAndOwners: tokensAndOwners.map(pair => pair.map(toEvm)),
+      }
+      delete options.owner
+      delete options.token
+    }
     return sumTokensEVM(options)
   }
 
@@ -172,49 +204,45 @@ async function sumTokens(options) {
   }
 }
 
-// limit it to 3 calls every 5 seconds
-const rippleApiLimiter = new RateLimiter({ tokensPerInterval: 3, interval: 5_000 });
-const rippleApiWithLimiter = (fn, tokensToRemove = 1) => async (...args) => {
-  await rippleApiLimiter.removeTokens(tokensToRemove);
-  return fn(...args);
+// Avalanche X-Chain (AVM) owners (X-avax1...) are invisible to the C-Chain evm path: count their native AVAX
+// straight into api.balances and hand only the remaining 0x owners back to the evm flow
+const isAvaxXChainAddress = (address) => /^(X-)?avax1[a-z0-9]{38}$/i.test(address)
+
+async function addAvaxXChainBalances(options, owners) {
+  const xOwners = owners.filter(isAvaxXChainAddress)
+  if (!xOwners.length) return owners
+  const { api } = options
+  if (!api) throw new Error('avax X-Chain owners require an api object')
+  await avaxX.sumTokens({ api, owners: xOwners.map(i => i.startsWith('X-') ? i : 'X-' + i) })
+  owners = owners.filter(i => !isAvaxXChainAddress(i))
+  options.owners = owners
+  delete options.owner
+  if (options.tokensAndOwners?.length)
+    options.tokensAndOwners = options.tokensAndOwners.filter(([, o]) => !isAvaxXChainAddress(o))
+  return owners
 }
 
-const getRippleBalance = rippleApiWithLimiter(_getRippleBalance)
-
-async function _getRippleBalance(account) {
-  const body = { "method": "account_info", "params": [{ account }] }
-  await sleep(500);
-  const res = await post('https://s1.ripple.com:51234', body)
-  if (res.result.error === 'actNotFound' || res.result.error === 'actMalformed') return 0
-  return res.result.account_data.Balance / 1e6
+// XRP balance in whole XRP (0 for unfunded accounts); the sdk rotates public XRPL nodes and retries
+// "tooBusy" / "slowDown" / 429 answers (XRPL_RPC overrides the node list)
+async function getRippleBalance(account) {
+  const drops = await xrpl.getXrpBalance({ account, ledgerIndex: 'validated' })
+  return Number(drops) / 1e6
 }
 
 async function addRippleTokenBalance({ account, api, whitelistedTokens }) {
 
   if (Array.isArray(whitelistedTokens) && whitelistedTokens.length)
     whitelistedTokens = new Set(whitelistedTokens.map(i => i.toLowerCase()))
-  const body = {
-    "method": "account_lines",
-    "params": [{
-      account,
-      ledger_index: "validated"
-    }]
-  }
-  await sleep(500);
-  const res = await post('https://s1.ripple.com:51234', body)
-  if (res.result.error === 'actNotFound') return {}
-
+  const lines = await xrpl.getAccountLines({ account, ledgerIndex: 'validated' }) // [] for unfunded accounts
 
   // Add token balances
-  if (res.result.lines) {
-    res.result.lines.forEach(line => {
-      const tokenKey = `${line.currency}.${line.account}`
-      if (whitelistedTokens && !whitelistedTokens.has(tokenKey.toLowerCase())) return;
-      // account_lines amounts are human-readable; scale tokens whose coins-server entry expects raw units
-      const decimals = rippleTokenDecimals[tokenKey.toLowerCase()] ?? 0
-      api.add(tokenKey, parseFloat(line.balance) * 10 ** decimals)
-    })
-  }
+  lines.forEach(line => {
+    const tokenKey = `${line.currency}.${line.account}`
+    if (whitelistedTokens && !whitelistedTokens.has(tokenKey.toLowerCase())) return;
+    // account_lines amounts are human-readable; scale tokens whose coins-server entry expects raw units
+    const decimals = rippleTokenDecimals[tokenKey.toLowerCase()] ?? 0
+    api.add(tokenKey, parseFloat(line.balance) * 10 ** decimals)
+  })
 
   return api.getBalances()
 }

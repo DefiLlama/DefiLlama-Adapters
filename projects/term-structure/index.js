@@ -403,39 +403,53 @@ const MARKET_BLACKLIST = {
   ],
 };
 
+const marketV1PromiseCache = {};
+const marketV2PromiseCache = {};
+
 async function getTermMaxMarketAddresses(api) {
   if (!ADDRESSES[api.chain].Factory) return [];
-  const logs = await getLogs({
-    api,
-    eventAbi: EVENTS.V1.CreateMarket,
-    fromBlock: ADDRESSES[api.chain].Factory.fromBlock,
-    target: ADDRESSES[api.chain].Factory.address,
-    onlyArgs: true,
-    extraKey: `termmax-market-v1-${api.chain}`,
-  });
-  return logs.map(([market]) => market);
+  const block = await api.getBlock();
+  const key = `${api.chain}-${block}`;
+  if (!marketV1PromiseCache[key]) {
+    marketV1PromiseCache[key] = getLogs({
+      api,
+      eventAbi: EVENTS.V1.CreateMarket,
+      fromBlock: ADDRESSES[api.chain].Factory.fromBlock,
+      target: ADDRESSES[api.chain].Factory.address,
+      onlyArgs: true,
+      extraKey: `termmax-market-v1-${api.chain}`,
+    }).then(logs => logs.map(([market]) => market));
+  }
+  return marketV1PromiseCache[key];
 }
 
 async function getTermMaxMarketV2Addresses(api) {
   if (!ADDRESSES[api.chain].FactoryV2) return [];
-  const addresses = [];
-  const tasks = [];
-  for (const factory of ADDRESSES[api.chain].FactoryV2) {
-    const task = async () => {
-      const logs = await getLogs({
-        api,
-        eventAbi: EVENTS.V2.MarketCreated,
-        fromBlock: factory.fromBlock,
-        target: factory.address,
-        onlyArgs: true,
-        extraKey: `termmax-market-v2-${api.chain}`,
-      });
-      for (const [market] of logs) addresses.push(market);
-    };
-    tasks.push(task());
+  const block = await api.getBlock();
+  const key = `${api.chain}-${block}`;
+  if (!marketV2PromiseCache[key]) {
+    marketV2PromiseCache[key] = (async () => {
+      const addresses = [];
+      const tasks = [];
+      for (const factory of ADDRESSES[api.chain].FactoryV2) {
+        const task = async () => {
+          const logs = await getLogs({
+            api,
+            eventAbi: EVENTS.V2.MarketCreated,
+            fromBlock: factory.fromBlock,
+            target: factory.address,
+            onlyArgs: true,
+            extraKey: `termmax-market-v2-${api.chain}`,
+          });
+          for (const [market] of logs) addresses.push(market);
+        };
+        tasks.push(task());
+      }
+      await Promise.all(tasks);
+      return addresses;
+    })();
   }
-  await Promise.all(tasks);
-  return addresses;
+  return marketV2PromiseCache[key];
 }
 
 async function getTermMaxMarketOwnerTokens(api) {

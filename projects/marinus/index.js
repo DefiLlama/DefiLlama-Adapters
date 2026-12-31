@@ -1,37 +1,63 @@
 const ADDRESSES = require('../helper/coreAssets.json')
 
-const WONE = ADDRESSES.harmony.WONE
-const MARKETS = [
-  [WONE, '0x1B880e387Ef12fc9540Be4a0c6AA7eAA356e1a9D'], // mWONE
-  ['0xBC594CABd205bD993e7FfA6F3e9ceA75c1110da5', '0xCB6a04a828E54d73eA20bBe061Eb8F72aEd9b0AE'], // mUSDC
-  ['0xF2732e8048f1a411C63e2df51d08f4f52E598005', '0x461cD43DA018A68dcc0b242448018ef9c9f3e890'], // mUSDT
+const WSEI = ADDRESSES.sei.WSEI
+const SPOL = '0xd1CD49A08AeF3Af93457aEc17C786C2b7F48eCd7' // Polygon Labs liquid-staked POL
+
+// MPool -> underlying
+const seiMPools = {
+  '0xC9B14f5164E6fE89D71E21D0B7c40Ee7db8367d4': WSEI, // mSEI
+  '0x9a50eDE5c7db417ebe65107d68Bda6c36c807859': ADDRESSES.sei.USDC_Circle, // mUSDC
+  '0x14914cA91A6C1d82F03c3fE51B4AAf7d031a37bF': ADDRESSES.sei.USDT0, // mUSDT0
+}
+
+const seiStakingPools = [
+  '0xcfE179E0A6ca284Ec02E0c8656992c870371Ba03', // smSEI
+  '0xAa1331C59B8FA07bf17DA828328f11Ae43061513', // srSEI
 ]
-const STAKING_POOLS = ['0x24770D9780043b5C4fc54F22F72400542c201dCB', '0x2BaE69378cE5a5e94F1AB4BF45AB4c55C847765F']
 
-function isNonZero(addr) {
-  return typeof addr === 'string' && addr.toLowerCase() !== ADDRESSES.null.toLowerCase()
+const polygonMPools = {
+  '0xA8Ab73Fdce0A8050D4345E4F5A881cC57df025bE': ADDRESSES.polygon.WMATIC_2, // mPOL (WPOL)
+  '0x0972Fc4889346067dDEeFcD022dF7982dF744dD9': ADDRESSES.polygon.USDC_CIRCLE, // mUSDC
+  '0x0559501DDdE3fdbc6F356A523e07325774dE2339': ADDRESSES.polygon.USDT, // mUSDT0
 }
 
-async function tvl(api) {
-  const pools = MARKETS.map(([, pool]) => pool)
-  const strategies = await api.multiCall({ abi: 'address:strategy', calls: pools })
-  const tokensAndOwners = [
-    ...MARKETS,
-    ...MARKETS.map(([token], i) => [token, strategies[i]]).filter(([, owner]) => isNonZero(owner)),
-    ...STAKING_POOLS.flatMap(p => [[WONE, p], [ADDRESSES.null, p]]),
-  ]
-  await api.sumTokens({ tokensAndOwners })
-  const delegated = await api.multiCall({ abi: 'uint256:totalDelegated', calls: STAKING_POOLS })
-  delegated.forEach(d => api.add(ADDRESSES.null, d))
+const smPolVault = '0x31E8a6c0f710A42593917F1f53E3e13246E8102d' // smPOL (ERC-4626 over sPOL)
+
+const smBnbPool = '0x2613EF5f4826380a6760D53fa4c56BFC70262Ef7' // smBNB (BNB native staking via StakeHub)
+
+async function seiTvl(api) {
+  await api.sumTokens({ tokensAndOwners: Object.entries(seiMPools).map(([pool, token]) => [token, pool]) })
+  await api.sumTokens({ owners: seiStakingPools, tokens: [WSEI, ADDRESSES.null] })
+  api.addGasToken(await api.multiCall({ abi: 'uint256:totalDelegated', calls: seiStakingPools }))
 }
 
-async function borrowed(api) {
-  const pools = MARKETS.map(([, pool]) => pool)
-  const borrows = await api.multiCall({ abi: 'uint256:totalBorrows', calls: pools })
-  MARKETS.forEach(([token], i) => api.add(token, borrows[i]))
+async function polygonTvl(api) {
+  await api.sumTokens({
+    tokensAndOwners: [
+      ...Object.entries(polygonMPools).map(([pool, token]) => [token, pool]),
+      [SPOL, smPolVault],
+    ],
+  })
+}
+
+async function bscTvl(api) {
+  // totalPooledBNB = liquid buffer + delegated (StakeHub credit, rewards included) + unbonding
+  api.addGasToken(await api.call({ abi: 'uint256:totalPooledBNB', target: smBnbPool }))
+}
+
+const borrowed = (mPools) => async (api) => {
+  api.add(Object.values(mPools), await api.multiCall({ abi: 'uint256:totalBorrows', calls: Object.keys(mPools) }))
 }
 
 module.exports = {
-  methodology: 'TVL is tracked as the underlying liquidity supplied to Marinus mToken markets (mWONE/mUSDC/mUSDT) on Harmony — pool cash plus each pool\'s lend strategy — and ONE in the Validator and Stablecoin-Reward pools (delegated + WONE + native ONE). Borrowed (totalBorrows) is reported separately.',
-  harmony: { tvl, borrowed },
+  methodology: 'TVL counts the underlying tokens held by the Marinus MPools, the SEI in the smSEI and srSEI staking pools (delegated plus liquid), the sPOL held by the smPOL vault on Polygon, and the BNB backing the smBNB staking pool on BSC (liquid, delegated and unbonding). Borrowed is the MPools totalBorrows.',
+  hallmarks: [
+    ['2026-10-20', 'Marinus moves to Sei; Harmony markets retired'],
+    ['2026-11-12', 'Polygon markets and smPOL vault deployed'],
+    ['2026-12-03', 'smBNB staking pool launches on BSC'],
+  ],
+  harmony: { tvl: () => ({}), borrowed: () => ({}) },
+  sei: { tvl: seiTvl, borrowed: borrowed(seiMPools) },
+  polygon: { tvl: polygonTvl, borrowed: borrowed(polygonMPools) },
+  bsc: { tvl: bscTvl },
 }

@@ -3,6 +3,7 @@ const { sumTokensExport, sumTokens2 } = require('../helper/unwrapLPs')
 
 const LBTCV = '0x5401b8620E5FB570064CA9114fd1e135fd77D57c'       // vault (ETH/Base/BSC)
 const SONIC_VAULT = '0x309f25d839a2fe225e80210e110C99150Db98AAF'  // vault (Sonic)
+const BTCOC = '0xf14f678d9c05798ba61652a950a05d74ad2e0a6c'        // Bitcoin Onchain Credit Strategy
 
 const LBTC = ADDRESSES.etlk.LBTC
 
@@ -105,6 +106,14 @@ async function tvlEthExtras(api) {
   }
 
   await sumTokens2({ api, owner: LBTCV, resolveUniV4: true, })
+
+  // 3. Include pending BTCOC redemption claims, which are denominated in BTC.b
+  const pendingBtcoc = await api.call({
+    target: BTCOC,
+    abi: 'function pendingAssetsOf(address) view returns (uint256)',
+    params: [LBTCV],
+  })
+  if (pendingBtcoc && pendingBtcoc !== '0') api.add(ADDRESSES.ethereum.BTC_b, pendingBtcoc)
 }
 
 async function tvlCornExtras(api) {
@@ -133,7 +142,7 @@ module.exports = {
     tvl: composeChainTVL(
       sumTokensExport({
         owners: [LBTCV],
-        tokens: [ADDRESSES.ethereum.WBTC, ADDRESSES.ethereum.LBTC, ADDRESSES.ethereum.cbBTC, '0x13cc1b39cb259ba10cd174eae42012e698ed7c51', '0xf14f678d9c05798ba61652a950a05d74ad2e0a6c'],
+        tokens: [ADDRESSES.ethereum.WBTC, ADDRESSES.ethereum.LBTC, ADDRESSES.ethereum.cbBTC, ADDRESSES.ethereum.BTC_b, '0x13cc1b39cb259ba10cd174eae42012e698ed7c51', BTCOC],
         resolveUniV3: true,
       }),
       [tvlEthExtras]
@@ -175,5 +184,5 @@ module.exports = {
     tvl: sumTokensExport({ owners: [SONIC_VAULT], tokens: [ADDRESSES.sonic.LBTC] }),
   },
 
-  methodology: 'TVL = assets in vaults + positions in DeFi protocols.',
+  methodology: 'Bitcoin Earn distributes exposure across a set of isolated sub-vaults run by independent managers, each with its own strategy and risk profile. TVL = assets in vaults + positions in DeFi protocols.',
 }

@@ -28,6 +28,11 @@ module.exports = uniV3Export({
     isAlgebra: true,
     fromBlock: 85606804,
   },
+  anubi: {
+    factory: '0x10253594A832f967994b44f33411940533302ACb',
+    isAlgebra: true,
+    fromBlock: 14481466,
+  },
 /*   mantra: {
     factory: '0x10253594A832f967994b44f33411940533302ACb',
     isAlgebra: true,
@@ -38,7 +43,10 @@ module.exports = uniV3Export({
 module.exports.mantra = {
   tvl: async api => {
     const config = await getConfig('quickswap-v4/mantra', 'https://api.quickswap.exchange/utils/search-token-pair/v4?chainId=5888')
-    const ownerTokens = config.data.pairs.map(i => [[i.token0.id, i.token1.id], i.id])
+    const pairs = config?.data?.pairs
+    if (!Array.isArray(pairs) || pairs.length === 0)
+      throw new Error('No MANTRA pairs returned by Quickswap API')
+    const ownerTokens = pairs.map(i => [[i.token0.id, i.token1.id], i.id])
     return sumTokens2({ api, ownerTokens, permitFailure: true, })
   }
 }

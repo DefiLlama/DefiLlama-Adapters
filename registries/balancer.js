@@ -53,12 +53,13 @@ const balancerV2Blacklist = [
 const balancerV2Vault = '0xBA12222222228d8Ba445958a75a0704d566BF2C8'
 
 function balV2Chain(fromBlock) {
-  return { vault: balancerV2Vault, fromBlock, blacklistedTokens: balancerV2Blacklist }
+  return { vault: balancerV2Vault, fromBlock, blacklistedTokens: balancerV2Blacklist, onlyUseExistingCache: true }
 }
 
 const configs = {
   // ===== Balancer V2 (onChainTvl) =====
   'balancer': {
+    hallmarks: [['2026-10-30', 'Balancer pausable pools move to withdrawals-only']],
     ethereum: balV2Chain(12272146),
     polygon: balV2Chain(15832990),
     arbitrum: balV2Chain(222832),
@@ -133,17 +134,17 @@ const configs = {
   // ===== Balancer V3 (v3Tvl) =====
   'balancer-v3': {
     _options: { helperType: 'v3' },
-    xdai: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 37360338 },
-    ethereum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 21332121, blacklistedTokens: [
+    xdai: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 37360338, onlyUseExistingCache: true },
+    ethereum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 21332121, onlyUseExistingCache: true, blacklistedTokens: [
       '0x8399c8fc273bd165c346af74a02e65f10e4fd78f', // vgUSDC
     ] },
-    arbitrum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 297810187 },
-    base: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 25343854 },
-    optimism: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 133969439 },
-    avax: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 59955604 },
-    hyperliquid: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 6132445 },
-    plasma: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 782595 },
-    monad: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 22091249 }
+    arbitrum: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 297810187, onlyUseExistingCache: true },
+    base: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 25343854, onlyUseExistingCache: true },
+    optimism: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 133969439, onlyUseExistingCache: true },
+    avax: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 59955604, onlyUseExistingCache: true },
+    hyperliquid: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 6132445, onlyUseExistingCache: true },
+    plasma: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 782595, onlyUseExistingCache: true },
+    monad: { vault: '0xbA1333333333a1BA1108E8412f11850A5C319bA9', fromBlock: 22091249, onlyUseExistingCache: true }
   },
   'beethovenx-v3': {
     _options: { helperType: 'v3' },
@@ -152,6 +153,26 @@ const configs = {
   'coinhain': {
     _options: { helperType: 'v3' },
     bsc: { vault: '0xb61cb1E8EF4BB1b74bB858B8B60d82d79488F13D', fromBlock: 60471472 },
+  },
+  'bush': {
+    _options: { helperType: 'v3' },
+    robinhood: { vault: '0xB055000fbE3cc9bDE7742C583a86cc6283E3fF85', fromBlock: 24180135 },
+  },
+  'tickerspring-baskets': {
+    _options: { helperType: 'v3' },
+    methodology: 'TVL is the tokens held by the TickerSpring Balancer V3 vault on Robinhood Chain for its baskets: weighted pools of Stock Tokens, crypto tokens and USDG or WETH. SPRING, the TickerSpring token, is excluded.',
+    start: '2026-10-08', // vault deployed 2026-10-08 20:09 UTC
+    robinhood: { vault: '0xb01B26D72EB3a5d7846C36fc21e4e3B96994DaF2', fromBlock: 83584185, blacklistedTokens: [
+      '0x440e339a46eaa3bE8d723c2cBED2A30af74536D5', // SPRING, the parent protocol's token
+    ] },
+  },
+  'frontier-fi': {
+    _options: { helperType: 'v3' },
+    methodology: 'TVL is the total value of tokens held in the Frontier Finance Balancer V3 Vault across all registered pools.',
+    start: '2026-11-12', // Base vault deployed 2026-11-12
+    ethereum: { vault: '0xFF00009C1A83Ec25434522ef355b99e9a70000FF', fromBlock: 26444019 },
+    base: { vault: '0xFF00009C1A83Ec25434522ef355b99e9a70000FF', fromBlock: 56621235 },
+    monad: { vault: '0xFF00009C1A83Ec25434522ef355b99e9a70000FF', fromBlock: 124803594 },
   },
 
   // ===== Balancer V1 (v1Tvl) =====
@@ -162,12 +183,42 @@ const configs = {
   },
   'balancer-v1': {
     _options: { helperType: 'v1' },
-    ethereum: { factory: '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd', fromBlock: 9562480, blacklistedTokens: [
+    ethereum: { factory: '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd', fromBlock: 9562480, onlyUseExistingCache: true, blacklistedTokens: [
       "0xC011A72400E58ecD99Ee497CF89E3775d4bd732F",
       ADDRESSES.ethereum.sUSD_OLD,
       "0x00f109f744B5C918b13d4e6a834887Eb7d651535", "0x645F7dd67479663EE7a42feFEC2E55A857cb1833", "0x4922a015c4407F87432B179bb209e125432E4a2A",
       "0xdA16D6F08F20249376d01a09FEBbAd395a246b2C", "0x9be4f6a2558f88A82b46947e3703528919CE6414",
-    ]},
+    ], permitFailure: true }, // several paused tokens (PieDAO pies etc.) revert balanceOf
+  },
+  'klex': {
+    klaytn: { vault: '0xb519Cf56C63F013B0320E89e1004A8DE8139dA27', fromBlock: 99368355, onlyUseExistingCache: true },
+  },
+  'polaris-finance': {
+    misrepresentedTokens: true,
+    methodology: 'Pool2 TVL accounts for all LPs staked in Dawn, Staking TVL accounts for all tokens staked in Sunrise.',
+    aurora: {
+      vault: '0x6985436a0E5247A3E1dc29cdA9e1D89C5b59e26b', fromBlock: 71729132,
+      // xpolar held by the sunrise contracts + single-stake tokens held by the xpolar reward pool
+      staking: { __sumTokens: { tokensAndOwners: [
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0xA452f676F109d34665877B7a7B203f2B445D7DE0'], // polarSunrise
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0x203a65b3153C55B57f911Ea73549ed0b8EC82B2D'], // tripolarSunrise
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0x37223e0066969027954a5499ea4445bB9F55b36F'], // uspSunrise
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0x33Fd42C929769f2C57cD68353Bff0bD7C6c51604'], // ethernalSunrise
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0x494E811678f84816878A6e7e333f834Be7d4f21D'], // orbitalSunrise
+        ['0xeAf7665969f1DaA3726CEADa7c40Ab27B3245993', '0x5DB00aeFe6404A08802678480e953ACb32E14Eab'], // binarisSunrise
+        ['0x17cbd9C274e90C537790C51b4015a65cD015497e', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // ETHERNAL
+        ['0x266437E6c7500A947012F19A3dE96a3881a0449E', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // EBOND
+        ['0x3AC55eA8D2082fAbda674270cD2367dA96092889', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // ORBITAL
+        ['0x192bdcdd7b95A97eC66dE5630a85967F6B79e695', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // OBOND
+        ['0xa69d9Ba086D41425f35988613c156Db9a88a1A96', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // USP
+        ['0xcE32b28c19C61B19823395730A0c7d91C671E54b', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // USPBOND
+        ['0xf0f3b9Eee32b1F490A4b8720cf6F005d4aE9eA86', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // POLAR
+        ['0x3a4773e600086A753862621A26a2E3274610da43', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // PBOND
+        ['0x60527a2751A827ec0Adf861EfcAcbf111587d748', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // TRIPOLAR
+        ['0x8200B4F47eDb608e36561495099a8caF3F806198', '0x140e8a21d08cbb530929b012581a7c7e696145ef'], // TRIBOND
+      ] } },
+    },
+    telos: { vault: '0x9Ced3B4E4DC978265484d1F1f569010E13f911c9', fromBlock: 319760799 },
   },
 }
 
