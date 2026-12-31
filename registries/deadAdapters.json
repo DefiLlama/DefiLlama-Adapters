@@ -2435,6 +2435,13 @@
       "tvl": "_f"
     }
   },
+  "exsat": {
+    "methodology": "TVL for the exSat Bridge represents the total balance in custody BTC addresses, reflecting BTC assets bridged to the exSat network.",
+    "deadFrom": "2026-12-28",
+    "bitcoin": {
+      "tvl": "_f"
+    }
+  },
   "fabric": {
     "timetravel": false,
     "solana": {

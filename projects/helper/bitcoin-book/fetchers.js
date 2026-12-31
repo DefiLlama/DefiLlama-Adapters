@@ -85,17 +85,6 @@ module.exports = {
     const { btc } = await getConfig('bedrock.btc_address', API_URL)
     return btc
   },
-  exsatCreditStaking: async () => {
-    const response = await post('https://rpc-us.exsat.network/v1/chain/get_table_rows', {
-      json: true,
-      code: "custody.xsat",
-      scope: "custody.xsat",
-      table: "custodies",
-      limit: "100",
-      show_payer: true
-    })
-    return response.rows.map(row => row.data.btc_address);
-  },
   fbtc: async () => {
     const api = new sdk.ChainApi({ chain: 'ethereum' })
     const staticAddresses = await getConfig('fbtc', undefined, {
@@ -268,43 +257,6 @@ module.exports = {
         return groups.filter(i => i.isWalletRegistry).map(i => p2wpkhAddress(i.groupPublicKey.pubKey))
       }
     })
-  },
-  exsatBridge: async () => {
-    const API_URL = 'https://raw.githubusercontent.com/exsat-network/exsat-defillama/refs/heads/main/bridge-bitcoin.json'
-    const API2_URL = 'https://rpc-us.exsat.network/v1/chain/get_table_rows'
-
-    const config = await getConfig('exsat', API_URL)
-    const custody_addresses = config['custody_addresses'];
-    const custody_ids = config['custody_ids'];
-    const owners = [...custody_addresses];
-
-    for (let custody_id of custody_ids) {
-      let lower_bound = null;
-      let hasMore = true;
-
-      while (hasMore) {
-        const response = await post(API2_URL, {
-          "json": true,
-          "code": "brdgmng.xsat",
-          "scope": custody_id,
-          "table": "addrmappings",
-          "lower_bound": lower_bound,
-          "upper_bound": null,
-          "index_position": 1,
-          "key_type": "",
-          "limit": "100",
-          "reverse": false,
-          "show_payer": true
-        });
-
-        const addrs = response.rows.map(row => row.data.btc_address);
-        owners.push(...addrs);
-
-        hasMore = response.more;
-        lower_bound = response.next_key;
-      }
-    }
-    return owners
   },
   dlcLink: async () => {
     const config = await getConfig('dlc-link', 'https://api.dlc.link/v1/ibtc/proof-of-reserve')
