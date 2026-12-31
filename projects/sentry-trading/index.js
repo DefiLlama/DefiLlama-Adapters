@@ -3,19 +3,20 @@ const { sumTokens2 } = require('../helper/unwrapLPs')
 const ADDRESSES = require('../helper/coreAssets.json')
 const { baseReserve } = require('./positionMath')
 
-// TVL is the liquidity held in those launch pools. Two generations exist
-// and both are live, so both are counted:
+// Count only the base-side liquidity of the launch pools.
 //
 //   v3 — the original factory. LP is a Uniswap V3 NFT locked in the
 //        factory; the pool contract itself custodies the tokens, so the
 //        pool balances are the TVL.
-//   v4 — the current factory. Uniswap V4 has no per-pool contract and no
+//   v4 — Uniswap V4 has no per-pool contract and no
 //        LP NFT: every pool's funds sit commingled in the PoolManager
 //        singleton and the position is a mapping entry owned by the
 //        factory (older launches) or the immutable SentryLPVault (current
 //        launches). Pool balances therefore cannot be read directly, so
 //        each position's reserves are derived from its liquidity, tick
 //        range, and the pool's current price.
+//   v5 — on Ink, the Calamari vault permanently locks one initial
+//        position per launch. The vault publishes its range and liquidity.
 
 const CONFIG = {
   robinhood: {
@@ -39,12 +40,24 @@ const CONFIG = {
     stateView: '0x76fd297e2d437cd7f76d50f01afe6160f86e9990',
     vault: '0x86585D4474C78c1C0fA1f8771682E9aD020787eC',
     weth: ADDRESSES.ink.WETH,
+    // https://www.sentry.trading/guide#chains-contracts
+    v5: {
+      fromBlock: 63876573,
+      factory: '0x802eE2D4fD825075CA133d406214905033504314',
+      vault: '0x2F89839ef8b4C930aC70f3Faf9dE37deCFd1D4Aa',
+      stateView: '0x9Bf3f07e41e05D658248467760C745E278EF6211',
+    },
+    sentry: '0x33Fff28D963ecD1aF7BFcfFD271B688a137D46B8',
+    staking: '0x99E618E0e55946ee071F1945F604460ed0e1ea90',
+    stakingBlock: 64477259,
   },
 }
 
 const ABI = {
   poolInitialized: 'event PoolInitialized(address indexed pool, address indexed token)',
   tokenDeployedV4: 'event TokenDeployed(address indexed token, string name, string symbol, address indexed creator, bytes32 indexed poolId)',
+  launched: 'event Launched(address indexed token, address indexed creator, address indexed base, bytes32 id)',
+  locked: 'event Locked(address indexed token, int24 lower, int24 upper, uint128 liquidity, uint256 deposited)',
   launches: 'function launches(address) view returns (address baseToken, address creator, address hook, int24 tickLower, int24 tickUpper)',
   getSlot0: 'function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
   getPositionInfo: 'function getPositionInfo(bytes32 poolId, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns (uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128)',
@@ -55,9 +68,10 @@ const ABI = {
 const ZERO_SALT = '0x' + '0'.repeat(64)
 
 async function v3Tvl(api, config) {
+  const block = await api.getBlock()
   const ownerTokens = []
   for (const [factory, fromBlock] of config.v3Factories) {
-    if (api.block < fromBlock) continue
+    if (block < fromBlock) continue
     const logs = await getLogs2({
       api,
       target: factory,
@@ -73,12 +87,13 @@ async function v3Tvl(api, config) {
 
 async function v4Tvl(api, config) {
   if (!config.v4Factories?.length) return
+  const block = await api.getBlock()
 
   // 1. Enumerate launches. Each factory records its own pools, so the
   //    lookup below has to stay grouped by the factory that owns them.
   const launches = []
   for (const [factory, fromBlock] of config.v4Factories) {
-    if (api.block < fromBlock) continue
+    if (block < fromBlock) continue
     const logs = await getLogs2({
       api,
       target: factory,
@@ -139,15 +154,55 @@ async function v4Tvl(api, config) {
   })
 }
 
+async function v5Tvl(api, { v5, sentry }, ownTokenPairs = false) {
+  if (!v5) return
+  const block = await api.getBlock()
+  if (block < v5.fromBlock) return
+  const { fromBlock, factory, vault, stateView } = v5
+  // Keep SENTRY-denominated locked positions in pool2. Read each price only
+  // in its own category, and never count the launched token side.
+  const all = await getLogs2({ api, target: factory, eventAbi: ABI.launched, fromBlock })
+  const launches = all.filter(({ base }) => (base.toLowerCase() === sentry.toLowerCase()) === ownTokenPairs)
+  if (!launches.length) return
+
+  // Locked is emitted by the vault and Launched by the factory in the same
+  // transaction. Match on token rather than relying on RPC response order.
+  const locks = await getLogs2({ api, target: vault, eventAbi: ABI.locked, fromBlock })
+  const positions = new Map(locks.map(lock => [lock.token.toLowerCase(), lock]))
+  const prices = await api.multiCall({
+    target: stateView,
+    abi: ABI.getSlot0,
+    calls: launches.map(({ id }) => ({ params: [id] })),
+  })
+
+  launches.forEach(({ token, base }, i) => {
+    const lock = positions.get(token.toLowerCase())
+    if (!lock) throw new Error(`Missing Calamari vault lock for ${token}`)
+    // The zero address is native ETH (currency0). A stock base can be on either side.
+    const amount = baseReserve(BigInt(lock.liquidity), BigInt(prices[i].sqrtPriceX96),
+      Number(lock.lower), Number(lock.upper), token.toLowerCase() < base.toLowerCase())
+    api.add(base, amount.toString())
+  })
+}
+
+async function staking(api) {
+  const { staking, stakingBlock, sentry } = CONFIG.ink
+  const block = await api.getBlock()
+  if (block < stakingBlock) return
+  // Principal only: duration-weighted balances and unclaimed ETH are not deposits.
+  api.add(sentry, await api.call({ target: staking, abi: 'uint256:totalStaked' }))
+}
+
 async function tvl(api) {
   const config = CONFIG[api.chain]
   await v3Tvl(api, config)
   await v4Tvl(api, config)
+  await v5Tvl(api, config)
 }
 
 module.exports = {
-  methodology: "TVL is the base-asset liquidity held in the pools created by the Sentry Launch Factory, across both live generations, on Robinhood Chain and Ink. v3 launches hold liquidity in a Uniswap V3 pool contract whose LP NFT is permanently locked in the factory, so the WETH balance of each pool is counted directly. v4 launches have no per-pool contract: funds sit in the Uniswap V4 PoolManager singleton and the position is owned by the factory or by the immutable SentryLPVault, so each position's base-asset reserve is derived from its liquidity, tick range and the pool's current price. Both WETH-paired and tokenized-stock-paired launches are included. The launched token's own side of the pair is excluded, since its only market is the pool being measured.",
+  methodology: "Counts the base assets in Sentry launch pools on Robinhood Chain and Ink. V3 uses pool WETH balances. V4 and Ink Calamari V5 use the factory or vault position's liquidity, tick range and current pool price. Pool2 reports the SENTRY side of locked V5 launch positions. Staking reports SENTRY principal in the Ink staking contract. Excludes launched tokens, treasury assets and the separate ETH/SENTRY pool.",
   doublecounted: true,
   robinhood: { tvl, start: '2026-07-02' },
-  ink: { tvl, start: '2026-03-13' },
+  ink: { tvl, staking, pool2: api => v5Tvl(api, CONFIG.ink, true), start: '2026-03-13' },
 }

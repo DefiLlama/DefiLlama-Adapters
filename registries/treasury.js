@@ -5680,6 +5680,12 @@ const configs = {
     },
   },
   'treasury/sentry-trading': {
+    ink: {
+      // Ink treasury Safe. Keep SENTRY held here separate from external assets.
+      owners: ['0xFFC93474D99f07e8d0F1c7c8c5B93BaA2feDDd07'],
+      tokens: [nullAddress, ADDRESSES.ink.WETH, ADDRESSES.ink.USDT0, ADDRESSES.ink.USDC, '0xe343167631d89B6Ffc58B88d6b7fB0228795491D'], // USDG
+      ownTokens: ['0x33Fff28D963ecD1aF7BFcfFD271B688a137D46B8'],
+    },
     robinhood: {
       tokens: [nullAddress],
       owners: ['0x8852BC7Ca269c276264b8Ad7869956C26304a740'],
