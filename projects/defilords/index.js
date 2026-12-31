@@ -1,4 +1,5 @@
-const { sumTokens2 } = require('../helper/unwrapLPs')
+const ADDRESSES = require('../helper/coreAssets.json')
+const { sumTokens2, PANCAKE_NFT_ADDRESS } = require('../helper/unwrapLPs')
 
 const config = {
     arbitrum: {
@@ -28,8 +29,31 @@ async function tvl(api) {
     if (cfg.lpVaults) await sumTokens2({api, owners: cfg.lpVaults, resolveUniV3: true})
 }
 
+// Earn vaults (dlSTOCKLP). Each customer position is a PancakeSwap V3 stock/USDT NFT owned by the vault contract itself.
+// Tokens waiting to be added to a position sit in the vault as plain stock and USDT balances.
+const bscEarnVaults = [
+    '0xB0E4F72248Ef9CA3aC4a7f84BE64D8C19b97ED0c', // TSLAB/USDT 0.25%
+    '0xB60248442cecd45Bbf6B4600bce20A95A989Ab7e', // QQQB/USDT 0.05%
+    '0xeF0ab52242B2c6bd350B714c8FF91052A19F74D3', // NVDAB/USDT 0.25%
+]
+
+async function bscTvl(api) {
+    const usdt = ADDRESSES.bsc.USDT
+    const stocks = await api.multiCall({ abi: 'address:stock', calls: bscEarnVaults })
+    await sumTokens2({
+        api,
+        owners: bscEarnVaults,
+        ownerTokens: bscEarnVaults.map((vault, i) => [[usdt, stocks[i]], vault]),
+        resolveUniV3: true,
+        uniV3ExtraConfig: { nftAddress: PANCAKE_NFT_ADDRESS },
+        uniV3WhitelistedTokens: [usdt, ...stocks],
+    })
+}
+
 module.exports = {
-  methodology: 'TVL counts totalAssets reported by all live DefiLords ERC4626 vaults and the underlying from UniV3 positions held by LPVault.',
+  doublecounted: true,
+  methodology: 'TVL counts totalAssets reported by all live DefiLords ERC4626 vaults and the underlying from UniV3 positions held by LPVault. On BNB Chain it counts the stock tokens and USDT in the PancakeSwap V3 positions held by the Earn vaults, plus the stock tokens and USDT held directly by those vaults.',
   arbitrum: { tvl },
   ethereum: { tvl },
+  bsc: { tvl: bscTvl },
 };
