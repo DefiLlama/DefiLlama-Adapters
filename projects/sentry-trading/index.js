@@ -68,9 +68,10 @@ const ABI = {
 const ZERO_SALT = '0x' + '0'.repeat(64)
 
 async function v3Tvl(api, config) {
+  const block = await api.getBlock()
   const ownerTokens = []
   for (const [factory, fromBlock] of config.v3Factories) {
-    if (api.block < fromBlock) continue
+    if (block < fromBlock) continue
     const logs = await getLogs2({
       api,
       target: factory,
@@ -86,12 +87,13 @@ async function v3Tvl(api, config) {
 
 async function v4Tvl(api, config) {
   if (!config.v4Factories?.length) return
+  const block = await api.getBlock()
 
   // 1. Enumerate launches. Each factory records its own pools, so the
   //    lookup below has to stay grouped by the factory that owns them.
   const launches = []
   for (const [factory, fromBlock] of config.v4Factories) {
-    if (api.block < fromBlock) continue
+    if (block < fromBlock) continue
     const logs = await getLogs2({
       api,
       target: factory,
@@ -153,7 +155,9 @@ async function v4Tvl(api, config) {
 }
 
 async function v5Tvl(api, { v5, sentry }, ownTokenPairs = false) {
-  if (!v5 || api.block < v5.fromBlock) return
+  if (!v5) return
+  const block = await api.getBlock()
+  if (block < v5.fromBlock) return
   const { fromBlock, factory, vault, stateView } = v5
   // Keep SENTRY-denominated locked positions in pool2. Read each price only
   // in its own category, and never count the launched token side.
@@ -183,7 +187,8 @@ async function v5Tvl(api, { v5, sentry }, ownTokenPairs = false) {
 
 async function staking(api) {
   const { staking, stakingBlock, sentry } = CONFIG.ink
-  if (api.block < stakingBlock) return
+  const block = await api.getBlock()
+  if (block < stakingBlock) return
   // Principal only: duration-weighted balances and unclaimed ETH are not deposits.
   api.add(sentry, await api.call({ target: staking, abi: 'uint256:totalStaked' }))
 }
