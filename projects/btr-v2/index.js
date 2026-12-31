@@ -16,6 +16,6 @@ module.exports = {
   doublecounted: true,
   methodology: "Sums the token balances held by every official BTR V2 pool listed by the PoolFactory, plus the liquidity each asset's yield hook has deposited in external lending markets or vaults (Aave v3, Euler v2, Pendle, Curvance and other allowlisted venues) on the pool's behalf, valued at the hook's reported NAV. That liquidity is also counted in those venues' TVL.",
   start: '2026-11-12',
-  hallmarks: [['2026-11-12', 'V2 launch']],
+  hallmarks: [['2026-11-12', 'V2 launch'], ['2026-12-30', 'V2.3 upgrade']],
   monad: { tvl },
 }
