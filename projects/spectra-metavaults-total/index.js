@@ -12,21 +12,55 @@ const CHAIN_TO_API_NETWORK = {
   flare: "flare",
 };
 
+const CHAIN_TO_CHAIN_ID = {
+  ethereum: 1,
+  arbitrum: 42161,
+  base: 8453,
+  avax: 43114,
+  katana: 747474,
+  flare: 14,
+};
+
 const SPECTRA_API_BASE = "https://api.spectra.finance/v1";
+const SPECTRA_V2_HIDDEN_API = "https://api.spectra.finance/v2/metavaults?includeHidden=true";
+
+const getHiddenInfraVaults = async (chainId) => {
+  const response = await getConfig(
+    "spectra-metavaults-api/v2-hidden",
+    SPECTRA_V2_HIDDEN_API
+  );
+  const metavaults = Array.isArray(response) ? response : response?.data;
+  if (!Array.isArray(metavaults)) return [];
+
+  return metavaults
+    .filter((mv) => Number(mv.chainId) === chainId && mv.status === "HIDDEN")
+    .map((mv) => mv.infraVault);
+};
 
 const tvl = async (api) => {
   const network = CHAIN_TO_API_NETWORK[api.chain];
-  if (!network) return;
+  const chainId = CHAIN_TO_CHAIN_ID[api.chain];
+  if (!network || !chainId) return;
 
-  const metavaults = await getConfig(
-    `spectra-metavaults-api/${network}`,
-    `${SPECTRA_API_BASE}/${network}/metavaults`
-  );
-  if (!Array.isArray(metavaults) || !metavaults.length) return;
+  const [metavaults, hiddenInfraVaults] = await Promise.all([
+    getConfig(
+      `spectra-metavaults-api/${network}`,
+      `${SPECTRA_API_BASE}/${network}/metavaults`
+    ),
+    getHiddenInfraVaults(chainId),
+  ]);
 
-  const infraVaults = metavaults
-    .map((mv) => mv.infraVault)
-    .filter((v) => v && v.toLowerCase() !== ZERO_ADDRESS);
+  const visibleInfraVaults = Array.isArray(metavaults)
+    ? metavaults.map((mv) => mv.infraVault)
+    : [];
+
+  const infraVaults = [
+    ...new Set(
+      [...visibleInfraVaults, ...hiddenInfraVaults]
+        .filter((v) => v && v.toLowerCase() !== ZERO_ADDRESS)
+        .map((v) => v.toLowerCase())
+    ),
+  ];
   if (!infraVaults.length) return;
 
   const [assets, totalAssets] = await Promise.all([
