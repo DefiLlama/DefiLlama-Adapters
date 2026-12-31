@@ -64,10 +64,6 @@ const configs = {
     doublecounted: true,
     start: '2024-10-23',
   },
-  "exsat": {
-    bitcoin: 'exsatBridge',
-    methodology: 'TVL for the exSat Bridge represents the total balance in custody BTC addresses, reflecting BTC assets bridged to the exSat network.',
-  },
   "fbtc": {
     bitcoin: 'fbtc',
     timetravel: false,
