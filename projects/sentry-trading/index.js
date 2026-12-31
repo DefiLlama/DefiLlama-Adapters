@@ -152,10 +152,13 @@ async function v4Tvl(api, config) {
   })
 }
 
-async function v5Tvl(api, { v5, sentry }) {
+async function v5Tvl(api, { v5, sentry }, ownTokenPairs = false) {
   if (!v5 || api.block < v5.fromBlock) return
   const { fromBlock, factory, vault, stateView } = v5
-  const launches = await getLogs2({ api, target: factory, eventAbi: ABI.launched, fromBlock })
+  // Keep SENTRY-denominated locked positions in pool2. Read each price only
+  // in its own category, and never count the launched token side.
+  const all = await getLogs2({ api, target: factory, eventAbi: ABI.launched, fromBlock })
+  const launches = all.filter(({ base }) => (base.toLowerCase() === sentry.toLowerCase()) === ownTokenPairs)
   if (!launches.length) return
 
   // Locked is emitted by the vault and Launched by the factory in the same
@@ -169,7 +172,6 @@ async function v5Tvl(api, { v5, sentry }) {
   })
 
   launches.forEach(({ token, base }, i) => {
-    if (base.toLowerCase() === sentry.toLowerCase()) return
     const lock = positions.get(token.toLowerCase())
     if (!lock) throw new Error(`Missing Calamari vault lock for ${token}`)
     // The zero address is native ETH (currency0). A stock base can be on either side.
@@ -194,8 +196,8 @@ async function tvl(api) {
 }
 
 module.exports = {
-  methodology: "Counts the base assets in Sentry launch pools on Robinhood Chain and Ink. V3 uses pool WETH balances. V4 and Ink Calamari V5 use the factory or vault position's liquidity, tick range and current pool price. Excludes launched tokens, treasury assets and the separate ETH/SENTRY pool. Staking reports SENTRY principal locked in the Ink staking contract.",
+  methodology: "Counts the base assets in Sentry launch pools on Robinhood Chain and Ink. V3 uses pool WETH balances. V4 and Ink Calamari V5 use the factory or vault position's liquidity, tick range and current pool price. Pool2 reports the SENTRY side of locked V5 launch positions. Staking reports SENTRY principal in the Ink staking contract. Excludes launched tokens, treasury assets and the separate ETH/SENTRY pool.",
   doublecounted: true,
   robinhood: { tvl, start: '2026-07-02' },
-  ink: { tvl, staking, start: '2026-03-13' },
+  ink: { tvl, staking, pool2: api => v5Tvl(api, CONFIG.ink, true), start: '2026-03-13' },
 }
