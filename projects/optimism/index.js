@@ -13,6 +13,7 @@ let output = {};
 
 const PORTAL = "0xbEb5Fc579115071764c7423A4f12eDde41f106Ed"; // OptimismPortal
 const OLD_LOCKBOX = "0x322b47Ff1FA8D5611F761e3E275C45B71b294D43"; // ETHLockbox (OP Stack Upgrade 16), emptied into the shared lockbox on 2026-12-14
+const SKY_ESCROW = "0x467194771dAe2967Aef3ECbEDD3Bf9a310C76C65"; // holds the DAI, USDS and sUSDS bridged through Sky's own bridges, whose escrow() returns it. The token list gives DAI's bridge contract, which holds none
 
 const blacklistedTokens = [
   "0x61cc6af18c351351148815c5f4813a16dee7a7e4"
@@ -35,7 +36,7 @@ Object.keys(chains).map((chain) => {
       ].filter((o) => o);
 
       if (chain == "ethereum") {
-        owners.push(PORTAL, OLD_LOCKBOX);
+        owners.push(PORTAL, OLD_LOCKBOX, SKY_ESCROW);
         await addSharedLockboxShare(api, { portal: PORTAL, oldLockbox: OLD_LOCKBOX });
       }
       return sumTokens2({
