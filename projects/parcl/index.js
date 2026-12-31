@@ -10,6 +10,10 @@ async function tvl() {
 }
 
 module.exports = {
+  deadFrom: '2023-09-01',
+  hallmarks: [
+    ['2023-09-01', 'Parcl V2 sunset'],
+  ],
   timetravel: false,
   solana: { tvl, },
 }
