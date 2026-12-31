@@ -905,6 +905,7 @@ module.exports = {
     "bc1qw6mntl39vdtle2fczl8dzds43x02z556yp3249",
     "39rotuMW6jxjPrZ3Fn7DJJkPZZstWZh6ck",
     "bc1qczuvn0a58h57k7hzjef86fp5c3l0s27vrynzme",
+    "bc1qw0rhe3zx6sxvccaq4urs29rczunguu7ewfrtek",
   ],
   pionexCex: [
     "bc1qs0jdyydyd4kv7fwqre4suhz33mcuy3838xdsla",
