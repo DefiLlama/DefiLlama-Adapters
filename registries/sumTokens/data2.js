@@ -186,6 +186,16 @@ module.exports = {
     },
     "monad": {
       "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.monad.WMON, ADDRESSES.monad.WETH, ADDRESSES.monad.USDC, ADDRESSES.monad.WBTC, "0xd18B7EC58Cdf4876f6AFebd3Ed1730e4Ce10414b"] }
+    },
+    "xlayer": {
+      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.xlayer.WOKB, ADDRESSES.xlayer.wNVDAx, ADDRESSES.xlayer.wQQQx, ADDRESSES.xlayer.wSPYx,
+        "0xb7C00000bcDEeF966b20B3D884B98E64d2b06b4f", // xBTC
+        "0xE7B000003A45145decf8a28FC755aD5eC5EA025A", // xETH
+        "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8", // USDG
+      ] }
+    },
+    "robinhood": {
+      "tvl": { "owner": "0x5520385bFcf07Ec87C4c53A7d8d65595Dff69FA4", "tokens": [ADDRESSES.robinhood.WETH, ADDRESSES.robinhood.USDG] }
     }
   },
   "everclear": {
