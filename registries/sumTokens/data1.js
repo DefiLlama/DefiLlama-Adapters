@@ -402,8 +402,17 @@ module.exports = {
     },
   },
   "parcl-v3": {
+    "deadFrom": "2026-12-21",
+    "hallmarks": [["2026-12-21", "Parcl V3 sunset"]],
     "timetravel": false,
     "solana": { "tokenAccounts": ["Ai9AuTfGncuFxEknjZT4HU21Rkv98M1QyXpbW9Xct6LK"] }
+  },
+  "parcl-v4": {
+    "timetravel": false,
+    "methodology": "Counts USDC locked in the Parcl V4 Solana bridge vault (program 7zTa9mWU51PYzADhqaeEvzpnMTW9zxdjF8pFLZQPYtFP) backing perpetual margin collateral on Parcl Chain.",
+    "solana": {
+      "tokenAccounts": ["HeYfb5Xawe6R5pcgv7Z3WrbVH8K78kNMwMvxRLCeGztg"]
+    }
   },
   "nirvana-v2": {
     "timetravel": false,
