@@ -16,27 +16,25 @@ async function getTableRows({
   reverse = false,
   show_payer = false,
 }) {
-  try {
-    const data = await post(
-      CHAIN_RPC + '/v1/chain/get_table_rows',
-      JSON.stringify({
-        json,
-        code,
-        scope,
-        table,
-        lower_bound,
-        upper_bound,
-        index_position,
-        key_type,
-        limit,
-        reverse,
-        show_payer,
-      })
-    );
-    return data;
-  } catch (e) {
-    console.error(e);
-  }
+  const data = await post(
+    CHAIN_RPC + '/v1/chain/get_table_rows',
+    JSON.stringify({
+      json,
+      code,
+      scope,
+      table,
+      lower_bound,
+      upper_bound,
+      index_position,
+      key_type,
+      limit,
+      reverse,
+      show_payer,
+    })
+  );
+  if (!Array.isArray(data?.rows))
+    throw new Error(`Unexpected proton table rows response for ${code}/${scope}/${table}`);
+  return data;
 }
 
 
@@ -70,47 +68,37 @@ async function getFullTable ({
 }
 
 async function getCurrencyBalance(code, account, symbol) {
-  try {
-    const data = await post(
-      CHAIN_RPC + '/v1/chain/get_currency_balance',
-      JSON.stringify({
-        code,
-        account,
-        symbol
-      })
-    );
-    return data;
-  } catch (e) {
-    console.error(e);
-  }
+  const data = await post(
+    CHAIN_RPC + '/v1/chain/get_currency_balance',
+    JSON.stringify({
+      code,
+      account,
+      symbol
+    })
+  );
+  if (!Array.isArray(data))
+    throw new Error(`Unexpected proton currency balance response for ${code}/${account}/${symbol}`);
+  return data;
 }
 
 async function getAllOracleData(lower_bound) {
-  try {
-    return await getFullTable({
-      code: ORACLES_CONTRACT,
-      scope: ORACLES_CONTRACT,
-      table: 'data',
-      limit: -1,
-      lower_bound: lower_bound,
-    });
-  } catch (e) {
-    return [];
-  }
+  return getFullTable({
+    code: ORACLES_CONTRACT,
+    scope: ORACLES_CONTRACT,
+    table: 'data',
+    limit: -1,
+    lower_bound: lower_bound,
+  });
 }
 
 async function getAllSwapPools(lower_bound) {
-  try {
-    return await getFullTable({
-      code: SWAP_CONTRACT,
-      scope: SWAP_CONTRACT,
-      table: 'pools',
-      limit: -1,
-      lower_bound: lower_bound,
-    });
-  } catch (e) {
-    return [];
-  }
+  return getFullTable({
+    code: SWAP_CONTRACT,
+    scope: SWAP_CONTRACT,
+    table: 'pools',
+    limit: -1,
+    lower_bound: lower_bound,
+  });
 }
 
 async function getTokenPriceUsd(tokenSymbol, tokenContract) {
@@ -123,7 +111,7 @@ async function getTokenPriceUsd(tokenSymbol, tokenContract) {
 // native XPR balances of named accounts
 async function sumTokens({ api, owners = [] }) {
   for (const owner of owners) {
-    const [balance] = (await getCurrencyBalance('eosio.token', owner, 'XPR')) ?? []
+    const [balance] = await getCurrencyBalance('eosio.token', owner, 'XPR')
     api.addCGToken('proton', parseFloat(balance ?? '0'))
   }
 }
