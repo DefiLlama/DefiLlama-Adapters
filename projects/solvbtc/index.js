@@ -6,8 +6,8 @@ const { sumTokens2: solanaSumTokens2 } = require("../helper/solana.js");
 
 const solvbtcListUrl = 'https://raw.githubusercontent.com/solv-finance/solv-protocol-defillama/refs/heads/main/solvbtc.json';
 
-async function bitcoinTvl() {
-  return sumTokens({ owners: await bitcoinAddressBook.solvBTC() })
+async function bitcoinTvl(api) {
+  return sumTokens({ owners: await bitcoinAddressBook.solvBTC(), timestamp: api.timestamp })
 }
 
 async function tvl(api) {
