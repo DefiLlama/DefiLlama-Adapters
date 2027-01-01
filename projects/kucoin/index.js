@@ -757,6 +757,8 @@ const config = {
       "kaspa:qzadxjufntvckxrvy76pyhvtkuu8lg5ryz252aglmhlyv27pxqplksshzuu9m",
       "kaspa:qq3k4du6wf2g26j7ds6fqmgtgavgm3zy676wntp2e52nsuns2n4s6xkndmx0y",
       "kaspa:qpq94ntnvy8p9q6wrdwtn37xtspgashrydc0kuu8ctpyxulmh0wlxh2807zdh",
+      "kaspa:qqlpusmcqzma4vu8s5dlep35ns3ddmcrp7tvhelesr2ny7ctf9yw69lsna8n2",
+      "kaspa:qr40hmpu52vr8jyr2wmath4eqhc3z73gmfdur7vr4h74mh2v4nfykflvvdp03",
     ],
   },
   klaytn: {
