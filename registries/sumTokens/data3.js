@@ -626,9 +626,37 @@ module.exports = {
     },
   },
   "openoracle": {
-    "methodology": "TVL is the native ETH and USDC held by the openOracle contracts on Base.",
+    "methodology": "TVL is the ETH, USDC and other supported tokens held by the openOracle contracts on Base.",
     "base": {
-      "tvl": { "owners": ["0xa731450131bE0120420e211a35704A19382489fb", "0x0cf849531f77E4bfE2d869db5b3F9Bca83d68626"], "tokens": [ADDRESSES.null,ADDRESSES.base.USDC] },
+      "tvl": {
+        "owners": ["0xa731450131bE0120420e211a35704A19382489fb", "0x0cf849531f77E4bfE2d869db5b3F9Bca83d68626"],
+        "tokens": [
+          ADDRESSES.null,
+          ADDRESSES.base.USDC,
+          ADDRESSES.base.cbBTC,
+          ADDRESSES.base.SOL,
+          "0xcb585250f852C6c6bf90434AB21A00f02833a4af", // cbXRP
+          "0xB2000000000000000000008501b13360000cb2EC", // cbZEC
+          "0xb20000000000000000000078ee7ce2fE4908108C", // NVDAc
+          "0xb2000000000000000000008bC8786B856E61707C", // METAc
+          "0xb200000000000000000000C2e324d24d7eEcd1fb", // AAPLc
+          "0xb2000000000000000000002D0BA3164cc74f58B7", // GOOGLc
+          "0xb200000000000000000000d9192b6B456483C2E8", // AMZNc
+          "0xB200000000000000000000Ab99cFa739E253872B", // MSFTc
+          "0xb2000000000000000000004884b426556b92883d", // MSTRc
+          "0xb200000000000000000000397293Cb8cda9a10c5", // SNDKc
+          "0xb2000000000000000000007b9fcbd005511aCBd5", // SPCXc
+          "0xb2000000000000000000001e800a7f5189430cD0", // TSLAc
+          "0xb20000000000000000000016e38FD364d271Ba28", // ANTc
+          "0xb200000000000000000000EdD89A22DAA6Fc7810", // IVVc
+          "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42", // EURC
+          "0xe904AEA5E1b110c9174728fA2efFc8aeD19E98Ef", // PAXG
+          "0xB166E8B140D35D9D8226E40C09f757BAC5A4d87d", // NPC
+          "0xB200000000000000000000bdb78b7B145fB15d7F", // QUADRA
+          "0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed", // DEGEN
+          "0xB200000000000000000000cFbdF64a8706a94a01", // BLUECHIP
+        ],
+      },
     },
   },
   "linehub-perps": {
