@@ -81,8 +81,8 @@ async function getExchangeRates() {
 
 async function getTokenUSDPrice(tokenSymbol) {
   tokenSymbol = tokenSymbol.toUpperCase();
-  const tokens = getExchangeRates();
-  return tokens[tokenSymbol];
+  const tokens = await getExchangeRates();
+  return tokens?.[tokenSymbol];
 }
 
 module.exports = {
