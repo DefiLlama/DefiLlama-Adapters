@@ -18,6 +18,16 @@ const managers = [
   '0x4ef8bbacee867efd6faa684b30ecd12df74c4a48' // kmHYPE
 ]
 
+const getDepositAssets = async (api, phase) => {
+  // allowedTokensInOnDeposit reverts for a phase whose token list is not set (e.g. the current phase after the
+  // manager advances), so use the most recent phase that has one
+  for (let current = Number(phase); current >= 1; current--) {
+    const assets = await api.call({ target: router, params: current, abi: abis.allowedTokensInOnDeposit, permitFailure: true })
+    if (assets?.length) return assets
+  }
+  return [HYPE]
+}
+
 const tvl = async (api) => {
   const [phases, exLSTs] = await Promise.all([
     api.multiCall({ target: router, calls: managers, abi: abis.phase }),
@@ -29,9 +39,7 @@ const tvl = async (api) => {
     const manager = managers[index]
 
     const supply = await api.call({ target: exLST, abi: 'erc20:totalSupply' })
-    const allowedAssets = await api.call({ target: router, params: phase, abi: abis.allowedTokensInOnDeposit, permitFailure: true })
-
-    if (!allowedAssets?.length) continue
+    const allowedAssets = await getDepositAssets(api, phase)
 
     const assetOutputs = await api.multiCall({
       abi: abis.exLstToTokenOut,
