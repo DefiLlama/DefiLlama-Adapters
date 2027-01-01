@@ -8,6 +8,7 @@ module.exports = {
       '0x8C50172e1534826F40C288A41793cFc57bB37538',
       '0xd157bD19Ea0953f8B29E34b4Bee08fC4cba2B6a4',
       '0x3c31BDA7A66258193AF972280258c1DC1CcF6acb',
+      '0x8280aeEaa70DABD90Fb904de4b8ed37C1Bc412C8',
     ],
   },
   tron: {
@@ -51,7 +52,8 @@ module.exports = {
   }, 
   bsc: {
     owners: [
-        '0xCD47f02B261426Ab734Be9271156327327407E43'
+        '0xCD47f02B261426Ab734Be9271156327327407E43',
+        '0x8280aeEaa70DABD90Fb904de4b8ed37C1Bc412C8'
     ]
   }, 
   polygon: {
