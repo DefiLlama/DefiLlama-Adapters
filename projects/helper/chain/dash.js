@@ -11,15 +11,14 @@ async function getBalance(addr) {
 }
 
 async function sumTokens({ balances = {}, owners = [] }) {
-  let total = 0
+  const { results, errors } = await PromisePool
+    .withConcurrency(5)
+    .for(owners)
+    .process(getBalance)
 
-  await PromisePool
-  .withConcurrency(5)
-  .for(owners)
-  .process(async owner => {
-    const balance = await getBalance(owner)
-    total += balance
-  })
+  if (errors && errors.length) throw errors[0]
+
+  const total = results.reduce((sum, balance) => sum + balance, 0)
   sdk.util.sumSingleBalance(balances, 'dash', total)
   return balances
 }
