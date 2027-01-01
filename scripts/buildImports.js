@@ -98,29 +98,32 @@ async function run() {
 
 
   // stamp each module with the commit that added its file (meta.addedCommit),
-  // so consumers (born-to-llama bot) do not need a local clone for commit links
-  try {
-    const { fileMap, dirMap, createdMap, registryKeyMap } = getGitAddedInfo()
-    for (const [modulePath, moduleObject] of Object.entries(moduleMap)) {
-      if (!moduleObject || typeof moduleObject !== 'object') continue
-      const path = `projects/${modulePath}`
-      // modulePath is a file (aave/index.js, cover.js), a file without its
-      // extension (treasury/jpegd -> treasury/jpegd.js) or a bare directory (hop)
-      const commit = fileMap[path]
-        ?? fileMap[`${path}.js`]
-        ?? dirMap[path]
-        ?? dirMap[path.replace(/\/index\.js$/, '')]
-        ?? createdMap[path]
-        ?? createdMap[`${path}.js`]
-        // registry adapters are a key inside a shared registries/ file, not a file of their own
-        ?? registryKeyMap[modulePath.replace(/\.js$/, '').replace(/\/index$/, '')]
-      if (commit) {
-        if (!moduleObject.meta) moduleObject.meta = {}
-        moduleObject.meta.addedCommit = commit
+  // so consumers (born-to-llama bot) do not need a local clone for commit links.
+  // Opt-in via INCLUDE_GIT_ADDED_INFO=true (only needed by the release workflow for born-to-llama).
+  if (process.env.INCLUDE_GIT_ADDED_INFO === 'true') {
+    try {
+      const { fileMap, dirMap, createdMap, registryKeyMap } = getGitAddedInfo()
+      for (const [modulePath, moduleObject] of Object.entries(moduleMap)) {
+        if (!moduleObject || typeof moduleObject !== 'object') continue
+        const path = `projects/${modulePath}`
+        // modulePath is a file (aave/index.js, cover.js), a file without its
+        // extension (treasury/jpegd -> treasury/jpegd.js) or a bare directory (hop)
+        const commit = fileMap[path]
+          ?? fileMap[`${path}.js`]
+          ?? dirMap[path]
+          ?? dirMap[path.replace(/\/index\.js$/, '')]
+          ?? createdMap[path]
+          ?? createdMap[`${path}.js`]
+          // registry adapters are a key inside a shared registries/ file, not a file of their own
+          ?? registryKeyMap[modulePath.replace(/\.js$/, '').replace(/\/index$/, '')]
+        if (commit) {
+          if (!moduleObject.meta) moduleObject.meta = {}
+          moduleObject.meta.addedCommit = commit
+        }
       }
+    } catch (e) {
+      console.error('Error stamping git added commit:', e)
     }
-  } catch (e) {
-    console.error('Error stamping git added commit:', e)
   }
 
   const commitHash = execSync('git rev-parse HEAD').toString().trim()
@@ -169,13 +172,18 @@ function convertHallmarkStrings(hallmarks) {
 // registryKeyMap: registry key -> oldest commit whose diff added that key at the
 //   top level of a registries/ or cex/ config object
 function getGitAddedInfo() {
-  const { execSync } = require("child_process")
+  const { execFileSync } = require("child_process")
+  const since = process.env.GIT_ADDED_INFO_SINCE || '1 month ago'
 
-  function walk(gitArgs, keepOldest) {
+  function walk(extraArgs, keepOldest) {
     // --first-parent: walk only the mainline, so a file shows as added at the
     // commit or PR merge that landed it on main, never at a side-branch commit
     // --no-renames: files moved into place still show as added instead of renamed
-    const output = execSync(`git log --first-parent --no-renames --format="%H|" --name-only ${gitArgs} -- projects/`, { maxBuffer: 1024 * 1024 * 512 }).toString()
+    const output = execFileSync(
+      'git',
+      ['log', '--first-parent', '--no-renames', `--since=${since}`, '--format=%H|', '--name-only', ...extraArgs, '--', 'projects/'],
+      { maxBuffer: 1024 * 1024 * 512 }
+    ).toString()
     const fileMap = {}
     const dirMap = {}
     let commit = null
@@ -200,12 +208,16 @@ function getGitAddedInfo() {
     return { fileMap, dirMap }
   }
 
-  const added = walk('--diff-filter=A', false)
-  const touched = walk('', true)
+  const added = walk(['--diff-filter=A'], false)
+  const touched = walk([], true)
   return { fileMap: added.fileMap, dirMap: added.dirMap, createdMap: touched.fileMap, registryKeyMap: walkRegistryKeys() }
 
   function walkRegistryKeys() {
-    const output = execSync('git log --first-parent --no-renames --format="%H|" -p --unified=0 -- registries/ cex/', { maxBuffer: 1024 * 1024 * 512 }).toString()
+    const output = execFileSync(
+      'git',
+      ['log', '--first-parent', '--no-renames', `--since=${since}`, '--format=%H|', '-p', '--unified=0', '--', 'registries/', 'cex/'],
+      { maxBuffer: 1024 * 1024 * 512 }
+    ).toString()
     const keyMap = {}
     let commit = null
     for (const line of output.split('\n')) {

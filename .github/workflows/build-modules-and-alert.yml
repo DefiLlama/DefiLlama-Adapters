@@ -32,6 +32,8 @@ jobs:
 
 
       - name: Run buildImports script
+        env:
+          INCLUDE_GIT_ADDED_INFO: "true"
         run: node scripts/buildImports.js
 
       - name: Publish tvlModules.json as "latest" release
