@@ -1,6 +1,25 @@
 const { post } = require("../http");
+const { PromisePool } = require('@supercharge/promise-pool');
 
 const API_URL = 'https://api.hyperliquid.xyz/info';
+const HYPERCORE_CONCURRENCY = 5;
+const SPOT_META_TTL_MS = 10 * 60_000;
+
+let cachedSpotMetaPromise = null;
+let cachedSpotMetaAt = 0;
+
+function getSpotMeta() {
+  const now = Date.now();
+  if (cachedSpotMetaPromise && now - cachedSpotMetaAt < SPOT_META_TTL_MS) {
+    return cachedSpotMetaPromise;
+  }
+  cachedSpotMetaAt = now;
+  cachedSpotMetaPromise = post(API_URL, { type: 'spotMeta' }).catch((e) => {
+    cachedSpotMetaPromise = null;
+    throw e;
+  });
+  return cachedSpotMetaPromise;
+}
 
 async function getUserStakingSummary(user) {
   const data = await post(API_URL, { type: 'delegatorSummary', user })
@@ -25,11 +44,16 @@ async function getHypercoreStakedHype(user) {
  * they are unpriceable dust here.
  */
 async function addHypercoreSpotBalances({ api, owners = [], blacklistedTokens = [] }) {
+  if (!owners.length) return
   const addToken = await getCoreTokenAdder({ api, blacklistedTokens })
-  for (const user of owners) {
-    const { balances } = await post(API_URL, { type: 'spotClearinghouseState', user })
-    for (const { coin, token, total } of balances) addToken(token, +total, coin)
-  }
+  const { errors } = await PromisePool
+    .withConcurrency(HYPERCORE_CONCURRENCY)
+    .for(owners)
+    .process(async (user) => {
+      const { balances } = await post(API_URL, { type: 'spotClearinghouseState', user })
+      for (const { coin, token, total } of balances) addToken(token, +total, coin)
+    })
+  if (errors.length) throw errors[0]
 }
 
 /**
@@ -40,26 +64,31 @@ async function addHypercoreSpotBalances({ api, owners = [], blacklistedTokens = 
  * already report lent balances in spot state, so those are skipped here.
  */
 async function addHypercoreLendingBalances({ api, owners = [], blacklistedTokens = [] }) {
+  if (!owners.length) return
   const addToken = await getCoreTokenAdder({ api, blacklistedTokens })
-  for (const user of owners) {
-    const mode = await post(API_URL, { type: 'userAbstraction', user })
-    if (mode === 'unifiedAccount' || mode === 'portfolioMargin') continue
-    const { tokenToState } = await post(API_URL, { type: 'borrowLendUserState', user })
-    if (!Array.isArray(tokenToState))
-      throw new Error(`Unexpected borrowLendUserState response for ${user}`)
-    for (const [token, { supply, borrow }] of tokenToState) {
-      const supplied = Number(supply?.value)
-      const borrowed = Number(borrow?.value)
-      if (typeof supply?.value !== 'string' || typeof borrow?.value !== 'string' || !Number.isFinite(supplied) || !Number.isFinite(borrowed))
-        throw new Error(`Unexpected borrowLendUserState value for ${user}, token ${token}`)
-      addToken(token, supplied - borrowed)
-    }
-  }
+  const { errors } = await PromisePool
+    .withConcurrency(HYPERCORE_CONCURRENCY)
+    .for(owners)
+    .process(async (user) => {
+      const mode = await post(API_URL, { type: 'userAbstraction', user })
+      if (mode === 'unifiedAccount' || mode === 'portfolioMargin') return
+      const { tokenToState } = await post(API_URL, { type: 'borrowLendUserState', user })
+      if (!Array.isArray(tokenToState))
+        throw new Error(`Unexpected borrowLendUserState response for ${user}`)
+      for (const [token, { supply, borrow }] of tokenToState) {
+        const supplied = Number(supply?.value)
+        const borrowed = Number(borrow?.value)
+        if (typeof supply?.value !== 'string' || typeof borrow?.value !== 'string' || !Number.isFinite(supplied) || !Number.isFinite(borrowed))
+          throw new Error(`Unexpected borrowLendUserState value for ${user}, token ${token}`)
+        addToken(token, supplied - borrowed)
+      }
+    })
+  if (errors.length) throw errors[0]
 }
 
 // Returns (token index, amount, coin?) => void, which adds one HyperCore token amount to the api.
 async function getCoreTokenAdder({ api, blacklistedTokens = [] }) {
-  const { tokens: meta } = await post(API_URL, { type: 'spotMeta' })
+  const { tokens: meta } = await getSpotMeta()
   const tokenById = {}
   meta.forEach(token => tokenById[token.index] = token)
   const blacklist = new Set(blacklistedTokens.map(i => i.toLowerCase()))
@@ -96,21 +125,28 @@ async function getCoreTokenAdder({ api, blacklistedTokens = [] }) {
  * double-counting collateral alongside addHypercoreSpotBalances.
  */
 async function addHypercorePerpMargin({ api, owners = [] }) {
-  for (const user of owners) {
-    const mode = await post(API_URL, { type: 'userAbstraction', user })
-    if (mode === 'unifiedAccount' || mode === 'portfolioMargin') continue
-    const { marginSummary } = await post(API_URL, { type: 'clearinghouseState', user })
-    const accountValue = +(marginSummary?.accountValue ?? 0)
-    if (accountValue) api.addUSDValue(accountValue)
-  }
+  if (!owners.length) return
+  const { errors } = await PromisePool
+    .withConcurrency(HYPERCORE_CONCURRENCY)
+    .for(owners)
+    .process(async (user) => {
+      const mode = await post(API_URL, { type: 'userAbstraction', user })
+      if (mode === 'unifiedAccount' || mode === 'portfolioMargin') return
+      const { marginSummary } = await post(API_URL, { type: 'clearinghouseState', user })
+      const accountValue = +(marginSummary?.accountValue ?? 0)
+      if (accountValue) api.addUSDValue(accountValue)
+    })
+  if (errors.length) throw errors[0]
 }
 
 /**
  * Add a user's full HyperCore holdings: spot balances plus perp margin equity.
  */
 async function addHypercoreBalances({ api, owners = [], blacklistedTokens = [] }) {
-  await addHypercoreSpotBalances({ api, owners, blacklistedTokens })
-  await addHypercorePerpMargin({ api, owners })
+  await Promise.all([
+    addHypercoreSpotBalances({ api, owners, blacklistedTokens }),
+    addHypercorePerpMargin({ api, owners }),
+  ])
 }
 
 module.exports = { getUserStakingSummary, getHypercoreStakedHype, addHypercoreSpotBalances, addHypercoreLendingBalances, addHypercorePerpMargin, addHypercoreBalances }
