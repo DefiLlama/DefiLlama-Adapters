@@ -20,6 +20,9 @@ const FROM_BLOCK = 108830067
 const RANGE_ORDERS_V3 = '0x4B150E0C7f6eE9Bea8309C7161B06b2Da24a85d3'
 const RANGE_ORDERS_V4 = '0x8CA8D8195C9909C9C1061a6E19a1F6B6253446C6'
 const STAKING_POOLS = '0x58588960bB779AD02545Cfe804a25E95C148D9c0'
+// Blocks by which these contracts were live: before that there is nothing to count.
+const RANGE_ORDERS_LIVE = 132460000
+const STAKING_POOLS_LIVE = 136400000
 const STATE_VIEW = '0xF3334192D15450CdD385c8B70e03f9A6bD9E673b'
 const KIND_V4 = 1
 
@@ -41,6 +44,7 @@ const abis = {
   orderOf: 'function orderOf(uint256 id) view returns (tuple(address owner, address token, address quote, bool buy, bool depositIs0, uint8 shape, uint8 bands, uint8 closed, uint8 status, int24 lower, int24 upper, uint24 fee, int24 spacing, address pool, uint256 deposit, uint256 heldQuote, uint256 heldToken, uint256 feesQuote, uint256 feesToken))',
   bandTicks: 'function bandTicks(uint256 id, uint256 k) view returns (int24 lo, int24 hi)',
   bandLiquidity: 'function bandLiquidity(uint256 id, uint256 k) view returns (uint128)',
+  bandTokenId: 'function bandTokenId(uint256 id, uint256 k) view returns (uint256)',
   getSlot0: 'function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
   poolCount: 'uint256:poolCount',
   getPools: 'function getPools(uint256 start, uint256 count) view returns (tuple(uint256 id, address creator, address pendingCreator, address stakeToken, address rewardToken, uint32 streamDuration, uint32 lockDuration, uint8 status, uint64 periodFinish, uint256 rewardPerSecond, uint256 totalStaked, uint256 rewardBudget, uint256 toStream, uint256 totalDeposited)[])',
@@ -65,6 +69,7 @@ async function vaults(api) {
 
 // Range Orders: the open bands at the current pool price, plus what waits in the contract for the owner.
 async function rangeOrders(api, target) {
+  if (await api.getBlock() < RANGE_ORDERS_LIVE) return
   const v4 = target === RANGE_ORDERS_V4
   const nextId = await api.call({ abi: abis.nextId, target })
   const ids = Array.from({ length: Number(nextId) - 1 }, (_, i) => i + 1)
@@ -74,16 +79,23 @@ async function rangeOrders(api, target) {
     api.add(o.quote, o.heldQuote)
     api.add(o.token, o.heldToken)
   })
-  if (!v4) return // v3 bands are NFTs of the contract, counted with the vaults
-
   const calls = open.filter(o => Number(o.status) === 1).flatMap(o => Array.from({ length: Number(o.bands) }, (_, k) => ({ o, params: [o.id, k] })))
   if (!calls.length) return
+  const bandCalls = calls.map(c => ({ target, params: c.params }))
+  const liquidity = await api.multiCall({ abi: abis.bandLiquidity, calls: bandCalls })
+
+  if (!v4) {
+    // On v3 every open band is an NFT. Only the ones that belong to an order count.
+    const tokenIds = await api.multiCall({ abi: abis.bandTokenId, calls: bandCalls.filter((_, i) => Number(liquidity[i])) })
+    if (tokenIds.length) await sumTokens2({ api, owner: target, resolveUniV3: true, uniV3ExtraConfig: { positionIds: tokenIds } })
+    return
+  }
+
   const sorted = o => BigInt(o.quote) < BigInt(o.token) ? [o.quote, o.token] : [o.token, o.quote]
   // These pools never have a hook.
   const poolId = o => ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(['address', 'address', 'uint24', 'int24', 'address'], [...sorted(o), o.fee, o.spacing, nullAddress]))
-  const [liquidity, ticks, slots] = await Promise.all([
-    api.multiCall({ abi: abis.bandLiquidity, calls: calls.map(c => ({ target, params: c.params })) }),
-    api.multiCall({ abi: abis.bandTicks, calls: calls.map(c => ({ target, params: c.params })) }),
+  const [ticks, slots] = await Promise.all([
+    api.multiCall({ abi: abis.bandTicks, calls: bandCalls }),
     api.multiCall({ abi: abis.getSlot0, calls: calls.map(c => poolId(c.o)), target: STATE_VIEW }),
   ])
   // The exact price as a tick with decimals: the whole tick can be one too low right at the edge of a band.
@@ -96,6 +108,7 @@ async function rangeOrders(api, target) {
 }
 
 async function stakingPools(api) {
+  if (await api.getBlock() < STAKING_POOLS_LIVE) return { tide: [], others: [] }
   const count = await api.call({ abi: abis.poolCount, target: STAKING_POOLS })
   const pools = Number(count) ? await api.call({ abi: abis.getPools, target: STAKING_POOLS, params: [1, count] }) : []
   const isTide = p => p.stakeToken.toLowerCase() === TIDE.toLowerCase()
@@ -127,13 +140,13 @@ async function tvl(api) {
   p4.forEach(p => v4Ids.push(p.tokenId))
   p4s.concat(p4b).forEach(p => { for (let i = 0; i < bands(p.shape); i++) v4Ids.push((BigInt(p.tokenId) + BigInt(i)).toString()) })
 
-  const v3Owners = all.filter(v => !v.v4).map(v => v.vault).concat(RANGE_ORDERS_V3)
+  const v3Owners = all.filter(v => !v.v4).map(v => v.vault)
 
   await sumTokens2({
     api,
     tokensAndOwners,
     owners: v3Owners,
-    resolveUniV3: true,
+    resolveUniV3: v3Owners.length > 0,
     blacklistedTokens: [TIDE], // own token is not tvl
   })
   if (v4Ids.length) await sumTokens2({ api, resolveUniV4: true, uniV4ExtraConfig: { positionIds: v4Ids }, blacklistedTokens: [TIDE] })
