@@ -167,12 +167,12 @@ function toUSD(api, prices, token, amount) {
   return Number(amount) / 10 ** priceData.decimals * priceData.price
 }
 
-function filterPositionsWithPricedCollateral(api, positions, prices) {
+function filterPositionsWithPricedCollateral(api, positions, prices, tokenField = 'base') {
   if (!Object.keys(prices).length) return positions
 
-  const filteredPositions = positions.filter(({ instrument: { base } }) => hasUsablePrice(prices[getPriceKey(api, base.id)]))
+  const filteredPositions = positions.filter(({ instrument }) => hasUsablePrice(prices[getPriceKey(api, instrument[tokenField].id)]))
   const skipped = positions.length - filteredPositions.length
-  if (skipped) console.log(`skipping ${skipped} positions with unpriced collateral`)
+  if (skipped) console.log(`skipping ${skipped} positions with unpriced ${tokenField === 'quote' ? 'debt' : 'collateral'}`)
 
   return filteredPositions
 }
@@ -180,7 +180,7 @@ function filterPositionsWithPricedCollateral(api, positions, prices) {
 const getPositionsTvl = async (api, lens, graphUrl, borrowed, block, excludedIds) => {
   let positions = (await queryPositions(graphUrl, block)).filter(({ id }) => !excludedIds.includes(id))
   const prices = await getPriceMap(api, positions.flatMap(({ instrument: { base, quote } }) => [base.id, quote.id]))
-  positions = filterPositionsWithPricedCollateral(api, positions, prices)
+  positions = filterPositionsWithPricedCollateral(api, positions, prices, borrowed ? 'quote' : 'base')
 
   const calls = positions.map(({ id }) => ({ target: lens, params: [id] }))
   // some closed/migrated positions revert on the lens, skip them instead of failing the chain
