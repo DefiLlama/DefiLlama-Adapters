@@ -26805,6 +26805,7 @@ const configs = {
     "methodology": "Counts assets escrowed on Ethereum in StarkGate token bridges. STRK is Starknet's own token and is counted under staking.",
     "ethereum": {
       "tvl": {
+        "permitFailure": true,
         "tokensAndOwners": [
           [
             ADDRESSES.ethereum.WBTC,
