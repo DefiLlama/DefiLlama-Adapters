@@ -20,7 +20,7 @@ async function getMarkets (lower_bound) {
     })
 
     if (more) {
-        const moreRows = await this.getPools(next_key)
+        const moreRows = await getMarkets(next_key)
         rows = rows.concat(moreRows)
     }
     return rows
