@@ -86,10 +86,12 @@ async function rangeOrders(api, target) {
     api.multiCall({ abi: abis.bandTicks, calls: calls.map(c => ({ target, params: c.params })) }),
     api.multiCall({ abi: abis.getSlot0, calls: calls.map(c => poolId(c.o)), target: STATE_VIEW }),
   ])
+  // The exact price as a tick with decimals: the whole tick can be one too low right at the edge of a band.
+  const exactTick = slot => 2 * Math.log(Number(slot.sqrtPriceX96) / 2 ** 96) / Math.log(1.0001)
   calls.forEach(({ o }, i) => {
     if (!Number(liquidity[i])) return
     const [token0, token1] = sorted(o)
-    addUniV3LikePosition({ api, token0, token1, liquidity: Number(liquidity[i]), tickLower: Number(ticks[i].lo), tickUpper: Number(ticks[i].hi), tick: Number(slots[i].tick) })
+    addUniV3LikePosition({ api, token0, token1, liquidity: Number(liquidity[i]), tickLower: Number(ticks[i].lo), tickUpper: Number(ticks[i].hi), tick: exactTick(slots[i]) })
   })
 }
 
