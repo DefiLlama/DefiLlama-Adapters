@@ -2,25 +2,43 @@ const { getCache, setCache } = require('../helper/cache')
 const { get } = require('../helper/http')
 const { sliceIntoChunks, sleep } = require('../helper/utils')
 
+const LIQUIDITY_URL = 'https://abc.endjgfsv.link/swap/scan/liquidityall'
+const ONE_DAY_MS = 24 * 60 * 60 * 1000
+const RECENT_RUN_WINDOW = 2 * 60 * 60
+
 module.exports = {
   misrepresentedTokens: true,
   isHeavyProtocol: true,
-  timetravel: false,
+  timetravel: true,
   tron: {
     tvl: httpTvl,
   },
 }
 
 async function httpTvl(api) {
-  const {data} = await get('https://abc.endjgfsv.link/swap/scan/liquidityall')
-  const latest = data.pop()
-  const timestamp = Date.now()  - 24 * 60 * 60 * 1000
+  const { data } = await get(LIQUIDITY_URL)
+  const isRecentRun = !api.timestamp || Date.now() / 1e3 - api.timestamp < RECENT_RUN_WINDOW
 
-  if (latest.time > timestamp) {
+  if (isRecentRun) {
+    const latest = data[data.length - 1]
+    if (latest.time <= Date.now() - ONE_DAY_MS) {
+      throw new Error("No recent data found")
+    }
     api.addUSDValue(+latest.liquidity)
-  } else {
-    throw new Error("No recent data found")
+    return
   }
+
+  const target = api.timestamp * 1000
+  let selected
+  for (const point of data) {
+    if (point.time <= target && (!selected || point.time > selected.time)) {
+      selected = point
+    }
+  }
+  if (!selected || target - selected.time > ONE_DAY_MS) {
+    throw new Error("No historical data found")
+  }
+  api.addUSDValue(+selected.liquidity)
 }
 
 async function tvl(api) {
