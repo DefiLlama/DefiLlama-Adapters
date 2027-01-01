@@ -89,9 +89,9 @@ const geckoMapping = {
 
 const specialChains = Object.keys(geckoMapping)
 
-async function getBalance(chain, account) {
+async function getBalance(chain, account, ledgerIndex) {
   switch (chain) {
-    case 'ripple': return getRippleBalance(account)
+    case 'ripple': return getRippleBalance(account, ledgerIndex)
     case 'bep2':
       // info: https://docs.bnbchain.org/api-swagger/index.html
       const balObject = (await get(`https://dex.binance.org/api/v1/account/${account}`)).balances.find(i => i.symbol === 'BNB')
@@ -189,13 +189,17 @@ async function sumTokens(options) {
 
   const geckoId = geckoMapping[chain]
   if (api) balances = api.getBalances() // write native + token balances into the same object
-  const balanceArray = await Promise.all(owners.map(i => getBalance(chain, i)))
+  let rippleLedgerIndex = 'validated'
+  const timestamp = api?.timestamp
+  if (chain === 'ripple' && owners.length && typeof timestamp === 'number' && timestamp < Math.floor(Date.now() / 1000) - 30 * 60)
+    rippleLedgerIndex = (await xrpl.getLedgerAtTimestamp({ timestamp })).number
+  const balanceArray = await Promise.all(owners.map(i => getBalance(chain, i, rippleLedgerIndex)))
   sdk.util.sumSingleBalance(balances, geckoId, balanceArray.reduce((a, i) => a + +i, 0))
   // issued currencies (trustlines) - counted only when a whitelist is passed
   const rippleTokens = chain === 'ripple' ? tokens.filter(t => t !== nullAddress) : []
   if (api && rippleTokens.length)
     for (const owner of owners)
-      await addRippleTokenBalance({ account: owner, api, whitelistedTokens: rippleTokens })
+      await addRippleTokenBalance({ account: owner, api, whitelistedTokens: rippleTokens, ledgerIndex: rippleLedgerIndex })
   return balances
 
   function getUniqueToA(toa, chain) {
@@ -224,16 +228,16 @@ async function addAvaxXChainBalances(options, owners) {
 
 // XRP balance in whole XRP (0 for unfunded accounts); the sdk rotates public XRPL nodes and retries
 // "tooBusy" / "slowDown" / 429 answers (XRPL_RPC overrides the node list)
-async function getRippleBalance(account) {
-  const drops = await xrpl.getXrpBalance({ account, ledgerIndex: 'validated' })
+async function getRippleBalance(account, ledgerIndex = 'validated') {
+  const drops = await xrpl.getXrpBalance({ account, ledgerIndex })
   return Number(drops) / 1e6
 }
 
-async function addRippleTokenBalance({ account, api, whitelistedTokens }) {
+async function addRippleTokenBalance({ account, api, whitelistedTokens, ledgerIndex = 'validated' }) {
 
   if (Array.isArray(whitelistedTokens) && whitelistedTokens.length)
     whitelistedTokens = new Set(whitelistedTokens.map(i => i.toLowerCase()))
-  const lines = await xrpl.getAccountLines({ account, ledgerIndex: 'validated' }) // [] for unfunded accounts
+  const lines = await xrpl.getAccountLines({ account, ledgerIndex }) // [] for unfunded accounts
 
   // Add token balances
   lines.forEach(line => {
