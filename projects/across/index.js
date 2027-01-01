@@ -4,9 +4,10 @@ const { getLogs } = require('../helper/cache/getLogs')
 
 
 const hubPoolAddress = "0xc186fA914353c44b2E33eBE05f21846F1048bEda"
+const pooledTokensAbi = 'function pooledTokens(address) view returns (address lpToken, bool isEnabled, uint32 lastLpFeeUpdate, int256 utilizedReserves, uint256 liquidReserves, uint256 undistributedLpFees)'
 
-let pools = [
-  // bridge pools
+// v1 bridge pools
+const pools = [
   [ADDRESSES.ethereum.USDC, "0x256c8919ce1ab0e33974cf6aa9c71561ef3017b6"],
   [ADDRESSES.ethereum.WETH, "0x7355efc63ae731f584380a9838292c7046c1e433"],
   ["0x04Fa0d235C4abf4BcF4787aF4CF447DE572eF828", "0xdfe0ec39291e3b60aca122908f86809c9ee64e90"],
@@ -24,12 +25,8 @@ async function tvl(api) {
     fromBlock: 14819537,
     eventAbi: 'event L1TokenEnabledForLiquidityProvision (address l1Token, address lpToken)',
   });
-  pools = pools.map(i => i.map(j => j.toLowerCase()))
-  v2Logs.map((log) => log.args).forEach(i => {
-    const pool = i[1].toLowerCase()
-    if (pools.some(i => i[1] === pool)) return;
-    pools.push([i[0], pool])
-  })
+  const l1Tokens = [...new Set(v2Logs.map((log) => log.args.l1Token))]
+  const v2Pools = await api.multiCall({ abi: pooledTokensAbi, target: hubPoolAddress, calls: l1Tokens })
   const supplies = await api.multiCall({
     abi: 'erc20:totalSupply',
     calls: pools.map(i => i[1]),
@@ -37,6 +34,11 @@ async function tvl(api) {
 
   const balances = {}
   supplies.forEach((output, i) => sdk.util.sumSingleBalance(balances, pools[i][0], output, 'ethereum'))
+  // LP tokens are worth more than 1 underlying as fees accrue, so read what the hub pool owes to LPs (same formula as its exchange rate)
+  v2Pools.forEach(({ liquidReserves, utilizedReserves, undistributedLpFees }, i) => {
+    const poolSize = BigInt(liquidReserves) + BigInt(utilizedReserves) - BigInt(undistributedLpFees)
+    sdk.util.sumSingleBalance(balances, l1Tokens[i], poolSize.toString(), 'ethereum')
+  })
   return balances
 }
 
