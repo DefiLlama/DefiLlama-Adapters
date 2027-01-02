@@ -33,8 +33,8 @@ async function call(address, method, params, { parseInt, parseHex } = {}) {
 }
 
 async function sumTokens({ api, owner, owners = [], tokens = [] }) {
-  if (owner) owners.push(owner)
-  owner = getUniqueAddresses(owners, 'icon')
+  if (owner) owners = [...owners, owner]
+  owners = getUniqueAddresses(owners, 'icon')
   tokens = getUniqueAddresses(tokens, 'icon')
   const toa = owners.map(owner => tokens.map(t => [t, owner])).flat()
   for (const [token, owner] of toa) {
