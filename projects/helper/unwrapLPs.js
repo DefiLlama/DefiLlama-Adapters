@@ -5,7 +5,8 @@ const BigNumber = require("bignumber.js");
 const symbol = 'string:symbol'
 const { bPool, getCurrentTokens, } = require('./abis/balancer.json')
 const { getChainTransform, getFixBalances } = require('./portedTokens')
-const { getUniqueAddresses, normalizeAddress } = require('./tokenMapping')
+const { getUniqueAddresses, normalizeAddress, caseSensitiveChains } = require('./tokenMapping')
+const caseSensitiveChainSet = new Set(caseSensitiveChains)
 const { isLP, log, sliceIntoChunks, isICHIVaultToken, createIncrementArray, sleep } = require('./utils')
 const { sumArtBlocks, whitelistedNFTs, } = require('./nft')
 const uniV3ABI = require('./abis/uniV3.json');
@@ -34,7 +35,7 @@ async function unwrapUniswapLPs(balances, lpPositions, block, chain = 'ethereum'
     transformAddress = getChainTransform(chain)
   const api = new sdk.ChainApi({ chain, block })
   lpPositions = lpPositions.filter(i => +i.balance > 0)
-  const excludeTokens = excludeTokensRaw.map(addr => addr.toLowerCase())
+  const excludeTokens = new Set(excludeTokensRaw.map(addr => addr.toLowerCase()))
   const lpTokenCalls = lpPositions.map(i => i.token)
   const [
     lpReserves, lpSupplies, tokens0, tokens1,
@@ -69,10 +70,10 @@ async function unwrapUniswapLPs(balances, lpPositions, block, chain = 'ethereum'
     }
 
     const ratio = lpPosition.balance / supply
-    if (!excludeTokens.includes(token0)) {
+    if (!excludeTokens.has(token0)) {
       sdk.util.sumSingleBalance(balances, transformAddress(token0), ratio * _reserve0)
     }
-    if (!excludeTokens.includes(token1)) {
+    if (!excludeTokens.has(token1)) {
       sdk.util.sumSingleBalance(balances, transformAddress(token1), ratio * _reserve1)
     }
   })
@@ -177,8 +178,8 @@ async function unwrapUniswapV4NFTs({ balances = {}, api, owner, nftAddress, stat
 async function unwrapUniswapV4NFT({ balances, nftAddress, stateViewer, api, blacklistedTokens = [], whitelistedTokens = [], uniV4ExtraConfig = {}, }) {
   const chain = api.chain
 
-  blacklistedTokens = getUniqueAddresses(blacklistedTokens, chain)
-  whitelistedTokens = getUniqueAddresses(whitelistedTokens, chain)
+  blacklistedTokens = new Set(getUniqueAddresses(blacklistedTokens, chain))
+  whitelistedTokens = new Set(getUniqueAddresses(whitelistedTokens, chain))
 
   let positionIds = uniV4ExtraConfig.positionIds // Univ4's pos mgr does not have tokenOfOwnerByIndex
 
@@ -369,11 +370,11 @@ async function unwrapUniswapV3NFT({
 
   const chain = api.chain
 
-  const blacklistedPools = (uniV3ExtraConfig.blacklistedPools ?? []).map(i => i.toLowerCase())
+  const blacklistedPools = new Set((uniV3ExtraConfig.blacklistedPools ?? []).map(i => i.toLowerCase()))
   const blacklistedPositionIds = new Set((uniV3ExtraConfig.blacklistedPositionIds ?? []).map(String))
 
-  blacklistedTokens = getUniqueAddresses(blacklistedTokens, chain)
-  whitelistedTokens = getUniqueAddresses(whitelistedTokens, chain)
+  blacklistedTokens = new Set(getUniqueAddresses(blacklistedTokens, chain))
+  whitelistedTokens = new Set(getUniqueAddresses(whitelistedTokens, chain))
 
   let nftIdFetcher = uniV3ExtraConfig.nftIdFetcher ?? nftAddress
 
@@ -461,7 +462,7 @@ async function unwrapUniswapV3NFT({
 
     if (!isAlgebra) {
       const poolKey = `${token0.toLowerCase()}-${token1.toLowerCase()}-${position.fee}`.toLowerCase()
-      if (blacklistedPools.includes(poolKey)) return
+      if (blacklistedPools.has(poolKey)) return
     }
 
     let amount0 = 0
@@ -629,8 +630,8 @@ async function unwrapSlipstreamNFT({ api, balances, owner, positionIds = [], nft
   if (!balances) balances = api.getBalances()
   const chain = api.chain
 
-  blacklistedTokens = getUniqueAddresses(blacklistedTokens, chain)
-  whitelistedTokens = getUniqueAddresses(whitelistedTokens, chain)
+  blacklistedTokens = new Set(getUniqueAddresses(blacklistedTokens, chain))
+  whitelistedTokens = new Set(getUniqueAddresses(whitelistedTokens, chain))
   let nftIdFetcher = uniV3ExtraConfig.nftIdFetcher ?? nftAddress
 
   if ((!positionIds || positionIds.length === 0) && owner) {  // if positionIds are not provided and owner address is passed
@@ -709,10 +710,10 @@ async function unwrapSlipstreamNFT({ api, balances, owner, positionIds = [], nft
   }
 }
 
-function addToken({ balances, token, amount, chain, blacklistedTokens = [], whitelistedTokens = [] }) {
+function addToken({ balances, token, amount, chain, blacklistedTokens, whitelistedTokens }) {
   const addr = normalizeAddress(token, chain)
-  if (blacklistedTokens.length && blacklistedTokens.includes(addr)) return;
-  if (whitelistedTokens.length && !whitelistedTokens.includes(addr)) return;
+  if (blacklistedTokens && (blacklistedTokens instanceof Set ? blacklistedTokens.size > 0 && blacklistedTokens.has(addr) : blacklistedTokens.length && blacklistedTokens.includes(addr))) return;
+  if (whitelistedTokens && (whitelistedTokens instanceof Set ? whitelistedTokens.size > 0 && !whitelistedTokens.has(addr) : whitelistedTokens.length && !whitelistedTokens.includes(addr))) return;
   sdk.util.sumSingleBalance(balances, token, amount, chain)
 }
 
@@ -746,7 +747,7 @@ async function sumTokens(balances = {}, tokensAndOwners, block, chain = "ethereu
   tokensAndOwners = tokensAndOwners.filter(i => {
     if (i[1] === nullAddress) return false  // ignore nullAddress owners, as they are usually used to burn tokens
     const token = normalizeAddress(i[0], chain)
-    if (token !== nullAddress && !gasTokens.includes(token) && token !== nativeTokenAliases[chain])
+    if (token !== nullAddress && !gasTokenSet.has(token) && token !== nativeTokenAliases[chain])
       return true
     ethBalanceInputs.push(i[1])
     return false
@@ -891,8 +892,8 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
   if (!transformAddress)
     transformAddress = getChainTransform(chain)
 
-  pool2Tokens = pool2Tokens.map(token => token.toLowerCase())
-  blacklistedLPs = blacklistedLPs.map(token => token.toLowerCase())
+  const pool2TokenSet = new Set(pool2Tokens.map(token => token.toLowerCase()))
+  const blacklistedLPSet = new Set(blacklistedLPs.map(token => token.toLowerCase()))
   const tokens = []
   const amounts = []
 
@@ -907,7 +908,7 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
       return;// token is transformed, probably not an LP
     }
     const token = stripTokenHeader(key)
-    if (!/^0x/.test(token)) return;     // if token is not an eth address, we ignore it
+    if (!token.startsWith('0x')) return;     // if token is not an eth address, we ignore it
     if (gasTokenSet.has(token)) return; // if token is a gas token, we ignore it
     tokens.push({ output: token })
     amounts.push({ output: balances[key] })
@@ -917,36 +918,54 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
   return _addTokensAndLPs(balances, tokens, amounts)
 
   async function _addTokensAndLPs(balances, tokens, amounts) {
+    if (!tokens.length) return balances
     const symbols = (await sdk.api.abi.multiCall({
       calls: tokens.map(t => ({ target: t.output })), abi: symbol, block, chain, permitFailure: true,
     })).output
     const lpBalances = []
-    symbols.forEach(({ output }, idx) => {
+    for (let idx = 0; idx < symbols.length; idx++) {
+      const output = symbols[idx].output
       const token = tokens[idx].output
       const balance = amounts[idx].output
-      if (isLP(output, token, chain) && !blacklistedLPs.includes(token.toLowerCase()))
+      if (isLP(output, token, chain) && !blacklistedLPSet.has(token.toLowerCase()))
         lpBalances.push({ token, balance, symbol: output })
       else
         sdk.util.sumSingleBalance(balances, transformAddress(token), balance);
-    })
-    await _unwrapUniswapLPs(balances, lpBalances)
+    }
+    if (lpBalances.length)
+      await _unwrapUniswapLPs(balances, lpBalances)
     return balances
   }
 
   async function _unwrapUniswapLPs(balances, lpPositions) {
-    const lpTokenCalls = lpPositions.map(lpPosition => ({ target: lpPosition.token }))
-    const { output: lpReserves } = await sdk.api.abi.multiCall({ block, abi: abis.getReservesABI || lpReservesAbi, calls: lpTokenCalls, chain, permitFailure: true, })
-    const { output: lpSupplies } = await sdk.api.abi.multiCall({ block, abi: lpSuppliesAbi, calls: lpTokenCalls, chain, permitFailure: true, })
-    const { output: tokens0 } = await sdk.api.abi.multiCall({ block, abi: token0Abi, calls: lpTokenCalls, chain, permitFailure: true, })
-    const { output: tokens1 } = await sdk.api.abi.multiCall({ block, abi: token1Abi, calls: lpTokenCalls, chain, permitFailure: true, })
+    const lpLen = lpPositions.length
+    const lpTokenCalls = new Array(lpLen)
+    for (let i = 0; i < lpLen; i++) {
+      lpTokenCalls[i] = { target: lpPositions[i].token }
+    }
+    const [
+      { output: lpReserves },
+      { output: lpSupplies },
+      { output: tokens0 },
+      { output: tokens1 },
+    ] = await Promise.all([
+      sdk.api.abi.multiCall({ block, abi: abis.getReservesABI || lpReservesAbi, calls: lpTokenCalls, chain, permitFailure: true, }),
+      sdk.api.abi.multiCall({ block, abi: lpSuppliesAbi, calls: lpTokenCalls, chain, permitFailure: true, }),
+      sdk.api.abi.multiCall({ block, abi: token0Abi, calls: lpTokenCalls, chain, permitFailure: true, }),
+      sdk.api.abi.multiCall({ block, abi: token1Abi, calls: lpTokenCalls, chain, permitFailure: true, }),
+    ])
 
-    lpPositions.map((lpPosition, i) => {
+    let reservesByTarget = null
+    const hasExcludePool2 = excludePool2 && pool2TokenSet.size > 0
+
+    for (let i = 0; i < lpLen; i++) {
+      const lpPosition = lpPositions[i]
       try {
-        let token0, token1, supply
         const lpToken = lpPosition.token
         const token0_ = tokens0[i]
         const token1_ = tokens1[i]
         const supply_ = lpSupplies[i]
+        let token0, token1, supply
         try {
           token0 = token0_.output.toLowerCase()
           token1 = token1_.output.toLowerCase()
@@ -956,23 +975,36 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
           throw e
         }
 
-        if (excludePool2)
-          if (pool2Tokens.includes(token0) || pool2Tokens.includes(token1)) return;
+        if (hasExcludePool2 && (pool2TokenSet.has(token0) || pool2TokenSet.has(token1))) continue;
 
-        if (onlyPool2)
-          if (!pool2Tokens.includes(token0) && !pool2Tokens.includes(token1)) return;
+        if (onlyPool2 && !pool2TokenSet.has(token0) && !pool2TokenSet.has(token1)) continue;
 
         if (supply === "0") {
-          return
+          continue
         }
 
-        let _reserve0, _reserve1
-        let output = lpReserves.find(call => call.input.target === lpToken);
-        _reserve0 = output.output._reserve0 || output.output.reserve0
-        _reserve1 = output.output._reserve1 || output.output.reserve1
+        let output = lpReserves[i]
+        if (!output || output.input?.target !== lpToken) {
+          if (reservesByTarget === null) {
+            reservesByTarget = new Map()
+            for (let j = 0; j < lpReserves.length; j++) {
+              const entry = lpReserves[j]
+              const target = entry?.input?.target
+              if (target !== undefined && !reservesByTarget.has(target)) {
+                reservesByTarget.set(target, entry)
+              }
+            }
+          }
+          output = reservesByTarget.get(lpToken)
+        }
+        const reserveOut = output.output
+        const _reserve0 = reserveOut._reserve0 || reserveOut.reserve0
+        const _reserve1 = reserveOut._reserve1 || reserveOut.reserve1
 
-        const token0Balance = BigNumber(lpPosition.balance).times(BigNumber(_reserve0)).div(BigNumber(supply)).toFixed(0)
-        const token1Balance = BigNumber(lpPosition.balance).times(BigNumber(_reserve1)).div(BigNumber(supply)).toFixed(0)
+        const balBN = BigNumber(lpPosition.balance)
+        const supplyBN = BigNumber(supply)
+        const token0Balance = balBN.times(BigNumber(_reserve0)).div(supplyBN).toFixed(0)
+        const token1Balance = balBN.times(BigNumber(_reserve1)).div(supplyBN).toFixed(0)
         sdk.util.sumSingleBalance(balances, transformAddress(token0), token0Balance)
         sdk.util.sumSingleBalance(balances, transformAddress(token1), token1Balance)
       } catch (e) {
@@ -980,7 +1012,7 @@ async function unwrapLPsAuto({ api, balances, block, chain = "ethereum", transfo
         sdk.util.sumSingleBalance(balances, transformAddress(lpPosition.token), lpPosition.balance)
         // throw e
       }
-    })
+    }
   }
 }
 
@@ -1138,12 +1170,12 @@ group by
   }
 
   if (auraPools.length) {
-    const tokensAndOwners = auraPools.map(poolAddress => {
+    const auraTokensAndOwners = auraPools.map(poolAddress => {
       return owners.map(owner => [poolAddress, owner])
     }).flat();
-    Promise.all(
-      tokensAndOwners.map(([pool, owner]) => {
-        return unwrapAuraPool({ api, auraPool: pool, owner })
+    await Promise.all(
+      auraTokensAndOwners.map(([pool, owner]) => {
+        return unwrapAuraPool({ api, auraPool: pool, owner, balances })
       })
     );
   }
@@ -1179,14 +1211,34 @@ group by
   if (resolveMetadexCL)
     await unwrapMetadexCLNFTs({ balances, api, owner, owners, blacklistedTokens, whitelistedTokens: uniV3WhitelistedTokens, nftsAndOwners: uniV3nftsAndOwners, uniV3ExtraConfig, })
 
-  blacklistedTokens = blacklistedTokens.map(t => normalizeAddress(t, chain))
-  tokensAndOwners = tokensAndOwners.map(([t, o]) => [normalizeAddress(t, chain), o]).filter(([token]) => !blacklistedTokens.includes(token))
-  tokensAndOwners = getUniqueToA(tokensAndOwners)
-
-  if (blacklistedOwners?.length) {
-    const blacklistedOwnersSet = new Set(blacklistedOwners.map(o => normalizeAddress(o, chain)))
-    tokensAndOwners = tokensAndOwners.filter(([_, owner]) => !blacklistedOwnersSet.has(owner))
+  const blacklistedTokensSet = blacklistedTokens.length
+    ? new Set(blacklistedTokens.map(t => normalizeAddress(t, chain)))
+    : null
+  const blacklistedOwnersSet = blacklistedOwners?.length
+    ? new Set(blacklistedOwners.map(o => normalizeAddress(o, chain)))
+    : null
+  const isSei = chain === 'sei'
+  const toLowerCase = !caseSensitiveChainSet.has(chain)
+  const seenToA = new Set()
+  const dedupedTokensAndOwners = []
+  for (let i = 0; i < tokensAndOwners.length; i++) {
+    const pair = tokensAndOwners[i]
+    const rawToken = pair[0]
+    const token = (toLowerCase && typeof rawToken === 'string')
+      ? rawToken.toLowerCase()
+      : (isSei && typeof rawToken === 'string' && rawToken.startsWith('0x'))
+        ? rawToken.toLowerCase()
+        : normalizeAddress(rawToken, chain)
+    if (blacklistedTokensSet !== null && blacklistedTokensSet.has(token)) continue
+    const rawOwner = pair[1] == null ? '' : typeof pair[1] === 'string' ? pair[1] : pair[1].toString()
+    const normalizedOwner = toLowerCase ? rawOwner.toLowerCase() : rawOwner
+    if (blacklistedOwnersSet !== null && blacklistedOwnersSet.has(normalizedOwner)) continue
+    const key = `${token}-${normalizedOwner}`
+    if (seenToA.has(key)) continue
+    seenToA.add(key)
+    dedupedTokensAndOwners.push([token, normalizedOwner])
   }
+  tokensAndOwners = dedupedTokensAndOwners
   log(chain, 'summing tokens', tokensAndOwners.length)
 
 
@@ -1218,11 +1270,6 @@ group by
   }
 
   return balances
-
-  function getUniqueToA(toa) {
-    toa = toa.map(i => i.join('-'))
-    return getUniqueAddresses(toa, chain).map(i => i.split('-'))
-  }
 }
 
 async function unwrapHypervisorVaults({ api, lps }) {
@@ -1326,8 +1373,8 @@ async function unwrapMakerPositions({ api, blacklistedTokens = [], whitelistedTo
   const vaultIds = []
   const chain = api.chain
   if (chain && chain !== 'ethereum') throw new Error('Maker protocol not found in chain')
-  blacklistedTokens = getUniqueAddresses(blacklistedTokens, chain)
-  whitelistedTokens = getUniqueAddresses(whitelistedTokens, chain)
+  blacklistedTokens = new Set(getUniqueAddresses(blacklistedTokens, chain))
+  whitelistedTokens = new Set(getUniqueAddresses(whitelistedTokens, chain))
   // taken from https://maker.defiexplore.com/api/users/0x849d52316331967b6ff1198e5e32a0eb168d039d?orderTx=DESC&order=DESC&sortBy=debt
   // https://docs.makerdao.com/smart-contract-modules/proxy-module/cdp-manager-detailed-documentation
   const PROXY_REGISTRY = '0x4678f0a6958e4D2Bc4F1BAF7Bc52E8F3564f3fE4'
@@ -1351,8 +1398,8 @@ async function unwrapMakerPositions({ api, blacklistedTokens = [], whitelistedTo
     if (!skipDebt)
       api.add(ADDRESSES.ethereum.DAI, debt * -1)
     const collateral = collaterals[i]
-    if (blacklistedTokens.length && blacklistedTokens.includes(collateral, chain)) return;
-    if (whitelistedTokens.length && !whitelistedTokens.includes(collateral, chain)) return;
+    if (blacklistedTokens.size && blacklistedTokens.has(collateral)) return;
+    if (whitelistedTokens.size && !whitelistedTokens.has(collateral)) return;
     api.add(collateral, collateralBal)
   })
   return api.getBalances()
