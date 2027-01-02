@@ -62,16 +62,26 @@ async function getTrustedTokenSet(chain) {
     if (!urls[chain]) {
       return new Set(whitelistedTokens[chain] || [])
     }
-    const trustedTokens = await http.get(urls[chain]).then(async res => {
-      const cgTokens = await http.get('https://api.coingecko.com/api/v3/coins/list?include_platform=true')
-      const cgChainTokens = cgTokens.filter(i => i.platforms?.[chain]).map(i => i.platforms[chain]).filter(i => i)
-      await sdk.cache.writeCache(`trustedTokens/res-${chain}`, { tokenList: res.tokens, cgChainTokens }, { skipCompression: true, })
+    const [res, cgTokens] = await Promise.all([
+      http.get(urls[chain]),
+      http.get('https://api.coingecko.com/api/v3/coins/list?include_platform=true'),
+    ])
+    const cgChainTokens = []
+    for (let i = 0; i < cgTokens.length; i++) {
+      const addr = cgTokens[i].platforms?.[chain]
+      if (addr) cgChainTokens.push(addr)
+    }
+    await sdk.cache.writeCache(`trustedTokens/res-${chain}`, { tokenList: res.tokens, cgChainTokens }, { skipCompression: true, })
 
-      const tokens = res.tokens.map(i => i.address).concat(cgChainTokens).concat(whitelistedTokens[chain] || [])
-      await sdk.cache.writeExpiringJsonCache(`trustedTokens-${chain}`, tokens, {}) // 1 day by default
-      return tokens
-    })
-    return new Set(trustedTokens)
+    const srcTokens = res.tokens
+    const wlTokens = whitelistedTokens[chain] || []
+    const tokens = new Array(srcTokens.length + cgChainTokens.length + wlTokens.length)
+    let k = 0
+    for (let i = 0; i < srcTokens.length; i++) tokens[k++] = srcTokens[i].address
+    for (let i = 0; i < cgChainTokens.length; i++) tokens[k++] = cgChainTokens[i]
+    for (let i = 0; i < wlTokens.length; i++) tokens[k++] = wlTokens[i]
+    await sdk.cache.writeExpiringJsonCache(`trustedTokens-${chain}`, tokens, {}) // 1 day by default
+    return new Set(tokens)
   }
 }
 
@@ -262,46 +272,63 @@ async function sumTokens2({
   if (includeStakedSol) {
     let stakeOwners = solOwners.length ? solOwners : owners.length ? owners : owner ? [owner] : []
     stakeOwners = getUniqueAddresses(stakeOwners, chain)
-    for (const so of stakeOwners) {
-      const staked = await getStakedSol(so)
-      await sleep(2000)
+    for (let i = 0; i < stakeOwners.length; i++) {
+      const staked = await getStakedSol(stakeOwners[i])
+      if (i < stakeOwners.length - 1) await sleep(2000)
       sdk.util.sumSingleBalance(balances, `solana:${ADDRESSES.solana.SOL}`, staked)
     }
   }
 
   const endpoints = svm.getEndpoints({ chain })
-  blacklistedTokens.push(...blacklistedTokens_default)
+  const blacklistSet = new Set(blacklistedTokens)
+  for (let i = 0; i < blacklistedTokens_default.length; i++) blacklistSet.add(blacklistedTokens_default[i])
+
   if (!tokensAndOwners.length) {
-    if (owner) tokensAndOwners = tokens.map(t => [t, owner])
-    if (owners.length) tokensAndOwners = tokens.map(t => owners.map(o => [t, o])).flat()
+    if (owner) {
+      tokensAndOwners = new Array(tokens.length)
+      for (let i = 0; i < tokens.length; i++) tokensAndOwners[i] = [tokens[i], owner]
+    }
+    if (owners.length) {
+      tokensAndOwners = new Array(tokens.length * owners.length)
+      let k = 0
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i]
+        for (let j = 0; j < owners.length; j++) tokensAndOwners[k++] = [token, owners[j]]
+      }
+    }
   }
   if (!tokensAndOwners.length) {
     const _owners = getUniqueAddresses([...owners, owner].filter(i => i), chain)
 
     if (_owners.length) {
-
-      let filter = () => true
+      let trustedTokenSet = null
       if (onlyTrustedTokens) {
-        const trustedTokenSet = await getTrustedTokenSet(chain)
-        filter = ({ mint }) => trustedTokenSet.has(mint)
+        trustedTokenSet = await getTrustedTokenSet(chain)
       }
 
       const data = await getOwnerAllAccounts(_owners)
       const tokenBalances = {}
-      for (const item of data) {
-        if (blacklistedTokens.includes(item.mint) || +item.amount < 1e6 || !filter(item)) continue;
+      for (let i = 0; i < data.length; i++) {
+        const item = data[i]
+        if (blacklistSet.has(item.mint) || +item.amount < 1e6 || (trustedTokenSet !== null && !trustedTokenSet.has(item.mint))) continue
         sdk.util.sumSingleBalance(tokenBalances, item.mint, item.amount)
       }
       transformBalances({ tokenBalances, balances, chain, })
     }
   }
 
-  tokensAndOwners = tokensAndOwners.filter(([token]) => !blacklistedTokens.includes(token))
-  //
+  if (tokensAndOwners.length) {
+    let filtered = []
+    for (let i = 0; i < tokensAndOwners.length; i++) {
+      const pair = tokensAndOwners[i]
+      if (!blacklistSet.has(pair[0])) filtered.push(pair)
+    }
+    tokensAndOwners = filtered
+  }
 
   if (computeTokenAccount) {
     const computedTokenAccounts = computeTokenAccounts(tokensAndOwners)
-    tokenAccounts.push(...computedTokenAccounts)
+    tokenAccounts = tokenAccounts.length ? tokenAccounts.concat(computedTokenAccounts) : computedTokenAccounts
   } else if (tokensAndOwners.length) {
     tokensAndOwners = getUnique(tokensAndOwners)
     log('total balance queries: ', tokensAndOwners.length)
@@ -323,16 +350,33 @@ async function sumTokens2({
     sdk.util.sumSingleBalance(balances, `${chain}:` + ADDRESSES.solana.SOL, solBalance)
   }
 
-  blacklistedTokens.forEach(i => delete balances[`${chain}:` + i])
+  for (const token of blacklistSet) delete balances[`${chain}:` + token]
 
   return balances
 
   function getUnique(tokensAndOwners) {
-    const set = new Set()
-    tokensAndOwners.forEach(i => {
-      set.add(i.join('$'))
-    })
-    return [...set].map(i => i.split('$'))
+    const byToken = new Map()
+    for (let i = 0; i < tokensAndOwners.length; i++) {
+      const pair = tokensAndOwners[i]
+      const token = typeof pair[0] === 'string' ? pair[0] : (pair[0] == null ? '' : toAddress(pair[0]))
+      const account = typeof pair[1] === 'string' ? pair[1] : (pair[1] == null ? '' : toAddress(pair[1]))
+      let owners = byToken.get(token)
+      if (owners === undefined) {
+        byToken.set(token, new Set([account]))
+      } else {
+        owners.add(account)
+      }
+    }
+    let total = 0
+    for (const owners of byToken.values()) total += owners.size
+    const out = new Array(total)
+    let idx = 0
+    for (const [token, owners] of byToken) {
+      for (const account of owners) {
+        out[idx++] = [token, account]
+      }
+    }
+    return out
   }
 
   // one JSON-RPC batch per chunk of owners, both the Token and Token-2022 programs are queried
@@ -342,18 +386,37 @@ async function sumTokens2({
     // two calls per owner, so half the batch limit
     const chunkSize = OWNER_QUERY_BATCH_LIMIT[chain] && Math.floor(OWNER_QUERY_BATCH_LIMIT[chain] / 2)
     return runInChunks(owners, async (chunk) => {
-      const calls = chunk.flatMap(owner => [
-        formOwnerBalanceQuery(owner, svm.TOKEN_PROGRAM_ID),
-        formOwnerBalanceQuery(owner, svm.TOKEN_2022_PROGRAM_ID),
-      ])
+      const calls = new Array(chunk.length * 2)
+      for (let i = 0; i < chunk.length; i++) {
+        const owner = chunk[i]
+        calls[i * 2] = formOwnerBalanceQuery(owner, svm.TOKEN_PROGRAM_ID)
+        calls[i * 2 + 1] = formOwnerBalanceQuery(owner, svm.TOKEN_2022_PROGRAM_ID)
+      }
       const results = await sdkRpc.jsonRpcBatch(calls, { chain, endpoints, permitFailure: true })
-      return results.map(i => i?.value ?? []).flat().map(i => ({
-        account: i.pubkey,
-        mint: i.account.data.parsed.info.mint,
-        amount: i.account.data.parsed.info.tokenAmount.amount,
-        uiAmount: i.account.data.parsed.info.tokenAmount.uiAmount,
-        decimals: i.account.data.parsed.info.tokenAmount.decimals,
-      }))
+      let totalLen = 0
+      for (let i = 0; i < results.length; i++) {
+        const vals = results[i]?.value
+        if (vals) totalLen += vals.length
+      }
+      const parsed = new Array(totalLen)
+      let k = 0
+      for (let i = 0; i < results.length; i++) {
+        const vals = results[i]?.value
+        if (!vals) continue
+        for (let j = 0; j < vals.length; j++) {
+          const item = vals[j]
+          const info = item.account.data.parsed.info
+          const ta = info.tokenAmount
+          parsed[k++] = {
+            account: item.pubkey,
+            mint: info.mint,
+            amount: ta.amount,
+            uiAmount: ta.uiAmount,
+            decimals: ta.decimals,
+          }
+        }
+      }
+      return parsed
     }, { chunkSize })
   }
 
@@ -374,7 +437,12 @@ async function sumTokens2({
   }
 
   function computeTokenAccounts(tokensAndOwners) {
-    return tokensAndOwners.map(([mint, owner]) => getAssociatedTokenAddress(mint, owner))
+    const out = new Array(tokensAndOwners.length)
+    for (let i = 0; i < tokensAndOwners.length; i++) {
+      const pair = tokensAndOwners[i]
+      out[i] = getAssociatedTokenAddress(pair[0], pair[1])
+    }
+    return out
   }
 
   async function getTokenBalances(tokensAndAccounts) {
@@ -444,39 +512,62 @@ async function sumTokens2_historical({
     else balances = {};
   }
 
-  blacklistedTokens = [...blacklistedTokens, ...blacklistedTokens_default];
   const blacklistSet = new Set(blacklistedTokens);
+  for (let i = 0; i < blacklistedTokens_default.length; i++) blacklistSet.add(blacklistedTokens_default[i]);
 
   // Build tokensAndOwners from tokens × owner(s) if not provided
   if (!tokensAndOwners.length) {
-    if (owner) tokensAndOwners = tokens.map(t => [t, owner]);
-    if (owners.length) tokensAndOwners = tokens.map(t => owners.map(o => [t, o])).flat();
+    if (owner) {
+      tokensAndOwners = new Array(tokens.length);
+      for (let i = 0; i < tokens.length; i++) tokensAndOwners[i] = [tokens[i], owner];
+    }
+    if (owners.length) {
+      tokensAndOwners = new Array(tokens.length * owners.length);
+      let k = 0;
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        for (let j = 0; j < owners.length; j++) tokensAndOwners[k++] = [token, owners[j]];
+      }
+    }
   }
 
-  // Resolve computeTokenAccount → derive token accounts
+  const hadTokensAndOwners = tokensAndOwners.length > 0;
+  if (hadTokensAndOwners) {
+    const filtered = [];
+    for (let i = 0; i < tokensAndOwners.length; i++) {
+      const pair = tokensAndOwners[i];
+      const token = toAddress(pair[0]);
+      if (blacklistSet.has(token)) continue;
+      filtered.push([token, toAddress(pair[1])]);
+    }
+    tokensAndOwners = filtered;
+  }
+
+  // Resolve computeTokenAccount → derive token accounts (without mutating caller array or spreading onto stack)
   if (computeTokenAccount && tokensAndOwners.length) {
-    const computedAccounts = tokensAndOwners.map(([mint, ownerKey]) => getAssociatedTokenAddress(mint, ownerKey));
-    tokenAccounts.push(...computedAccounts);
+    const computedAccounts = new Array(tokensAndOwners.length);
+    for (let i = 0; i < tokensAndOwners.length; i++) {
+      computedAccounts[i] = getAssociatedTokenAddress(tokensAndOwners[i][0], tokensAndOwners[i][1]);
+    }
+    tokenAccounts = tokenAccounts.length ? tokenAccounts.concat(computedAccounts) : computedAccounts;
     tokensAndOwners = [];
   }
-
-  tokensAndOwners = tokensAndOwners.filter(([token]) => !blacklistSet.has(token));
 
   // Collect all addresses/token_accounts to query, then filter locally
   const allAddresses = new Set();
   const allTokenAccounts = new Set();
 
-  // Gather addresses from owners, tokensAndOwners, solOwners
-  const _owners = getUniqueAddresses([...owners, owner].filter(i => i), chain);
-  _owners.forEach(a => allAddresses.add(a));
+  // Gather addresses from owners (only when tokensAndOwners wasn't specified, matching live sumTokens2),
+  // tokensAndOwners, and solOwners
+  const _owners = !hadTokensAndOwners ? getUniqueAddresses([...owners, owner].filter(i => i), chain) : [];
+  for (let i = 0; i < _owners.length; i++) allAddresses.add(_owners[i]);
 
-  if (tokensAndOwners.length) {
-    tokensAndOwners.forEach(([, ownerAddr]) => allAddresses.add(ownerAddr));
+  for (let i = 0; i < tokensAndOwners.length; i++) {
+    allAddresses.add(tokensAndOwners[i][1]);
   }
 
-  if (solOwners.length) {
-    getUniqueAddresses(solOwners, chain).forEach(a => allAddresses.add(a));
-  }
+  const solOwnersList = solOwners.length ? getUniqueAddresses(solOwners, chain) : [];
+  for (let i = 0; i < solOwnersList.length; i++) allAddresses.add(solOwnersList[i]);
 
   // Gather token_accounts
   if (tokenAccounts.length) {
@@ -534,67 +625,69 @@ async function sumTokens2_historical({
 
       const tokensAndOwnersMap = new Map();
       if (tokensAndOwners.length) {
-        tokensAndOwners.forEach(([token, ownerAddr]) => {
-          const key = `${token}|${ownerAddr}`;
-          tokensAndOwnersMap.set(key, true);
-        });
+        for (let i = 0; i < tokensAndOwners.length; i++) {
+          const token = tokensAndOwners[i][0];
+          const ownerAddr = tokensAndOwners[i][1];
+          let set = tokensAndOwnersMap.get(token);
+          if (set === undefined) {
+            tokensAndOwnersMap.set(token, new Set([ownerAddr]));
+          } else {
+            set.add(ownerAddr);
+          }
+        }
       }
 
-      const ownersSet = new Set(_owners);
-      const tokenAccountsSet = new Set(tokenAccountList);
-      const solOwnersSet = new Set(getUniqueAddresses(solOwners, chain));
-
-      // Helper to check if mint is native SOL
-      const isNativeSOL = (mint) => {
-        return mint === ADDRESSES.solana.SOL;
-      };
+      const ownersSet = _owners.length ? new Set(_owners) : null;
+      const tokenAccountsSet = tokenAccountList.length ? new Set(tokenAccountList) : null;
+      const solOwnersSet = solOwnersList.length ? new Set(solOwnersList) : null;
+      const solMint = ADDRESSES.solana.SOL;
 
       const tokenBalances = {};
 
-      for (const row of rows) {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
         const mint = row.mint;
-        const address = row.address;
-        const tokenAccount = row.token_account;
-        const amount = row.raw_amount;
-
-        const isSol = isNativeSOL(mint);
+        const isSol = mint === solMint;
 
         // Blacklist
         if (blacklistSet.has(mint)) continue;
 
         // onlyTrustedTokens (SOL is always trusted)
-        if (trustedTokenSet && !isSol && !trustedTokenSet.has(mint)) continue;
+        if (trustedTokenSet !== null && !isSol && !trustedTokenSet.has(mint)) continue;
+
+        const address = row.address;
+        const tokenAccount = row.token_account;
 
         // Determine if this row matches our criteria
         let matched = false;
 
         // Path 1: owners without tokensAndOwners (all tokens for those owners)
-        if (!tokensAndOwners.length && _owners.length && ownersSet.has(address)) {
+        if (ownersSet !== null && !tokensAndOwners.length && ownersSet.has(address)) {
           matched = true;
         }
 
         // Path 2: tokensAndOwners (specific mint + owner pairs)
-        if (tokensAndOwners.length) {
-          const key = `${mint}|${address}`;
-          if (tokensAndOwnersMap.has(key)) {
+        if (!matched && tokensAndOwners.length) {
+          const ownersForMint = tokensAndOwnersMap.get(mint);
+          if (ownersForMint !== undefined && ownersForMint.has(address)) {
             matched = true;
           }
         }
 
         // Path 3: tokenAccounts (SPL only; native SOL has token_account = null)
-        if (tokenAccount && tokenAccountsSet.has(tokenAccount)) {
+        if (!matched && tokenAccount && tokenAccountsSet !== null && tokenAccountsSet.has(tokenAccount)) {
           matched = true;
         }
 
         // Path 4: solOwners (native SOL only)
-        if (solOwnersSet.has(address) && isSol) {
+        if (!matched && isSol && solOwnersSet !== null && solOwnersSet.has(address)) {
           matched = true;
         }
 
         if (matched) {
           // Normalize SOL mint to the canonical address
-          const normalizedMint = isSol ? ADDRESSES.solana.SOL : mint;
-          sdk.util.sumSingleBalance(tokenBalances, normalizedMint, String(amount));
+          const normalizedMint = isSol ? solMint : mint;
+          sdk.util.sumSingleBalance(tokenBalances, normalizedMint, String(row.raw_amount));
         }
       }
 
@@ -602,15 +695,17 @@ async function sumTokens2_historical({
     }
   }
 
-  blacklistedTokens.forEach(i => delete balances[`${chain}:` + i]);
+  for (const token of blacklistSet) delete balances[`${chain}:` + token];
 
   return balances;
 }
 
 function transformBalances({ tokenBalances, balances = {}, chain = 'solana' }) {
   transformBalancesOrig(chain, tokenBalances)
-  for (const [token, balance] of Object.entries(tokenBalances))
-    sdk.util.sumSingleBalance(balances, token, balance)
+  for (const token in tokenBalances) {
+    if (Object.hasOwn(tokenBalances, token))
+      sdk.util.sumSingleBalance(balances, token, tokenBalances[token])
+  }
   return balances
 }
 
