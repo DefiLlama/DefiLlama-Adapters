@@ -96,7 +96,7 @@ function dexExport({
 
 // `/v1/accounts/{account}/balance/{token}` (coin type or fungible asset address)
 async function getBalance(account, token, chain = 'aptos') {
-  return aptos.get({ chain, path: `/v1/accounts/${account}/balance/${token}` })
+  return withRateLimitRetry(chain, () => aptos.get({ chain, path: `/v1/accounts/${account}/balance/${token}` }))
 }
 
 // The aptoslabs indexer limits anonymous callers to 40000 compute units per 300s per IP ("Per anonymous IP rate
@@ -212,7 +212,7 @@ async function sumTokens({ balances = {}, owners = [], blacklistedTokens = [], t
 
   for (const owner of uniqueOwners) {
     const balancesPerToken = await Promise.all(
-        validTokens.map(token => getBalance(owner, token))
+        validTokens.map(token => getBalance(owner, token, chain))
     );
 
     validTokens.forEach((token, index) => {
