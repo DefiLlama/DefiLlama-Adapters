@@ -164,6 +164,23 @@ module.exports = {
     "bc1qmvvnxu7739hk9xvgtk4evsx9ycm20ae25gfand",
     "bc1qnp5dfweymkfyl3wzmzqxjyq0ejf2cnpynnfkmr",
     "bc1qe0srwsmxx2z0mkksqxx72nsgc9m2lvj4777aq8",
+
+    // Retired 2024 owner addresses retained for historical TVL
+    "bc1q4fsk5pgnmnu7ngp79xclsw2t0yk46sjqw22ffz",
+    "bc1qr4cpjazz6hhjh44yrshqw4xs4e3eld60wnsq2m",
+    "14UwPgMLZY6rLZRDxxvmNWQ9rMkg2iraHG",
+    "bc1quetqhxs809mwgms0rhae4cw98chzqe0er8fryr",
+    "34ThPcBtz5ayRybbg1MXnQWBGtUzqUDCMa",
+    "3LmiF7qBJt8BteQi4eJdqa2TXLHBHVjE9L",
+    "32pdcULaBMkd5o7gvJeoaamPuCFMeqwpDh",
+    "bc1q082azm83lgpln7puvn4egc9dumlaqfqkqmsght",
+    "bc1qxxgxywxcq0q405849fyrlxa2zu4nxukf4ytg57",
+    "3LcCJLivWmaomMyhnyt4pqg8iWi2ECU92T",
+    "bc1qe4xx7eg5c4qjq8838zv05f7uzfmyyyftdpy48t",
+    "3GPVsXtvbfFNRYbLwJowaL7EXo8hqakfkv",
+    "bc1q8axfvwqa0fqds5w6vva9g5kej9e4mp4ap3dmff",
+    "19M7Z1E8Bs4pkXmHJrrJtngmVMUmgFu4K2",
+    "bc1q6crqwsg59s2j4v5gvd94775pjj8l0fmflmv9jd",
   ],
   bsquaredBRC20: [
     "bc1q97ctqygjgj0ljxgge4q735ujxvlad8smass7f0axc6x3ggffr8xqwn69hc", // Bitcoin Multisig Addresses
