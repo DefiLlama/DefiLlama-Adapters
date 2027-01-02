@@ -18,7 +18,7 @@ async function getV2Reserves(api, addressesProviderRegistry, dataHelperAddress, 
   }
 
   if (abis)
-    Object.entries(abis).forEach(([k, v]) => _abi[k] = v)
+    for (const k in abis) _abi[k] = abis[k]
 
   if (dataHelperAddress === undefined) {
     const addressesProviders = await api.call({ target: addressesProviderRegistry, abi: _abi.getAddressesProvidersList, })
@@ -42,29 +42,38 @@ async function getV2Reserves(api, addressesProviderRegistry, dataHelperAddress, 
       const reserveAddresses = []
       const borrowedAmounts = []
 
-      for (const lendingPool of lendingPools) {
+      const poolResults = await Promise.all(lendingPools.map(async (lendingPool) => {
         const reserves = await api.call({ target: lendingPool, abi: _abi.getReservesList, })
-        const reserveData = await api.multiCall({ calls: reserves, abi: _abi.getReserveData, target: lendingPool, })
-        reserves.forEach((reserve, i) => {
-          reserveAddresses.push(reserve)
-          aTokenAddresses.push(reserveData[i].aTokenAddress)
-        })
-
+        const reserveData = reserves.length ? await api.multiCall({ calls: reserves, abi: _abi.getReserveData, target: lendingPool, }) : []
+        const poolBorrowed = new Array(reserveData.length)
 
         if (v3) {
-          const supplyVariable = await api.multiCall({ abi: 'erc20:totalSupply', calls: reserveData.map(i => i.variableDebtTokenAddress), })
-          const supplyStable = await api.multiCall({ abi: 'erc20:totalSupply', calls: reserveData.map(i => i.stableDebtTokenAddress), })
-          reserveData.forEach((_, idx) => {
-            let value = +supplyVariable[idx] + +supplyStable[idx]
-            borrowedAmounts.push(value)
-          })
+          if (reserveData.length) {
+            const [supplyVariable, supplyStable] = await Promise.all([
+              api.multiCall({ abi: 'erc20:totalSupply', calls: reserveData.map(i => i.variableDebtTokenAddress), }),
+              api.multiCall({ abi: 'erc20:totalSupply', calls: reserveData.map(i => i.stableDebtTokenAddress), }),
+            ])
+            for (let idx = 0; idx < reserveData.length; idx++) {
+              poolBorrowed[idx] = +supplyVariable[idx] + +supplyStable[idx]
+            }
+          }
         } else {
-          reserveData.forEach((data) => {
-            borrowedAmounts.push(+data.totalVariableDebt + +data.totalStableDebt)
-          })
+          for (let idx = 0; idx < reserveData.length; idx++) {
+            const data = reserveData[idx]
+            poolBorrowed[idx] = +data.totalVariableDebt + +data.totalStableDebt
+          }
         }
 
+        return { reserves, reserveData, poolBorrowed }
+      }))
 
+      for (let p = 0; p < poolResults.length; p++) {
+        const { reserves, reserveData, poolBorrowed } = poolResults[p]
+        for (let i = 0; i < reserves.length; i++) {
+          reserveAddresses.push(reserves[i])
+          aTokenAddresses.push(reserveData[i].aTokenAddress)
+          borrowedAmounts.push(poolBorrowed[i])
+        }
       }
 
       return [aTokenAddresses, reserveAddresses, undefined, borrowedAmounts]
@@ -73,7 +82,7 @@ async function getV2Reserves(api, addressesProviderRegistry, dataHelperAddress, 
     validProtocolDataHelpers = dataHelperAddress
   }
 
-  const aTokenMarketData = await api.multiCall({ calls: validProtocolDataHelpers, abi: abis.getAllATokens || abi["getAllATokens"], })
+  const aTokenMarketData = await api.multiCall({ calls: validProtocolDataHelpers, abi: (abis && abis.getAllATokens) || abi["getAllATokens"], })
 
   const aTokenAddresses = [];
   const reserveHelpers = []; // data helper each aToken/reserve belongs to
@@ -84,12 +93,15 @@ async function getV2Reserves(api, addressesProviderRegistry, dataHelperAddress, 
     })
   });
 
+  if (!aTokenAddresses.length) return [[], [], validProtocolDataHelpers[0], undefined, []]
+
   const underlyingAddressesData = await api.multiCall({ calls: aTokenAddresses, abi: abi["getUnderlying"], })
   const reserveAddresses = underlyingAddressesData
   return [aTokenAddresses, reserveAddresses, validProtocolDataHelpers[0], undefined, reserveHelpers]
 }
 
 async function getTvl(balances, block, chain, v2Atokens, v2ReserveTokens, transformAddress) {
+  if (!v2Atokens.length) return
   if (!transformAddress) transformAddress = id => id
   const balanceOfUnderlying = await sdk.api.abi.multiCall({
     calls: v2Atokens.map((aToken, index) => ({
@@ -104,6 +116,7 @@ async function getTvl(balances, block, chain, v2Atokens, v2ReserveTokens, transf
 }
 
 async function getBorrowed(balances, block, chain, v2ReserveTokens, dataHelper, transformAddress, v3 = false, { borrowedAmounts, reserveHelpers } = {}) {
+  if (!v2ReserveTokens.length) return balances
   if (!transformAddress) transformAddress = id => id
   if (borrowedAmounts) {
     borrowedAmounts.forEach((amount, idx) => {
@@ -129,6 +142,7 @@ async function getBorrowed(balances, block, chain, v2ReserveTokens, dataHelper, 
 }
 
 function aaveChainTvl(_chain, addressesProviderRegistry, transformAddressRaw, dataHelperAddresses, borrowed, v3 = false, { abis = {}, oracle, blacklistedTokens = [], hasV2LPs = false, } = {}) {
+  const blacklistedRegexes = blacklistedTokens.length ? blacklistedTokens.map(i => new RegExp(i, 'i')) : null
   return async (api) => {
     const chain = api.chain
     const block = api.block
@@ -141,12 +155,16 @@ function aaveChainTvl(_chain, addressesProviderRegistry, transformAddressRaw, da
     }
     if (updateBalances) updateBalances(balances)
     fixBalances(balances)
-    Object.keys(balances).forEach((key) => {
-      if (!blacklistedTokens.length) return;
-      if (blacklistedTokens.some(i => new RegExp(i, 'gi').test(key))) {
-        delete balances[key]
+    if (blacklistedRegexes) {
+      for (const key in balances) {
+        for (let i = 0; i < blacklistedRegexes.length; i++) {
+          if (blacklistedRegexes[i].test(key)) {
+            delete balances[key]
+            break
+          }
+        }
       }
-    })
+    }
     if (hasV2LPs) await sumTokens2({ block, resolveLP: true, balances, chain, })
     return balances
   }
@@ -192,12 +210,13 @@ async function getData({ oracle, chain, block, addressesProviderRegistry, dataHe
 
     const baseToken = transformAddress(baseCurrency)
     updateBalances = balances => {
-      v2ReserveTokens.map(i => `${chain}:${i.toLowerCase()}`).forEach((token, i) => {
-        if (!balances[token]) return;
+      for (let i = 0; i < v2ReserveTokens.length; i++) {
+        const token = `${chain}:${v2ReserveTokens[i].toLowerCase()}`
+        if (!balances[token]) continue;
         const balance = balances[token] * prices[i] / baseCurrencyUnit
         delete balances[token]
         sdk.util.sumSingleBalance(balances, baseToken, balance)
-      })
+      }
       return balances
     }
   }
@@ -212,11 +231,13 @@ const oracleAbis = {
 }
 
 function aaveV2Export(registry, { useOracle = false, baseCurrency, baseCurrencyUnit, abis = {}, fromBlock, blacklistedTokens = [], isAaveV3Fork, isInsolvent = false } = {}) {
-  if (isAaveV3Fork && !abis.getReserveData)
-    abis.getReserveData = "function getReserveData(address asset) view returns (((uint256 data) configuration, uint128 liquidityIndex, uint128 currentLiquidityRate, uint128 variableBorrowIndex, uint128 currentVariableBorrowRate, uint128 currentStableBorrowRate, uint40 lastUpdateTimestamp, uint16 id, address aTokenAddress, address stableDebtTokenAddress, address variableDebtTokenAddress, address interestRateStrategyAddress, uint128 accruedToTreasury, uint128 unbacked, uint128 isolationModeTotalDebt))"
+  const resolvedAbis = isAaveV3Fork && !(abis && abis.getReserveData)
+    ? { ...abis, getReserveData: "function getReserveData(address asset) view returns (((uint256 data) configuration, uint128 liquidityIndex, uint128 currentLiquidityRate, uint128 variableBorrowIndex, uint128 currentVariableBorrowRate, uint128 currentStableBorrowRate, uint40 lastUpdateTimestamp, uint16 id, address aTokenAddress, address stableDebtTokenAddress, address variableDebtTokenAddress, address interestRateStrategyAddress, uint128 accruedToTreasury, uint128 unbacked, uint128 isolationModeTotalDebt))" }
+    : (abis || {})
 
   async function tvl(api) {
     const data = await getReservesData(api)
+    if (!data.length) return useOracle ? {} : sumTokens2({ tokensAndOwners: [], api, blacklistedTokens })
     const tokensAndOwners = data.map(i => ([i.underlying, i.aTokenAddress]))
     if (!useOracle)
       return sumTokens2({ tokensAndOwners, api, blacklistedTokens })
@@ -232,14 +253,17 @@ function aaveV2Export(registry, { useOracle = false, baseCurrency, baseCurrencyU
   async function borrowed(api) {
     const balances = api.getBalances()
     const data = await getReservesData(api)
-    const supplyVariable = await api.multiCall({
-      abi: 'erc20:totalSupply',
-      calls: data.map(i => i.variableDebtTokenAddress),
-    })
-    const supplyStable = await api.multiCall({
-      abi: 'erc20:totalSupply',
-      calls: data.map(i => i.stableDebtTokenAddress),
-    })
+    if (!data.length) return balances
+    const [supplyVariable, supplyStable] = await Promise.all([
+      api.multiCall({
+        abi: 'erc20:totalSupply',
+        calls: data.map(i => i.variableDebtTokenAddress),
+      }),
+      api.multiCall({
+        abi: 'erc20:totalSupply',
+        calls: data.map(i => i.stableDebtTokenAddress),
+      }),
+    ])
     data.forEach((i, idx) => {
       let value = +supplyVariable[idx] + +supplyStable[idx]
       if (useOracle) {
@@ -253,28 +277,39 @@ function aaveV2Export(registry, { useOracle = false, baseCurrency, baseCurrencyU
 
   async function getReservesData(api) {
     if (fromBlock) return getReservesDataFromBlock(api)
-    const tokens = await api.call({ abi: abiv2.getReservesList, target: registry })
-    const data = await api.multiCall({ abi: abis.getReserveData ?? abiv2.getReserveData, calls: tokens, target: registry, })
-    data.forEach((v, i) => v.underlying = tokens[i])
-    if (useOracle) {
-      let currency = baseCurrency
-      let unit = baseCurrencyUnit
-
-      const addressProvider = await api.call({ abi: abiv2.getAddressesProvider, target: registry })
-      const oracle = await api.call({ abi: abiv2.getPriceOracle, target: addressProvider })
-
-      if (!currency) currency = await api.call({ abi: abiv2.BASE_CURRENCY, target: oracle })
-      if (!unit) unit = await api.call({ abi: abiv2.BASE_CURRENCY_UNIT, target: oracle })
-
-      const decimals = await api.multiCall({ abi: 'erc20:decimals', calls: tokens })
-      // const currencyDecimal = await api.call({ abi: 'erc20:decimals', target: currency })
-      const currencyDecimal = 18
-      const prices = await api.call({ abi: abiv2.getAssetsPrices, target: oracle, params: [tokens] })
-      prices.forEach((v, i) => {
-        data[i].price = (v / unit) / (10 ** (decimals[i] - currencyDecimal))
-        data[i].currency = currency
-      })
+    if (!useOracle) {
+      const tokens = await api.call({ abi: abiv2.getReservesList, target: registry })
+      if (!tokens.length) return []
+      const data = await api.multiCall({ abi: resolvedAbis.getReserveData ?? abiv2.getReserveData, calls: tokens, target: registry, })
+      data.forEach((v, i) => v.underlying = tokens[i])
+      return data
     }
+
+    const [tokens, addressProvider] = await Promise.all([
+      api.call({ abi: abiv2.getReservesList, target: registry }),
+      api.call({ abi: abiv2.getAddressesProvider, target: registry }),
+    ])
+    if (!tokens.length) return []
+
+    const [data, oracle, decimals] = await Promise.all([
+      api.multiCall({ abi: resolvedAbis.getReserveData ?? abiv2.getReserveData, calls: tokens, target: registry, }),
+      api.call({ abi: abiv2.getPriceOracle, target: addressProvider }),
+      api.multiCall({ abi: 'erc20:decimals', calls: tokens }),
+    ])
+    data.forEach((v, i) => v.underlying = tokens[i])
+
+    const [currency, unit, prices] = await Promise.all([
+      baseCurrency ? baseCurrency : api.call({ abi: abiv2.BASE_CURRENCY, target: oracle }),
+      baseCurrencyUnit ? baseCurrencyUnit : api.call({ abi: abiv2.BASE_CURRENCY_UNIT, target: oracle }),
+      api.call({ abi: abiv2.getAssetsPrices, target: oracle, params: [tokens] }),
+    ])
+
+    // const currencyDecimal = await api.call({ abi: 'erc20:decimals', target: currency })
+    const currencyDecimal = 18
+    prices.forEach((v, i) => {
+      data[i].price = (v / unit) / (10 ** (decimals[i] - currencyDecimal))
+      data[i].currency = currency
+    })
     return data
   }
 
@@ -305,7 +340,7 @@ function aaveV2Export(registry, { useOracle = false, baseCurrency, baseCurrencyU
 
 
 function aaveV3Export(config) {
-  const abi = {
+  const baseAbi = {
     getReserveTokensAddresses: "function getReserveTokensAddresses(address asset) view returns (address aTokenAddress, address stableDebtTokenAddress, address variableDebtTokenAddress)",
     getAllReservesTokens: "function getAllReservesTokens() view returns ((string symbol, address tokenAddress)[])",
     getReserveData: "function getReserveData(address asset) view returns (uint256 unbacked, uint256 accruedToTreasuryScaled, uint256 totalAToken, uint256 totalStableDebt, uint256 totalVariableDebt, uint256 liquidityRate, uint256 variableBorrowRate, uint256 stableBorrowRate, uint256 averageStableBorrowRate, uint256 liquidityIndex, uint256 variableBorrowIndex, uint40 lastUpdateTimestamp)",
@@ -326,13 +361,12 @@ function aaveV3Export(config) {
     let blacklistLenders = []
     let isInsolvent = false
 
-    if (typeof chainConfig === 'object' && !Array.isArray(chainConfig)) {
+    if (chainConfig && typeof chainConfig === 'object' && !Array.isArray(chainConfig)) {
       poolDatas = chainConfig.poolDatas
-      abis = chainConfig.abis || {}
+      abis = chainConfig.abis
       blacklistedTokens = chainConfig.blacklistedTokens || []
       blacklistLenders = chainConfig.blacklist_lenders || []
       isInsolvent = chainConfig.isInsolvent || false
-      Object.entries(abis).forEach(([k, v]) => abi[k] = v)
     }
 
     if (Array.isArray(chainConfig)) poolDatas = chainConfig
@@ -341,45 +375,66 @@ function aaveV3Export(config) {
 
     if (!poolDatas) throw new Error(`No poolDatas for ${chain} in aaveV3Export`)
 
+    const chainAbi = abis ? { ...baseAbi, ...abis } : baseAbi
+    const blacklistSet = blacklistedTokens.length ? new Set(blacklistedTokens.map(t => t.toLowerCase())) : null
+
 
     const fetchReserveData = async (api, poolDatas, isBorrowed) => {
-      const reserveTokens = await api.multiCall({ calls: poolDatas, abi: abi.getAllReservesTokens });
+      const reserveTokens = await api.multiCall({ calls: poolDatas, abi: chainAbi.getAllReservesTokens });
       const calls = []
 
-      poolDatas.map((pool, i) => {
-        reserveTokens[i].forEach(({ tokenAddress }) => calls.push({ target: pool, params: tokenAddress }));
-      });
-      const reserveData = await api.multiCall({ abi: isBorrowed ? abi.getReserveData : abi.getReserveTokensAddresses, calls, })
+      for (let i = 0; i < poolDatas.length; i++) {
+        const pool = poolDatas[i];
+        const tokens = reserveTokens[i];
+        for (let j = 0; j < tokens.length; j++) {
+          calls.push({ target: pool, params: tokens[j].tokenAddress });
+        }
+      }
+
+      const reserveData = calls.length ? await api.multiCall({ abi: isBorrowed ? chainAbi.getReserveData : chainAbi.getReserveTokensAddresses, calls, }) : []
       let tokensAndOwners = []
-      const blacklistSet = new Set(blacklistedTokens.map(t => t.toLowerCase()))
-      reserveData.forEach((data, i) => {
+      for (let i = 0; i < reserveData.length; i++) {
+        const data = reserveData[i]
         const token = calls[i].params
-        if (blacklistSet.has(token.toLowerCase())) return;
+        if (blacklistSet && blacklistSet.has(token.toLowerCase())) continue;
         if (isBorrowed) {
           api.add(token, data.totalVariableDebt)
           api.add(token, data.totalStableDebt)
         } else
           tokensAndOwners.push([token, data.aTokenAddress])
-      })
+      }
 
       if (isBorrowed) tokensAndOwners = []  // we still do sumTokens to transform the response
       await sumTokens2({ api, tokensAndOwners, blacklistedTokens })
 
       // Subtract blacklisted lenders' balances from TVL and borrowed
-      if (blacklistLenders.length > 0) {
+      if (blacklistLenders.length > 0 && calls.length > 0) {
         // Build pool->token mapping from existing calls to avoid querying wrong pool
-        const poolTokenMap = {}
-        calls.forEach(c => {
-          if (!poolTokenMap[c.target]) poolTokenMap[c.target] = new Set()
-          poolTokenMap[c.target].add(c.params.toLowerCase())
-        })
+        const poolTokenMap = new Map()
+        for (let i = 0; i < calls.length; i++) {
+          const c = calls[i]
+          let tokenSet = poolTokenMap.get(c.target)
+          if (!tokenSet) {
+            tokenSet = new Set()
+            poolTokenMap.set(c.target, tokenSet)
+          }
+          tokenSet.add(c.params.toLowerCase())
+        }
 
         const blCalls = []
-        for (const entry of blacklistLenders) {
-          for (const [pool, tokens] of Object.entries(poolTokenMap)) {
-            const filterTokens = entry.tokens ? entry.tokens.map(t => t.toLowerCase()) : [...tokens]
-            for (const token of filterTokens) {
-              if (tokens.has(token)) {
+        for (let e = 0; e < blacklistLenders.length; e++) {
+          const entry = blacklistLenders[e]
+          const entryTokensLower = entry.tokens ? entry.tokens.map(t => t.toLowerCase()) : null
+          for (const [pool, tokens] of poolTokenMap) {
+            if (entryTokensLower) {
+              for (let t = 0; t < entryTokensLower.length; t++) {
+                const token = entryTokensLower[t]
+                if (tokens.has(token)) {
+                  blCalls.push({ target: pool, params: [token, entry.user] })
+                }
+              }
+            } else {
+              for (const token of tokens) {
                 blCalls.push({ target: pool, params: [token, entry.user] })
               }
             }
@@ -387,7 +442,7 @@ function aaveV3Export(config) {
         }
 
         if (blCalls.length > 0) {
-          const userData = await api.multiCall({ abi: abi.getUserReserveData, calls: blCalls })
+          const userData = await api.multiCall({ abi: chainAbi.getUserReserveData, calls: blCalls })
           userData.forEach((data, i) => {
             const token = blCalls[i].params[0]
             if (isBorrowed) {
@@ -433,7 +488,7 @@ function aaveV4Export(config) {
 
   Object.keys(config).forEach(chain => {
     let chainConfig = config[chain]
-    let hubs = Array.isArray(chainConfig) ? chainConfig : chainConfig.hubs
+    let hubs = Array.isArray(chainConfig) ? chainConfig : chainConfig?.hubs
     if (typeof chainConfig === 'string') hubs = [chainConfig]
     if (!hubs || !hubs.length) throw new Error(`No hubs for ${chain} in aaveV4Export`)
 
@@ -441,33 +496,91 @@ function aaveV4Export(config) {
     const blacklistedTokens = chainConfig.blacklistedTokens || []
     const blacklistedUsers = chainConfig.blacklistedUsers || []
     const blacklistedTokenSet = new Set(blacklistedTokens.map(t => t.toLowerCase()))
+    const hubSet = new Set(hubs.map(h => h.toLowerCase()))
 
     async function getHubAssets(api) {
       const assetCounts = await api.multiCall({ abi: abi.getAssetCount, calls: hubs })
-      const calls = hubs.flatMap((hub, i) => Array.from({ length: assetCounts[i] }, (_, assetId) => ({ target: hub, params: [assetId] })))
+      let totalAssets = 0
+      for (let i = 0; i < assetCounts.length; i++) totalAssets += Number(assetCounts[i]) || 0
+      if (!totalAssets) return []
+      const calls = new Array(totalAssets)
+      let idx = 0
+      for (let i = 0; i < hubs.length; i++) {
+        const hub = hubs[i]
+        const count = Number(assetCounts[i]) || 0
+        for (let assetId = 0; assetId < count; assetId++) {
+          calls[idx++] = { target: hub, params: [assetId] }
+        }
+      }
       const assets = await api.multiCall({ abi: abi.getAssetUnderlyingAndDecimals, calls })
       return assets.map(([underlying], i) => ({ underlying, hub: calls[i].target, assetId: calls[i].params[0] }))
     }
 
     // User positions live on the spokes, so walk hub -> spokes -> reserves and read each blacklisted user's supply and debt
     async function getBlacklistedPositions(api, hubAssets) {
-      if (!blacklistedUsers.length) return []
-      const hubSet = new Set(hubs.map(h => h.toLowerCase()))
+      if (!blacklistedUsers.length || !hubAssets.length) return []
       const spokeCounts = await api.multiCall({ abi: abi.getSpokeCount, calls: hubAssets.map(({ hub, assetId }) => ({ target: hub, params: [assetId] })) })
-      const spokeCalls = hubAssets.flatMap(({ hub, assetId }, i) => Array.from({ length: spokeCounts[i] }, (_, j) => ({ target: hub, params: [assetId, j] })))
-      const spokes = [...new Set(await api.multiCall({ abi: abi.getSpokeAddress, calls: spokeCalls }))]
+      let totalSpokeCalls = 0
+      for (let i = 0; i < spokeCounts.length; i++) totalSpokeCalls += Number(spokeCounts[i]) || 0
+      if (!totalSpokeCalls) return []
+
+      const spokeCalls = new Array(totalSpokeCalls)
+      let sIdx = 0
+      for (let i = 0; i < hubAssets.length; i++) {
+        const { hub, assetId } = hubAssets[i]
+        const count = Number(spokeCounts[i]) || 0
+        for (let j = 0; j < count; j++) {
+          spokeCalls[sIdx++] = { target: hub, params: [assetId, j] }
+        }
+      }
+
+      const rawSpokes = await api.multiCall({ abi: abi.getSpokeAddress, calls: spokeCalls })
+      const seenSpokes = new Set()
+      const spokes = []
+      for (let i = 0; i < rawSpokes.length; i++) {
+        const spoke = rawSpokes[i]
+        if (!spoke) continue
+        const key = spoke.toLowerCase()
+        if (!seenSpokes.has(key)) {
+          seenSpokes.add(key)
+          spokes.push(spoke)
+        }
+      }
+      if (!spokes.length) return []
+
       const reserveCounts = await api.multiCall({ abi: abi.getReserveCount, calls: spokes, permitFailure: true })
-      const reserveCalls = spokes.flatMap((spoke, i) => Array.from({ length: reserveCounts[i] || 0 }, (_, reserveId) => ({ target: spoke, params: [reserveId] })))
+      let totalReserveCalls = 0
+      for (let i = 0; i < reserveCounts.length; i++) totalReserveCalls += Number(reserveCounts[i]) || 0
+      if (!totalReserveCalls) return []
+
+      const reserveCalls = new Array(totalReserveCalls)
+      let rIdx = 0
+      for (let i = 0; i < spokes.length; i++) {
+        const spoke = spokes[i]
+        const count = Number(reserveCounts[i]) || 0
+        for (let reserveId = 0; reserveId < count; reserveId++) {
+          reserveCalls[rIdx++] = { target: spoke, params: [reserveId] }
+        }
+      }
+
       const reserves = await api.multiCall({ abi: abi.getReserve, calls: reserveCalls })
       const userCalls = []
-      reserves.forEach(({ underlying, hub }, i) => {
-        if (!hubSet.has(hub.toLowerCase())) return;
-        if (blacklistedTokenSet.has(underlying.toLowerCase())) return;
-        blacklistedUsers.forEach(user => userCalls.push({ target: reserveCalls[i].target, params: [reserveCalls[i].params[0], user], underlying }))
-      })
+      for (let i = 0; i < reserves.length; i++) {
+        const { underlying, hub } = reserves[i]
+        if (!hubSet.has(hub.toLowerCase())) continue;
+        if (blacklistedTokenSet.has(underlying.toLowerCase())) continue;
+        const call = reserveCalls[i]
+        for (let u = 0; u < blacklistedUsers.length; u++) {
+          userCalls.push({ target: call.target, params: [call.params[0], blacklistedUsers[u]], underlying })
+        }
+      }
+      if (!userCalls.length) return []
+
       const calls = userCalls.map(({ target, params }) => ({ target, params }))
-      const supplied = await api.multiCall({ abi: abi.getUserSuppliedAssets, calls })
-      const debt = await api.multiCall({ abi: abi.getUserTotalDebt, calls })
+      const [supplied, debt] = await Promise.all([
+        api.multiCall({ abi: abi.getUserSuppliedAssets, calls }),
+        api.multiCall({ abi: abi.getUserTotalDebt, calls }),
+      ])
       return userCalls.map(({ underlying }, i) => ({ underlying, supplied: BigInt(supplied[i]), debt: BigInt(debt[i]) }))
     }
 
@@ -482,13 +595,15 @@ function aaveV4Export(config) {
 
     async function borrowed(api) {
       const hubAssets = await getHubAssets(api)
-      const owed = await api.multiCall({
-        abi: abi.getAssetTotalOwed,
-        calls: hubAssets.map(({ hub, assetId }) => ({ target: hub, params: [assetId] })),
-      })
-      owed.forEach((amount, i) => {
-        if (!blacklistedTokenSet.has(hubAssets[i].underlying.toLowerCase())) api.add(hubAssets[i].underlying, amount)
-      })
+      if (hubAssets.length) {
+        const owed = await api.multiCall({
+          abi: abi.getAssetTotalOwed,
+          calls: hubAssets.map(({ hub, assetId }) => ({ target: hub, params: [assetId] })),
+        })
+        owed.forEach((amount, i) => {
+          if (!blacklistedTokenSet.has(hubAssets[i].underlying.toLowerCase())) api.add(hubAssets[i].underlying, amount)
+        })
+      }
       const positions = await getBlacklistedPositions(api, hubAssets)
       positions.forEach(({ underlying, debt }) => api.add(underlying, -debt))
       return sumTokens2({ api, blacklistedTokens })
