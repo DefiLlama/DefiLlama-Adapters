@@ -36,20 +36,22 @@ async function tvl(api) {
     api.add(ADDRESSES.ethereum.FXS, fxsLocked)
 
     //cvxprisma supply
-    const [prismaLocked] = await api.call({
+    const prismaBalances = await api.call({
       target: '0x3f78544364c3eCcDCe4d9C89a630AEa26122829d', // PRISMA locker
       params: '0x8ad7a9e2B3Cd9214f36Cb871336d8ab34DdFdD5b', // Convex Prisma vote proxy
       abi: 'function getAccountBalances(address) view returns (uint256, uint256)',
+      permitFailure: true,
     })
-    api.add(ADDRESSES.ethereum.PRISMA, prismaLocked * 1e18)
+    if (prismaBalances) api.add(ADDRESSES.ethereum.PRISMA, prismaBalances[0] * 1e18)
 
     //cvxfxn supply
     const fxnLocked = await api.call({
       target: '0xEC6B8A3F3605B083F7044C0F31f2cac0caf1d469', // veFXN
       params: '0xd11a4Ee017cA0BECA8FA45fF2abFe9C6267b7881', // Convex F(x) vote proxy
       abi: 'erc20:balanceOf',
+      permitFailure: true,
     })
-    api.add(ADDRESSES.ethereum.FXN, fxnLocked)
+    if (fxnLocked) api.add(ADDRESSES.ethereum.FXN, fxnLocked)
   } else {
     if (api.chain === 'fraxtal') {
       //cvxfxs supply on fraxtal
