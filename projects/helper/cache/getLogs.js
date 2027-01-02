@@ -10,6 +10,27 @@ const problematicChainSet = new Set([
   'cronos_zkevm', // deprecated
 ])
 
+function compressLogV1(log, txHash, logIdx) {
+  const hash = log.hash ?? (txHash !== undefined ? txHash : log.transactionHash)
+  const index = log.index ?? (logIdx !== undefined ? logIdx : log.logIndex)
+  if (log.topics !== undefined && log.data !== undefined && log.blockNumber !== undefined) {
+    return {
+      topics: log.topics,
+      data: log.data,
+      hash,
+      index,
+      blockNumber: log.blockNumber,
+    }
+  }
+  const compressed = {}
+  if (log.topics !== undefined) compressed.topics = log.topics
+  if (log.data !== undefined) compressed.data = log.data
+  if (hash !== undefined) compressed.hash = hash
+  if (index !== undefined) compressed.index = index
+  if (log.blockNumber !== undefined) compressed.blockNumber = log.blockNumber
+  return compressed
+}
+
 async function getLogs({ target,
   topic, keys = [], fromBlock, toBlock, topics,
   api, eventAbi, onlyArgs = false, extraKey, skipCache = false, onlyUseExistingCache = false, customCacheFunction, skipCacheRead = false, compressType, useIndexer = true, }) {
@@ -100,45 +121,107 @@ async function getLogs({ target,
     }
 
 
-    if (!customCacheFunction)
-      cache.logs = cache.logs.concat(logs)
-    else {
+    const shouldCompress = !skipCache && compressType === 'v1'
+
+    if (!customCacheFunction) {
+      cache.toBlock = toBlock
+
+      const existingLogs = cache.logs
+      const existingLen = existingLogs.length
+      const newLen = logs.length
+      const mergedLogs = []
+      const seenByTx = new Map()
+
+      for (let pass = 0; pass < 2; pass++) {
+        const src = pass === 0 ? existingLogs : logs
+        const srcLen = pass === 0 ? existingLen : newLen
+        for (let i = 0; i < srcLen; i++) {
+          const item = src[i]
+          if (!item) continue
+          const txHash = item.transactionHash ?? item.hash
+          const logIdx = item.logIndex ?? item.index
+          if (
+            (txHash === undefined && !(Object.hasOwn(item, 'transactionHash') || Object.hasOwn(item, 'hash'))) ||
+            (logIdx === undefined && !(Object.hasOwn(item, 'logIndex') || Object.hasOwn(item, 'index')))
+          ) {
+            sdk.log(item, item.logIndex, item.index, item.transactionHash)
+            throw new Error('Missing crucial field')
+          }
+          const prev = seenByTx.get(txHash)
+          if (prev === undefined && !seenByTx.has(txHash)) {
+            seenByTx.set(txHash, logIdx)
+          } else if (prev instanceof Set) {
+            if (typeof logIdx === 'number') {
+              const key = prev._mixed ? String(logIdx) : logIdx
+              if (prev.has(key)) continue
+              prev.add(key)
+            } else {
+              const idxStr = String(logIdx)
+              if (prev.has(idxStr)) continue
+              if (!prev._mixed) {
+                const migrated = new Set()
+                migrated._mixed = true
+                let isDup = false
+                for (const v of prev) {
+                  const vs = String(v)
+                  if (vs === idxStr) isDup = true
+                  migrated.add(vs)
+                }
+                seenByTx.set(txHash, migrated)
+                if (isDup) continue
+                migrated.add(idxStr)
+              } else {
+                prev.add(idxStr)
+              }
+            }
+          } else if (typeof prev === 'number') {
+            if (prev === logIdx) continue
+            if (typeof logIdx === 'number') {
+              const set = new Set()
+              set.add(prev)
+              set.add(logIdx)
+              seenByTx.set(txHash, set)
+            } else {
+              const prevStr = String(prev)
+              const idxStr = String(logIdx)
+              if (prevStr === idxStr) continue
+              const set = new Set()
+              set._mixed = true
+              set.add(prevStr)
+              set.add(idxStr)
+              seenByTx.set(txHash, set)
+            }
+          } else {
+            const prevStr = String(prev)
+            const idxStr = String(logIdx)
+            if (prevStr === idxStr) continue
+            const set = new Set()
+            set._mixed = true
+            set.add(prevStr)
+            set.add(idxStr)
+            seenByTx.set(txHash, set)
+          }
+
+          mergedLogs.push(shouldCompress ? compressLogV1(item, txHash, logIdx) : item)
+        }
+      }
+
+      cache.logs = mergedLogs
+    } else {
       logs = logs.map(i => iface.parseLog(i))
       if (onlyArgs) logs = logs.map(i => i.args)
       customCacheFunction({ cache, logs })
-    }
-    cache.toBlock = toBlock
-
-    const logIndices = new Set()
-
-    // remove possible duplicates
-    if (!customCacheFunction)
-      cache.logs = cache.logs.filter(i => {
-        if (!i) return false
-        let key = (i.transactionHash ?? i.hash) + (i.logIndex ?? i.index)
-        if (!(i.hasOwnProperty('logIndex') || i.hasOwnProperty('index')) || !(i.hasOwnProperty('transactionHash') || i.hasOwnProperty('hash'))) {
-          sdk.log(i, i.logIndex, i.index, i.transactionHash)
-          throw new Error('Missing crucial field')
+      cache.toBlock = toBlock
+      if (shouldCompress) {
+        const cachedLogs = cache.logs
+        for (let i = 0; i < cachedLogs.length; i++) {
+          const item = cachedLogs[i]
+          if (item && typeof item === 'object') cachedLogs[i] = compressLogV1(item)
         }
-        if (logIndices.has(key)) return false
-        logIndices.add(key)
-        return true
-      })
+      }
+    }
 
     if (!skipCache) {
-
-      const whitelistedFields = ['topics', 'data', 'hash', 'index', 'blockNumber']
-      if (compressType === 'v1') {
-        cache.logs.forEach(i => {
-          i.hash = i.hash ?? i.transactionHash
-          i.index = i.index ?? i.logIndex
-          Object.keys(i).forEach(key => {
-            if (!whitelistedFields.includes(key)) {
-              delete i[key]
-            }
-          })
-        })
-      }
       await _setCache(cacheFolder, key, cache)
     }
 
@@ -147,24 +230,22 @@ async function getLogs({ target,
 
   async function _setCache(cacheFolder, key, cache) {
     const chunkSize = 1e5
+    const allLogs = cache.logs
+    const totalLogs = allLogs.length
 
     // default case if there are less than 100_000 logs
-    if (cache.logs.length < chunkSize) return setCache(cacheFolder, key, cache)
-
+    if (totalLogs < chunkSize) return setCache(cacheFolder, key, cache)
 
     // write a copy, cache.logs is returned by fetchLogs and must keep all the logs
-    let allLogs = cache.logs.slice(chunkSize)
-    await setCache(cacheFolder, key, { ...cache, logs: cache.logs.slice(0, chunkSize), hasMore: allLogs.length > 0 })
+    await setCache(cacheFolder, key, { ...cache, logs: allLogs.slice(0, chunkSize), hasMore: totalLogs > chunkSize })
 
-    let index = 0
-
-    while (allLogs.length) {
-      const logs = allLogs.splice(0, chunkSize) // splice already removes the chunk from allLogs
+    for (let offset = chunkSize, index = 0; offset < totalLogs; offset += chunkSize, index++) {
+      const end = offset + chunkSize
+      const logs = end < totalLogs ? allLogs.slice(offset, end) : allLogs.slice(offset)
       const chunkKey = `${key}-${index}`
-      const hasMore = allLogs.length > 0
+      const hasMore = end < totalLogs
       await setCache(cacheFolder, chunkKey, { logs, hasMore })
       sdk.log(`Saved ${logs.length} logs to cache: ${chunkKey}, has more: ${hasMore}`)
-      index++
     }
   }
 
@@ -179,6 +260,7 @@ async function getLogs({ target,
     let cache = await getCache(cacheFolder, key, { checkIfRecent: true, })
     let hasMore = cache.hasMore
     let index = 0
+    let extraChunks = null
 
     // if there are more than 100_000 logs, we need to fetch them in chunks
     while (hasMore) {
@@ -189,12 +271,35 @@ async function getLogs({ target,
         sdk.log(`Missing log cache chunk ${key}-${index}, refetching from fromBlock`)
         return defaultRes
       }
+      if (extraChunks === null) extraChunks = [extraLogs.logs]
+      else extraChunks.push(extraLogs.logs)
       index++
       hasMore = extraLogs.hasMore
-      cache.logs = cache.logs.concat(extraLogs.logs)
-      sdk.log(cache.logs.length, 'logs fetched from cache', extraLogs.logs?.length, 'more logs', extraLogs.hasMore ? 'and more to come' : 'no more logs')
+      sdk.log('Fetching chunk', index - 1, extraLogs.logs.length, 'more logs', extraLogs.hasMore ? 'and more to come' : 'no more logs')
     }
 
+    if (extraChunks !== null) {
+      if (!Array.isArray(cache.logs)) {
+        return defaultRes
+      }
+      let totalLength = cache.logs.length
+      for (let i = 0; i < extraChunks.length; i++) {
+        totalLength += extraChunks[i].length
+      }
+      const mergedLogs = new Array(totalLength)
+      let dest = 0
+      for (let i = 0; i < cache.logs.length; i++) {
+        mergedLogs[dest++] = cache.logs[i]
+      }
+      for (let c = 0; c < extraChunks.length; c++) {
+        const chunk = extraChunks[c]
+        for (let i = 0; i < chunk.length; i++) {
+          mergedLogs[dest++] = chunk[i]
+        }
+      }
+      cache.logs = mergedLogs
+      sdk.log(cache.logs.length, 'logs fetched from cache')
+    }
 
     // set initial structure if it is missing / reset if from block is moved to something older
     if (!cache.logs || fromBlock < cache.fromBlock) {
@@ -205,7 +310,7 @@ async function getLogs({ target,
   }
 }
 
-const indexerChains = new Set(['monad', 'base', 'unichain', 'bsc', 'xlayer', 'megaeth', 'bsc'])
+const indexerChains = new Set(['monad', 'base', 'unichain', 'bsc', 'xlayer', 'megaeth'])
 
 async function getLogs2({ factory, target, topic, keys = [], fromBlock, toBlock, topics, api, eventAbi, onlyArgs = true, extraKey, skipCache = false, onlyUseExistingCache = false, customCacheFunction, skipCacheRead = false, transform = i => i, compressType, useIndexer, ...rest }) {
 
