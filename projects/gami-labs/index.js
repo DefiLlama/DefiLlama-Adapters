@@ -50,6 +50,7 @@ async function tvl(api) {
 }
 
 module.exports = {
+  timetravel: false,
   doublecounted: true,
   methodology: 'Count all assets deposited in all vaults curated by Gami Labs',
 }
