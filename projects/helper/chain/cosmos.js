@@ -59,19 +59,30 @@ async function getBalance({ token, owner, block, chain } = {}) {
   return Number(data.balance);
 }
 
-async function sumCW20Tokens({ balances, tokens, owner, block, chain, api, } = {}) {
+async function sumCW20Tokens({ balances, tokens = [], owner, block, chain, api, } = {}) {
   if (api) {
     if (!chain) chain = api.chain;
     if (!balances) balances = api.getBalances();
   } else {
     if (!balances) balances = {};
   }
-  await Promise.all(
-    tokens.map(async (token) => {
-      const balance = await getBalance({ token, owner, block, chain, });
-      sdk.util.sumSingleBalance(balances, token, balance, chain);
-    })
-  );
+  if (!tokens.length) return balances;
+  if (tokens.length <= 25) {
+    await Promise.all(
+      tokens.map(async (token) => {
+        const balance = await getBalance({ token, owner, block, chain, });
+        sdk.util.sumSingleBalance(balances, token, balance, chain);
+      })
+    );
+  } else {
+    const { errors } = await PromisePool.withConcurrency(25)
+      .for(tokens)
+      .process(async (token) => {
+        const balance = await getBalance({ token, owner, block, chain, });
+        sdk.util.sumSingleBalance(balances, token, balance, chain);
+      });
+    if (errors && errors.length) throw errors[0];
+  }
   return balances;
 }
 
@@ -82,13 +93,22 @@ async function getDenomBalance({ denom, owner, block, chain } = {}) {
 }
 
 async function getBalance2({ balances = {}, owner, block, chain, tokens, blacklistedTokens, api, } = {}) {
+  if (!chain && api) chain = api.chain;
   const data = await cosmos.getBalances({ chain, owner })
-  for (let { denom, amount } of data) {
-    if (blacklistedTokens?.includes(denom)) continue;
-    if (tokens && !tokens.includes(denom)) continue;
+  const blacklistSet = blacklistedTokens
+    ? (blacklistedTokens instanceof Set ? blacklistedTokens : (blacklistedTokens.length ? new Set(blacklistedTokens) : null))
+    : null
+  const hasTokenFilter = tokens !== undefined && tokens !== null
+  const tokenSet = hasTokenFilter
+    ? (tokens instanceof Set ? tokens : new Set(tokens))
+    : null
+  for (let i = 0; i < data.length; i++) {
+    const { denom, amount } = data[i];
+    if (blacklistSet?.has(denom)) continue;
+    if (tokenSet && !tokenSet.has(denom)) continue;
     if (api) api.add(denom, amount);
     else
-      sdk.util.sumSingleBalance(balances, denom.replaceAll('/', ':'), amount);
+      sdk.util.sumSingleBalance(balances, denom.includes('/') ? denom.replaceAll('/', ':') : denom, amount);
   }
   return balances;
 }
@@ -129,15 +149,18 @@ function getAssetInfo(asset) {
   ];
 }
 
-async function unwrapLp({ balances, lpBalance, lpToken, block, chain } = {}) {
+async function unwrapLp({ balances = {}, lpBalance, lpToken, block, chain } = {}) {
+  const lpBal = Number(lpBalance);
+  if (!(lpBal > 0)) return balances;
   const pair = await lpMinter({ token: lpToken, chain, block });
   const { assets, total_share } = await queryContract({ contract: pair, chain, data: { pool: {} } });
+  const totalShare = Number(total_share);
+  if (!(totalShare > 0)) return balances;
   const [token0, amount0] = getAssetInfo(assets[0]);
   const [token1, amount1] = getAssetInfo(assets[1]);
-  balances[token0] =
-    (balances[token0] ?? 0) + (amount0 * lpBalance) / total_share;
-  balances[token1] =
-    (balances[token1] ?? 0) + (amount1 * lpBalance) / total_share;
+  sdk.util.sumSingleBalance(balances, token0, (amount0 * lpBal) / totalShare);
+  sdk.util.sumSingleBalance(balances, token1, (amount1 * lpBal) / totalShare);
+  return balances;
 }
 
 async function queryContractStore({
@@ -156,17 +179,31 @@ async function sumTokens({ balances, owners = [], chain, owner, tokens, blacklis
   } else {
     if (!balances) balances = {};
   }
-  if (!tokens?.length || (tokens?.length === 1 && tokens[0] === ADDRESSES.null)) tokens = undefined;
+  if (tokens instanceof Set) {
+    if (!tokens.size || (tokens.size === 1 && tokens.has(ADDRESSES.null))) tokens = undefined;
+  } else if (!tokens?.length || (tokens.length === 1 && tokens[0] === ADDRESSES.null)) {
+    tokens = undefined;
+  }
   if (owner) owners = [owner]
-  log(chain, "fetching balances for ", owners.length);
+  if (!owners.length) return transformBalances(chain, balances);
+
+  const uniqueOwners = owners.length > 1 ? [...new Set(owners)] : owners;
+  log(chain, "fetching balances for ", uniqueOwners.length);
   let parallelLimit = 25;
   if (chain === 'osmosis') parallelLimit = 5;
 
+  const tokenSet = tokens ? (tokens instanceof Set ? tokens : new Set(tokens)) : null;
+  const blacklistSet = blacklistedTokens
+    ? (blacklistedTokens instanceof Set
+      ? (blacklistedTokens.size ? blacklistedTokens : null)
+      : (blacklistedTokens.length ? new Set(blacklistedTokens) : null))
+    : null;
+
   const { errors } = await PromisePool.withConcurrency(parallelLimit)
-    .for(owners)
+    .for(uniqueOwners)
     .process(async (owner, i) => {
-      await getBalance2({ balances, owner, chain, tokens, blacklistedTokens, api, })
-      if (chain === 'osmosis' && owners.length > 100)
+      await getBalance2({ balances, owner, chain, tokens: tokenSet, blacklistedTokens: blacklistSet, api, })
+      if (chain === 'osmosis' && uniqueOwners.length > 100)
         await sleep(3000)
     });
 
