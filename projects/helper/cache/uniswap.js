@@ -5,12 +5,22 @@ const { getCache, setCache, } = require('../cache');
 const { getLowValueCache } = require('./lowValue');
 const { transformBalances, transformDexBalances, } = require('../portedTokens')
 const { getCoreAssets, normalizeAddress, } = require('../tokenMapping')
-const { sliceIntoChunks, sleep } = require('../utils')
+const { sleep } = require('../utils')
 const sdk = require('@defillama/sdk')
 
 const cacheFolder = 'uniswap-forks'
 
-function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklistedTokens,
+function appendArray(base, extra) {
+  if (!extra.length) return base
+  if (!base.length) return extra
+  const baseLen = base.length
+  const out = new Array(baseLen + extra.length)
+  for (let i = 0; i < baseLen; i++) out[i] = base[i]
+  for (let i = 0; i < extra.length; i++) out[baseLen + i] = extra[i]
+  return out
+}
+
+function getUniTVL({ coreAssets: _coreAssets, blacklist: _blacklist = [], factory, blacklistedTokens,
   useDefaultCoreAssets = false,
   fetchBalances = false,
   abis = {},
@@ -26,8 +36,6 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
   blacklistedPools = [],
 }) {
   const blacklistedPoolsSet = new Set(blacklistedPools.map(i => i.toLowerCase()))
-
-  let updateCache = false
 
   const abi = { ...uniswapAbi, ...abis }
 
@@ -50,52 +58,75 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
 
     // console.log(await api.call({ target: factory, abi: 'address:factory' }))
     factory = normalizeAddress(factory, chain)
-    blacklist = (blacklistedTokens || blacklist).map(i => normalizeAddress(i, chain))
+    const blacklist = (blacklistedTokens || _blacklist).map(i => normalizeAddress(i, chain))
     const key = `${factory}-${chain}`
 
     // keep this per call: one getUniTVL function can be shared by several chains
     const coreAssets = _coreAssets || (useDefaultCoreAssets ? getCoreAssets(chain) : undefined)
     const coreAssetsSet = new Set(coreAssets?.map(i => normalizeAddress(i, chain)))
 
-    let cache = await _getCache(cacheFolder, key, api, factory)
+    let { cache, cacheUpdated } = await _getCache(cacheFolder, key, api, factory)
+    let updateCache = cacheUpdated
+
+    const length = await api.call({ abi: abi.allPairsLength, target: factory, })
+    if (cache.pairs.length > length) {
+      // length can be lower on historical runs or lagging RPCs: save repairs to the full cache, then truncate in memory only
+      if (updateCache) {
+        await setCache(cacheFolder, key, cache)
+        updateCache = false
+      }
+      cache.pairs.length = length
+      if (cache.token0s && cache.token0s.length > length) cache.token0s.length = length
+      if (cache.token1s && cache.token1s.length > length) cache.token1s.length = length
+      if (cache.symbols && cache.symbols.length > length) cache.symbols.length = length
+    }
 
     const _oldPairInfoLength = cache.pairs.length
-    const length = await api.call({ abi: abi.allPairsLength, target: factory, })
-
     sdk.log(chain, ' No. of pairs: ', length)
-    sdk.log('cached info', cache.pairs.length)
-    const pairCalls = []
-    for (let i = _oldPairInfoLength; i < length; i++)
-      pairCalls.push(i)
+    sdk.log('cached info', _oldPairInfoLength)
 
+    const pairCount = Math.max(0, length - _oldPairInfoLength)
     let calls
-    if (queryBatched && pairCalls.length > queryBatched) {
+    if (pairCount === 0) {
       calls = []
-      const batchedPairCalls = sliceIntoChunks(pairCalls, queryBatched)
-      for (const batch of batchedPairCalls) {
+    } else if (queryBatched && pairCount > queryBatched) {
+      calls = new Array(pairCount)
+      let fetched = 0
+      while (fetched < pairCount) {
+        const batchLen = Math.min(queryBatched, pairCount - fetched)
+        const batch = new Array(batchLen)
+        const baseIdx = _oldPairInfoLength + fetched
+        for (let j = 0; j < batchLen; j++) batch[j] = baseIdx + j
         const res = await api.multiCall({ abi: abi.allPairs, calls: batch, target: factory })
-        calls.push(...res)
-        sdk.log(`fetched pairs ${calls.length}/${pairCalls.length}  ${((calls.length / pairCalls.length) * 100).toFixed(2)}%`)
+        if (!res || !res.length) break
+        for (let j = 0; j < res.length; j++) calls[fetched + j] = res[j]
+        fetched += res.length
+        sdk.log(`fetched pairs ${fetched}/${pairCount}  ${((fetched / pairCount) * 100).toFixed(2)}%`)
         if (waitBetweenCalls) await sleep(waitBetweenCalls)
       }
+      if (fetched !== pairCount) calls.length = fetched
     } else {
+      const pairCalls = new Array(pairCount)
+      for (let j = 0; j < pairCount; j++) pairCalls[j] = _oldPairInfoLength + j
       calls = await api.multiCall({ abi: abi.allPairs, calls: pairCalls, target: factory })
     }
 
     let token0s, token1s
-    if (queryBatched && calls.length > queryBatched) {
+    if (calls.length === 0) {
       token0s = []
       token1s = []
-      const batchedCalls = sliceIntoChunks(calls, queryBatched)
-      let done = 0
-      for (const batch of batchedCalls) {
+    } else if (queryBatched && calls.length > queryBatched) {
+      token0s = new Array(calls.length)
+      token1s = new Array(calls.length)
+      for (let offset = 0; offset < calls.length; offset += queryBatched) {
+        const batch = calls.slice(offset, offset + queryBatched)
         const [t0, t1] = await Promise.all([
           api.multiCall({ abi: abi.token0, calls: batch }),
           api.multiCall({ abi: abi.token1, calls: batch }),
         ])
-        token0s.push(...t0)
-        token1s.push(...t1)
-        done += batch.length
+        for (let j = 0; j < t0.length; j++) token0s[offset + j] = t0[j]
+        for (let j = 0; j < t1.length; j++) token1s[offset + j] = t1[j]
+        const done = offset + batch.length
         sdk.log(`fetched token info ${done}/${calls.length}  ${((done / calls.length) * 100).toFixed(2)}%`)
         if (waitBetweenCalls) await sleep(waitBetweenCalls)
       }
@@ -108,30 +139,33 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
 
     let symbols
     if (hasStablePools) {
-      if (queryBatched && calls.length > queryBatched) {
+      if (calls.length === 0) {
         symbols = []
-        const batchedCalls = sliceIntoChunks(calls, queryBatched)
-        for (const batch of batchedCalls) {
-          symbols.push(...await api.multiCall({ abi: 'erc20:symbol', calls: batch }))
+      } else if (queryBatched && calls.length > queryBatched) {
+        symbols = new Array(calls.length)
+        for (let offset = 0; offset < calls.length; offset += queryBatched) {
+          const batch = calls.slice(offset, offset + queryBatched)
+          const res = await api.multiCall({ abi: 'erc20:symbol', calls: batch })
+          for (let j = 0; j < res.length; j++) symbols[offset + j] = res[j]
           if (waitBetweenCalls) await sleep(waitBetweenCalls)
         }
       } else {
         symbols = await api.multiCall({ abi: 'erc20:symbol', calls, })
       }
-      cache.symbols = cache.symbols.concat(symbols)
     }
 
-    cache.pairs = cache.pairs.concat(calls)
-    cache.token0s = cache.token0s.concat(token0s)
-    cache.token1s = cache.token1s.concat(token1s)
-
-    updateCache = updateCache || cache.pairs.length > _oldPairInfoLength
+    if (calls.length) {
+      cache.pairs = appendArray(cache.pairs, calls)
+      cache.token0s = appendArray(cache.token0s, token0s)
+      cache.token1s = appendArray(cache.token1s, token1s)
+      if (hasStablePools) cache.symbols = appendArray(cache.symbols, symbols)
+      updateCache = true
+    }
 
     if (updateCache)
       await setCache(cacheFolder, key, cache)
 
-    if (cache.pairs.length > length)
-      cache.pairs = cache.pairs.slice(0, length)
+    const pairLen = cache.pairs.length
 
     if (useLowValueCache && coreAssets && !memoryOptimization) {
       const lvOpts = typeof useLowValueCache === 'object' ? useLowValueCache : {}
@@ -150,67 +184,100 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
         ignoreUnpriced: true,
       })
 
-      const indices = []
-      for (let i = 0; i < cache.pairs.length; i++) {
-        const pool = cache.pairs[i].toLowerCase()
-        if (blacklistedPoolsSet.has(pool)) continue
-        const t0 = cache.token0s[i].toLowerCase()
-        const t1 = cache.token1s[i].toLowerCase()
-        const isCore0 = coreSet.has(t0)
-        const isCore1 = coreSet.has(t1)
-        const isStable = hasStablePools && cache.symbols[i]?.startsWith(stablePoolSymbol)
+      const hasBlacklistedPools = blacklistedPoolsSet.size > 0
+      const indices = new Int32Array(pairLen)
+      const flagsArr = new Uint8Array(pairLen)
+      const poolKeys = new Array(pairLen)
+      let indexCount = 0
+
+      for (let i = 0; i < pairLen; i++) {
+        const rawPool = cache.pairs[i]
+        const rawT0 = cache.token0s[i]
+        const rawT1 = cache.token1s[i]
+        if (!rawPool || !rawT0 || !rawT1) continue
+        if (hasBlacklistedPools && (blacklistedPoolsSet.has(rawPool) || blacklistedPoolsSet.has(rawPool.toLowerCase()))) continue
+        const isCore0 = coreSet.has(rawT0) || coreSet.has(rawT0.toLowerCase())
+        const isCore1 = coreSet.has(rawT1) || coreSet.has(rawT1.toLowerCase())
+        const isStable = hasStablePools && Boolean(cache.symbols[i]?.startsWith(stablePoolSymbol))
         if (!isStable && !isCore0 && !isCore1) continue
-        indices.push(i)
+
+        const t0 = isStable ? rawT0.toLowerCase() : null
+        const t1 = isStable ? rawT1.toLowerCase() : null
+        let flags = 0
+        if (isCore0 || (isStable && !blacklistSet.has(t0))) flags |= 1
+        if (isCore1 || (isStable && !blacklistSet.has(t1))) flags |= 2
+        if (!isStable && isCore0 && !isCore1) flags |= 4
+        if (!isStable && isCore1 && !isCore0) flags |= 8
+
+        indices[indexCount] = i
+        flagsArr[indexCount] = flags
+        poolKeys[indexCount] = rawPool.toLowerCase()
+        indexCount++
       }
 
-      const firstFresh = Math.max(0, indices.length - freshCount)
-      const older = indices.slice(0, firstFresh)
-      const fresh = indices.slice(firstFresh)
-      const freshSet = new Set(fresh.map(i => cache.pairs[i].toLowerCase()))
-      const pendingSet = new Set(lowValue.filter(older.map(i => cache.pairs[i].toLowerCase())))
-      const toRead = older.filter(i => pendingSet.has(cache.pairs[i].toLowerCase())).concat(fresh)
+      const firstFresh = Math.max(0, indexCount - freshCount)
+      const olderKeys = poolKeys.slice(0, firstFresh)
+      const freshSet = firstFresh < indexCount ? new Set(poolKeys.slice(firstFresh, indexCount)) : null
+      const pendingSet = olderKeys.length ? new Set(lowValue.filter(olderKeys)) : null
 
-      for (const group of sliceIntoChunks(toRead, groupSize)) {
+      const toReadBuf = new Int32Array(indexCount)
+      let toReadLen = 0
+      if (pendingSet) {
+        for (let k = 0; k < firstFresh; k++) {
+          if (pendingSet.has(poolKeys[k])) toReadBuf[toReadLen++] = k
+        }
+      }
+      for (let k = firstFresh; k < indexCount; k++) {
+        toReadBuf[toReadLen++] = k
+      }
+      const toRead = toReadBuf.subarray(0, toReadLen)
+
+      for (let offset = 0; offset < toReadLen; offset += groupSize) {
+        const groupLen = Math.min(groupSize, toReadLen - offset)
         let groupReserves
         if (fetchBalances) {
-          const balCalls = []
-          group.forEach(i => {
-            balCalls.push({ target: cache.token0s[i], params: cache.pairs[i] })
-            balCalls.push({ target: cache.token1s[i], params: cache.pairs[i] })
-          })
+          const balCalls = new Array(groupLen * 2)
+          for (let j = 0; j < groupLen; j++) {
+            const i = indices[toRead[offset + j]]
+            balCalls[j * 2] = { target: cache.token0s[i], params: cache.pairs[i] }
+            balCalls[j * 2 + 1] = { target: cache.token1s[i], params: cache.pairs[i] }
+          }
           const bals = await api.multiCall({ abi: abi.balanceOf ?? 'erc20:balanceOf', calls: balCalls, permitFailure: true })
-          groupReserves = group.map((_, idx) => {
-            const b0 = bals[idx * 2]
-            const b1 = bals[idx * 2 + 1]
-            return b0 == null || b1 == null ? null : { _reserve0: b0, _reserve1: b1 }
-          })
+          groupReserves = new Array(groupLen)
+          for (let j = 0; j < groupLen; j++) {
+            const b0 = bals[j * 2]
+            const b1 = bals[j * 2 + 1]
+            groupReserves[j] = b0 == null || b1 == null ? null : { _reserve0: b0, _reserve1: b1 }
+          }
         } else {
-          groupReserves = await api.multiCall({ abi: abi.getReserves, calls: group.map(i => cache.pairs[i]), permitFailure: true })
+          const calls = new Array(groupLen)
+          for (let j = 0; j < groupLen; j++) {
+            calls[j] = cache.pairs[indices[toRead[offset + j]]]
+          }
+          groupReserves = await api.multiCall({ abi: abi.getReserves, calls, permitFailure: true })
         }
 
         const results = []
         const freshResults = []
-        group.forEach((i, idx) => {
-          const dat = groupReserves[idx]
-          if (!dat) return
-          const pool = cache.pairs[i].toLowerCase()
-          const t0 = cache.token0s[i].toLowerCase()
-          const t1 = cache.token1s[i].toLowerCase()
-          const isCore0 = coreSet.has(t0)
-          const isCore1 = coreSet.has(t1)
-          const isStable = hasStablePools && cache.symbols[i]?.startsWith(stablePoolSymbol)
+        for (let j = 0; j < groupLen; j++) {
+          const dat = groupReserves[j]
+          if (!dat) continue
+          const k = toRead[offset + j]
+          const i = indices[k]
+          const flags = flagsArr[k]
+          const pool = poolKeys[k]
           const held = {}
-          if (isStable || (isCore0 && isCore1)) {
-            if (!blacklistSet.has(t0)) held[t0] = String(dat._reserve0)
-            if (!blacklistSet.has(t1)) held[t1] = String(dat._reserve1)
-          } else if (isCore0) {
-            held[t0] = (BigInt(dat._reserve0) * 2n).toString()
-          } else if (isCore1) {
-            held[t1] = (BigInt(dat._reserve1) * 2n).toString()
+          if (flags & 1) {
+            const t0 = cache.token0s[i].toLowerCase()
+            held[t0] = (flags & 4) ? (BigInt(dat._reserve0) * 2n).toString() : String(dat._reserve0)
           }
-          if (freshSet.has(pool)) freshResults.push([pool, held])
+          if (flags & 2) {
+            const t1 = cache.token1s[i].toLowerCase()
+            held[t1] = (flags & 8) ? (BigInt(dat._reserve1) * 2n).toString() : String(dat._reserve1)
+          }
+          if (freshSet !== null && freshSet.has(pool)) freshResults.push([pool, held])
           else results.push([pool, held])
-        })
+        }
         lowValue.count(freshResults)
         await lowValue.record(results)
         if (waitBetweenCalls) await sleep(waitBetweenCalls)
@@ -221,85 +288,111 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
 
     let reserves = []
     if (queryBatched) {
-      const batchedCalls = sliceIntoChunks(cache.pairs, queryBatched)
+      if (!memoryOptimization) reserves = new Array(pairLen)
+      let reservesLen = 0
       let batchIdx = 0
-      for (const calls of batchedCalls) {
+      const totalBatches = Math.ceil(pairLen / queryBatched)
+      for (let offset = 0; offset < pairLen; offset += queryBatched) {
+        const calls = cache.pairs.slice(offset, offset + queryBatched)
         const res = await api.multiCall({ abi: abi.getReserves, calls, permitFailure, })
         if (memoryOptimization) {
-          res.forEach((dat, i) => {
-            if (!dat) return;
+          const batchBalances = Object.create(null)
+          for (let i = 0; i < res.length; i++) {
+            const dat = res[i]
+            if (!dat) continue
             const { _reserve0, _reserve1 } = dat
-            const tokenIndex = batchIdx * queryBatched + i
-            const pool = cache.pairs[tokenIndex].toLowerCase()
-            if (blacklistedPoolsSet.has(pool)) return
+            const tokenIndex = offset + i
+            if (blacklistedPoolsSet.size && blacklistedPoolsSet.has(cache.pairs[tokenIndex].toLowerCase())) continue
             const token0 = cache.token0s[tokenIndex]
             const token1 = cache.token1s[tokenIndex]
-            if (coreAssetsSet.has(token0.toLowerCase()))
-              api.add(token0, [_reserve0, _reserve0])
-            if (coreAssetsSet.has(token1.toLowerCase()))
-              api.add(token1, [_reserve1, _reserve1])
-          })
-        } else
-          reserves = reserves.concat(res)
+            if ((coreAssetsSet.has(token0) || coreAssetsSet.has(token0.toLowerCase())) && _reserve0 && +_reserve0 !== 0) {
+              try {
+                const val = BigInt(_reserve0)
+                batchBalances[token0] = batchBalances[token0] !== undefined ? batchBalances[token0] + val : val
+              } catch {
+                api.add(token0, [_reserve0, _reserve0])
+              }
+            }
+            if ((coreAssetsSet.has(token1) || coreAssetsSet.has(token1.toLowerCase())) && _reserve1 && +_reserve1 !== 0) {
+              try {
+                const val = BigInt(_reserve1)
+                batchBalances[token1] = batchBalances[token1] !== undefined ? batchBalances[token1] + val : val
+              } catch {
+                api.add(token1, [_reserve1, _reserve1])
+              }
+            }
+          }
+          for (const token in batchBalances) api.add(token, (batchBalances[token] * 2n).toString())
+        } else {
+          for (let i = 0; i < res.length; i++) reserves[reservesLen++] = res[i]
+        }
         batchIdx++
-        sdk.log(`fetched reserves batch ${batchIdx}/${batchedCalls.length} ${((batchIdx / batchedCalls.length) * 100).toFixed(2)}%`)
+        sdk.log(`fetched reserves batch ${batchIdx}/${totalBatches} ${((batchIdx / totalBatches) * 100).toFixed(2)}%`)
         if (waitBetweenCalls) await sleep(waitBetweenCalls)
       }
+      if (!memoryOptimization && reservesLen !== pairLen) reserves.length = reservesLen
     } else if (fetchBalances) {
-      const calls = []
-      cache.pairs.forEach((owner, i) => {
-        calls.push({ target: cache.token0s[i], params: owner })
-        calls.push({ target: cache.token1s[i], params: owner })
-      })
-      const bals = await api.multiCall({ abi: abi.balanceOf ?? 'erc20:balanceOf', calls, permitFailure, })
-      for (let i = 0; i < bals.length; i++) {
-        reserves.push({ _reserve0: bals[i] ?? 0, _reserve1: bals[i + 1] ?? 0 })
-        i++
+      const calls = new Array(pairLen * 2)
+      for (let i = 0; i < pairLen; i++) {
+        const owner = cache.pairs[i]
+        calls[i * 2] = { target: cache.token0s[i], params: owner }
+        calls[i * 2 + 1] = { target: cache.token1s[i], params: owner }
       }
-    } else
-      reserves = await api.multiCall({ abi: abi.getReserves, calls: cache.pairs, permitFailure })
+      const bals = pairLen ? await api.multiCall({ abi: abi.balanceOf ?? 'erc20:balanceOf', calls, permitFailure, }) : []
+      reserves = new Array(pairLen)
+      for (let i = 0; i < pairLen; i++) {
+        reserves[i] = { _reserve0: bals[i * 2] ?? 0, _reserve1: bals[i * 2 + 1] ?? 0 }
+      }
+    } else {
+      reserves = pairLen ? await api.multiCall({ abi: abi.getReserves, calls: cache.pairs, permitFailure }) : []
+    }
 
     if (memoryOptimization)
       return api.getBalances()
 
     const balances = {}
     if (coreAssets) {
-      const data = []
-      reserves.forEach((dat, i) => {
+      const hasBlacklistedPools = blacklistedPoolsSet.size > 0
+      const data = new Array(reserves.length)
+      let dataLen = 0
+      for (let i = 0; i < reserves.length; i++) {
+        const dat = reserves[i]
+        if (!dat) continue
 
-        const pool = cache.pairs[i].toLowerCase()
-
-        if (blacklistedPoolsSet.has(pool)) {
-          return
+        if (hasBlacklistedPools && blacklistedPoolsSet.has(cache.pairs[i].toLowerCase())) {
+          continue
         }
 
-        if (!dat) return;
         const { _reserve0, _reserve1 } = dat
-        if (hasStablePools && cache.symbols[i].startsWith(stablePoolSymbol)) {
+        if (hasStablePools && cache.symbols[i]?.startsWith(stablePoolSymbol)) {
           sdk.log('found stable pool: ', stablePoolSymbol)
           sdk.util.sumSingleBalance(balances, cache.token0s[i], _reserve0)
           sdk.util.sumSingleBalance(balances, cache.token1s[i], _reserve1)
         } else {
-          data.push({
+          data[dataLen++] = {
             token0: cache.token0s[i],
             token1: cache.token1s[i],
             token1Bal: _reserve1,
             token0Bal: _reserve0,
-          })
+          }
         }
-      })
+      }
+      data.length = dataLen
       return transformDexBalances({ balances, chain, data, coreAssets, blacklistedTokens: blacklist, skipUnknownTokens, })
     }
 
-    const blacklistedSet = new Set(blacklist)
-    reserves.forEach((dat, i) => {
-      if (!dat) return
-      const pool = cache.pairs[i].toLowerCase()
-      if (blacklistedPoolsSet.has(pool)) return
+    const blacklistedSet = blacklist.length ? new Set(blacklist) : null
+    const hasBlacklistedPools = blacklistedPoolsSet.size > 0
+    for (let i = 0; i < reserves.length; i++) {
+      const dat = reserves[i]
+      if (!dat) continue
+      if (hasBlacklistedPools && blacklistedPoolsSet.has(cache.pairs[i].toLowerCase())) continue
       const { _reserve0, _reserve1 } = dat
-      if (!blacklistedSet.has(cache.token0s[i].toLowerCase())) sdk.util.sumSingleBalance(balances, cache.token0s[i], _reserve0)
-      if (!blacklistedSet.has(cache.token1s[i].toLowerCase())) sdk.util.sumSingleBalance(balances, cache.token1s[i], _reserve1)
-    })
+      const t0 = cache.token0s[i]
+      const t1 = cache.token1s[i]
+      if (!blacklistedSet || !blacklistedSet.has(t0.toLowerCase())) sdk.util.sumSingleBalance(balances, t0, _reserve0)
+      if (!blacklistedSet || !blacklistedSet.has(t1.toLowerCase())) sdk.util.sumSingleBalance(balances, t1, _reserve1)
+    }
 
     return transformBalances(chain, balances)
   }
@@ -319,35 +412,144 @@ function getUniTVL({ coreAssets: _coreAssets, blacklist = [], factory, blacklist
 
   async function _getCache(cacheFolder, key, api, factory) {
     let cache = await getCache(cacheFolder, key)
-    if (cache.pairs) {
-      for (let i = 0; i < cache.pairs.length; i++) {
-        if (!cache.pairs[i]) {
-          cache.pairs[i] = await api.call({ abi: abi.allPairs, target: factory, params: i })
-          updateCache = true
-        }
-        let pair = cache.pairs[i]
-        if (!cache.token0s[i]) {
-          cache.token0s[i] = await api.call({ abi: abi.token0, target: pair })
-          updateCache = true
-        }
-        if (!cache.token1s[i]) {
-          cache.token1s[i] = await api.call({ abi: abi.token1, target: pair })
-          updateCache = true
-        }
+    if (!cache.pairs || (hasStablePools && (!cache.symbols || !cache.symbols.length))) {
+      return {
+        cache: {
+          pairs: [],
+          token0s: [],
+          token1s: [],
+          symbols: [],
+        },
+        cacheUpdated: false,
       }
-      // if (cache.pairs.includes(null) || cache.token0s.includes(null) || cache.token1s.includes(null))
-      //   cache.pairs = undefined
     }
 
-    if (!cache.pairs || (hasStablePools && (!cache.symbols || !cache.symbols.length))) {
-      cache = {
-        pairs: [],
-        token0s: [],
-        token1s: [],
-        symbols: [],
+    let cacheUpdated = false
+    const pairLen = cache.pairs.length
+    let missingPairIndices = null
+    let missingPairCount = 0
+    for (let i = 0; i < pairLen; i++) {
+      if (!cache.pairs[i]) {
+        if (!missingPairIndices) missingPairIndices = new Array(pairLen - i)
+        missingPairIndices[missingPairCount++] = i
       }
     }
-    return cache
+
+    if (missingPairCount) {
+      missingPairIndices.length = missingPairCount
+      if (queryBatched && missingPairCount > queryBatched) {
+        for (let offset = 0; offset < missingPairCount; offset += queryBatched) {
+          const batch = missingPairIndices.slice(offset, offset + queryBatched)
+          const res = await api.multiCall({ abi: abi.allPairs, calls: batch, target: factory })
+          for (let j = 0; j < res.length; j++) {
+            if (res[j]) {
+              cache.pairs[batch[j]] = res[j]
+              cacheUpdated = true
+            }
+          }
+          if (waitBetweenCalls && offset + queryBatched < missingPairCount) await sleep(waitBetweenCalls)
+        }
+      } else {
+        const res = await api.multiCall({ abi: abi.allPairs, calls: missingPairIndices, target: factory })
+        for (let j = 0; j < res.length; j++) {
+          if (res[j]) {
+            cache.pairs[missingPairIndices[j]] = res[j]
+            cacheUpdated = true
+          }
+        }
+      }
+    }
+
+    if (!cache.token0s) cache.token0s = []
+    if (!cache.token1s) cache.token1s = []
+    let missingToken0Indices = null
+    let missingToken0Targets = null
+    let missingToken0Count = 0
+    let missingToken1Indices = null
+    let missingToken1Targets = null
+    let missingToken1Count = 0
+    for (let i = 0; i < pairLen; i++) {
+      const pair = cache.pairs[i]
+      if (!pair) continue
+      const miss0 = !cache.token0s[i]
+      const miss1 = !cache.token1s[i]
+      if (miss0 || miss1) {
+        if (miss0) {
+          if (!missingToken0Indices) {
+            const cap = pairLen - i
+            missingToken0Indices = new Array(cap)
+            missingToken0Targets = new Array(cap)
+          }
+          missingToken0Indices[missingToken0Count] = i
+          missingToken0Targets[missingToken0Count++] = pair
+        }
+        if (miss1) {
+          if (!missingToken1Indices) {
+            const cap = pairLen - i
+            missingToken1Indices = new Array(cap)
+            missingToken1Targets = new Array(cap)
+          }
+          missingToken1Indices[missingToken1Count] = i
+          missingToken1Targets[missingToken1Count++] = pair
+        }
+      }
+    }
+
+    if (missingToken0Count || missingToken1Count) {
+      if (missingToken0Count) {
+        missingToken0Indices.length = missingToken0Count
+        missingToken0Targets.length = missingToken0Count
+      }
+      if (missingToken1Count) {
+        missingToken1Indices.length = missingToken1Count
+        missingToken1Targets.length = missingToken1Count
+      }
+      const maxMissing = Math.max(missingToken0Count, missingToken1Count)
+      if (queryBatched && maxMissing > queryBatched) {
+        for (let offset = 0; offset < maxMissing; offset += queryBatched) {
+          const [t0, t1] = await Promise.all([
+            offset < missingToken0Count
+              ? api.multiCall({ abi: abi.token0, calls: missingToken0Targets.slice(offset, offset + queryBatched) })
+              : [],
+            offset < missingToken1Count
+              ? api.multiCall({ abi: abi.token1, calls: missingToken1Targets.slice(offset, offset + queryBatched) })
+              : [],
+          ])
+          for (let j = 0; j < t0.length; j++) {
+            if (t0[j]) {
+              cache.token0s[missingToken0Indices[offset + j]] = t0[j]
+              cacheUpdated = true
+            }
+          }
+          for (let j = 0; j < t1.length; j++) {
+            if (t1[j]) {
+              cache.token1s[missingToken1Indices[offset + j]] = t1[j]
+              cacheUpdated = true
+            }
+          }
+          if (waitBetweenCalls && offset + queryBatched < maxMissing) await sleep(waitBetweenCalls)
+        }
+      } else {
+        const [t0, t1] = await Promise.all([
+          missingToken0Count ? api.multiCall({ abi: abi.token0, calls: missingToken0Targets }) : [],
+          missingToken1Count ? api.multiCall({ abi: abi.token1, calls: missingToken1Targets }) : [],
+        ])
+        for (let j = 0; j < t0.length; j++) {
+          if (t0[j]) {
+            cache.token0s[missingToken0Indices[j]] = t0[j]
+            cacheUpdated = true
+          }
+        }
+        for (let j = 0; j < t1.length; j++) {
+          if (t1[j]) {
+            cache.token1s[missingToken1Indices[j]] = t1[j]
+            cacheUpdated = true
+          }
+        }
+      }
+    }
+
+    return { cache, cacheUpdated }
   }
 }
 
