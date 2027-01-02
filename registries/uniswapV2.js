@@ -1021,6 +1021,19 @@ const uniV2Configs = {
   'inkswap': {
     ink: '0xBD5B41358A6601924F1Fd708aF1535a671f530A9',
   },
+  'inkswap-v2': { // https://inkswap.org, not related to the 'inkswap' entry above
+    start: '2027-01-01',
+    methodology: 'Value of the tokens held in every InkSwap V2 pool, stable and volatile, discovered from the factory. Staked liquidity stays in the pools, so gauges are not counted again.',
+    _options: {
+      abis: {
+        allPairsLength: 'uint256:allPoolsLength',
+        allPairs: 'function allPools(uint256) view returns (address)',
+      },
+      hasStablePools: true,
+      stablePoolSymbol: 'INKS-V2S',
+    },
+    ink: '0xC6d38651266a8C589D595477ef3C1eE91Cea9143',
+  },
   'inkyswap': {
     ink: '0x458C5d5B75ccBA22651D2C5b61cB1EA1e0b0f95D',
   },
