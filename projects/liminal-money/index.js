@@ -60,17 +60,25 @@ async function addTokenizdData(api) {
   
   
   
+  let firstTokenizedMs = Infinity;
   records.tokenized.forEach(i => {
     if (i.xTokenName === 'limUSD') return; // limUSD is a basket of the other xTokens, which are counted here
+    i.data.forEach(r => {
+      const timestamp = new Date(r.timestamp).getTime();
+      if (timestamp < firstTokenizedMs) firstTokenizedMs = timestamp;
+    })
     const record = getClosestRecord(i.data)
     if (record) api.addUSDValue(+record.totalAssets)
     else if (i.data.some(r => new Date(r.timestamp).getTime() < targetMs)) throw new Error(`Missing ${i.xTokenName} data`)
   })
+
+  if (firstTokenizedMs === Infinity) throw new Error("Missing tokenized data");
+  return firstTokenizedMs;
 }
 
 const tvl = async (api) => {
-  await addTokenizdData(api);
-  if (Object.keys(api.getBalances()).length === 0) throw new Error("Missing tokenized data");
+  const firstTokenizedMs = await addTokenizdData(api);
+  if (Object.keys(api.getBalances()).length === 0 && api.timestamp * 1000 >= firstTokenizedMs) throw new Error("Missing tokenized data");
 
   const record = await getClosestRecord(api);
   if (!record) {
