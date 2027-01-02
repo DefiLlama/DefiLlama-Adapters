@@ -92,9 +92,9 @@ module.exports = {
         }
     },
     bitcoin: {
-        tvl: async () => {
+        tvl: async (api) => {
             let owners = await bitcoinAddressBook.b14g()
-            return sumTokens({owners})
+            return sumTokens({owners, timestamp: api.timestamp})
         }
     }
 }
