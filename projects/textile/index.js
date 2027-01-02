@@ -9,6 +9,30 @@ const { nullAddress } = require("../helper/unwrapLPs");
 // on-chain per chain (so it self-updates as makers and corridors change).
 const ENDPOINT = "https://api.textilecredit.com/graphql";
 
+const MAKERS_QUERY = "{ settlementMakerStats { makers { wallet } } }";
+const CORRIDORS_QUERY =
+  "{ settlementCorridors { chainId collateralAsset debtAsset } }";
+
+function isUsableList(list, cachedList) {
+  if (!Array.isArray(list) || !list.length) return false;
+  if (!Array.isArray(cachedList) || !cachedList.length) return true;
+  return list.length >= Math.ceil(cachedList.length / 2);
+}
+
+function validateMakers(data, cached) {
+  return isUsableList(
+    data?.settlementMakerStats?.makers,
+    cached?.settlementMakerStats?.makers
+  );
+}
+
+function validateCorridors(data, cached) {
+  return isUsableList(
+    data?.settlementCorridors,
+    cached?.settlementCorridors
+  );
+}
+
 const CHAINS = {
   ethereum: 1,
   bsc: 56,
@@ -43,17 +67,21 @@ async function tvl(api) {
   const { settlementMakerStats } = await cachedGraphQuery(
     "textile/makers",
     ENDPOINT,
-    "{ settlementMakerStats { makers { wallet } } }"
+    MAKERS_QUERY,
+    { validate: validateMakers }
   );
-  const owners = settlementMakerStats.makers.map((m) => m.wallet);
+  const owners = settlementMakerStats?.makers?.map((m) => m.wallet) ?? [];
+  if (!owners.length) throw new Error("Textile: no maker wallets returned");
 
   // settlementV3Pools was removed from the schema; corridors carry the same asset pair per chain
-  const { settlementCorridors } = await cachedGraphQuery(
+  const { settlementCorridors = [] } = await cachedGraphQuery(
     "textile/corridors",
     ENDPOINT,
-    "{ settlementCorridors { chainId collateralAsset debtAsset } }"
+    CORRIDORS_QUERY,
+    { validate: validateCorridors }
   );
   const pools = settlementCorridors.filter((p) => +p.chainId === chainId);
+  if (!pools.length) throw new Error(`Textile: no corridors found for ${api.chain}`);
   const tokens = [
     ...new Set(pools.flatMap((p) => [p.collateralAsset, p.debtAsset])),
   ];

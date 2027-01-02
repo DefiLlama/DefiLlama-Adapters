@@ -166,7 +166,7 @@ async function configPost(project, endpoint, data) {
 }
 
 
-async function cachedGraphQuery(project, endpoint, query, { api, useBlock = false, variables = {}, fetchById, safeBlockLimit, headers, } = {}) {
+async function cachedGraphQuery(project, endpoint, query, { api, useBlock = false, variables = {}, fetchById, safeBlockLimit, headers, validate, } = {}) {
   if (!project || !endpoint) throw new Error('Missing parameters')
   endpoint = sdk.graph.modifyEndpoint(endpoint)
   const key = 'config-cache'
@@ -186,6 +186,13 @@ async function cachedGraphQuery(project, endpoint, query, { api, useBlock = fals
       else
         json = await graphFetchById({ endpoint, query, params: variables, api, options: { useBlock, safeBlockLimit, headers } })
       if (!json) throw new Error('Empty JSON')
+      if (validate) {
+        const cachedJson = await getCache(key, project)
+        if (!validate(json, cachedJson)) {
+          sdk.log(project, 'fetched data failed validation, using cached data from:', endpoint)
+          return cachedJson
+        }
+      }
       await _setCache(key, project, json)
       return json
     } catch (e) {
