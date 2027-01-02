@@ -5,14 +5,13 @@ const STQOMX = '0xB81D73C9F3B25c2807De43CB7B74f087bF1FDce3'
 const DEPLOYMENT_BLOCK = 662966
 
 async function tvl(api) {
-  if (api.block && Number(api.block) < DEPLOYMENT_BLOCK) return {}
+  const block = await api.getBlock()
+  if (block < DEPLOYMENT_BLOCK) return {}
   // Most native QOMX is delegated to validators, so the contract's own balance is not TVL.
   // totalAssets() returns totalPooledQomx(), the QOMX backing outstanding stQOMX.
   // withdrawalReserve() holds unclaimed withdrawals; these two buckets do not overlap.
-  const [active, withdrawing] = await Promise.all([
-    api.call({ target: STQOMX, abi: 'uint256:totalAssets' }),
-    api.call({ target: STQOMX, abi: 'uint256:withdrawalReserve' }),
-  ])
+  const active = await api.call({ target: STQOMX, abi: 'uint256:totalAssets' })
+  const withdrawing = await api.call({ target: STQOMX, abi: 'uint256:withdrawalReserve' })
   api.add(ADDRESSES.qom_chain.QOMX, (BigInt(active) + BigInt(withdrawing)).toString())
   return api.getBalances()
 }
