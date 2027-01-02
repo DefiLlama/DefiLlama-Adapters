@@ -79,10 +79,11 @@ async function pool2() {
   const youvesLPs = dexes.map(i => i.contractAddress).filter(i => i)
   let eligibleFarms = farms.filter(i => !youvesLPs.includes(i.lpToken)).map(({ farmContract, lpToken: { contractAddress } }) => ({ farmContract, contractAddress }))
 
-  await PromisePool
+  const { errors } = await PromisePool
     .withConcurrency(3)
     .for(youvesLPs)
     .process(account => addDexPosition({ balances, account }))
+  if (errors && errors.length) throw errors[0]
 
   for (const { farmContract, contractAddress } of eligibleFarms)
     await resolveLPPosition({ balances, lpToken: contractAddress, owner: farmContract, ignoreList: youvesLPs })

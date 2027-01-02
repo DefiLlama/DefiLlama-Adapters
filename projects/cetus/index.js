@@ -12,24 +12,24 @@ const { sliceIntoChunks } = require('../helper/utils')
 async function tvl() {
   let data = await getResources('0xa7f01413d33ba919441888637ca1607ca0ddcbfa3c0a9ddea64743aaa560e498')
   const poolAddresses = data.find(i => i.type.includes('::factory::Pools')).data.data.data.map(i => i.value)
-  data = []
-  await PromisePool
+  const { results, errors } = await PromisePool
     .withConcurrency(7)
     .for(poolAddresses)
     .process(addPool)
+  if (errors && errors.length) throw errors[0]
 
-  return transformDexBalances({ chain: 'aptos', data })
+  return transformDexBalances({ chain: 'aptos', data: results })
 
   async function addPool(poolAddr) {
     const res = await getResources(poolAddr)
     const val = res.find(i => i.type.includes('::pool::Pool'))
     const [token0, token1] = val.type.split('::pool::Pool<')[1].replace('>', '').split(', ')
-    data.push({
+    return {
       token0,
       token1,
       token0Bal: val.data.coin_a.value,
       token1Bal: val.data.coin_b.value,
-    })
+    }
   }
 }
 

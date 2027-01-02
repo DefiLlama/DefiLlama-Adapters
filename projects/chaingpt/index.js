@@ -74,7 +74,7 @@ async function tvl(api) {
       poolFromBlocks[i.args.pool] = i.blockNumber
     })
 
-    await PromisePool
+    const { errors } = await PromisePool
       .withConcurrency(7)
       .for(pools)
       .process(async pool => {
@@ -94,6 +94,7 @@ async function tvl(api) {
           poolTokenMapping[key].push(i.offeredCurrency)
         })
       })
+    if (errors && errors.length) throw errors[0]
 
     logs2.forEach(({ args: i }) => {
       const key = i.token + '-' + i.registedBy
