@@ -47,10 +47,10 @@ function replaceNull(i) {
 
 async function sumTokens({ owner, owners = [], tokens = [], tokensAndOwners = [], blacklistedTokens = [], token, ownerTokens = [], api, }) {
 
-  tokens = tokens.map(replaceNull)
-  tokensAndOwners = tokensAndOwners.map(i => [replaceNull(i[0]), i[1]])
   if (token) tokens = [token]
   if (owner) owners = [owner]
+  tokens = tokens.map(replaceNull)
+  tokensAndOwners = tokensAndOwners.map(i => [replaceNull(i[0]), i[1]])
 
   owners = getUniqueAddresses(owners, 'starknet')
   blacklistedTokens = getUniqueAddresses(blacklistedTokens, 'starknet')
@@ -62,7 +62,7 @@ async function sumTokens({ owner, owners = [], tokens = [], tokensAndOwners = []
     tokensAndOwners = tokens.map(t => owners.map(o => ([t, o]))).flat()
   }
   if (ownerTokens.length) {
-    ownerTokens.forEach(([tokens, o]) => tokens.forEach(t => tokensAndOwners.push([t, o])))
+    ownerTokens.forEach(([tokens, o]) => tokens.forEach(t => tokensAndOwners.push([replaceNull(t), o])))
   }
 
   tokensAndOwners = getUniqueToA(tokensAndOwners, 'starknet')
