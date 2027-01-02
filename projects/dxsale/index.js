@@ -78,7 +78,7 @@ function getTVLTotal(args) {
         return true
       })
 
-      await sumUnknownTokens({ api, tokensAndOwners: cache.v3LPData, useDefaultCoreAssets: true, cache, })
+      await sumUnknownTokens({ api, tokensAndOwners: cache.v3LPData, useDefaultCoreAssets: true, cache, permitFailure: true, })
     }
   };
 }
