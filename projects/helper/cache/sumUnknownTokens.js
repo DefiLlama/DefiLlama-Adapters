@@ -95,11 +95,19 @@ async function getTokenPrices({
   whitelist = whitelist.map(i => i.toLowerCase())
   lps = getUniqueAddresses(lps)
   const pairAddresses = (allLps && !lpFilter) ? lps : await getLPList({ lps, chain, block, lpFilter, cache })
-  const toCall = (pairAddress) => ({ target: pairAddress, })
-  const pairCalls = pairAddresses.map(toCall)
   const pairs = cache.pairData;
-  const token0Calls = pairAddresses.filter(i => !pairs[i] || !pairs[i].token0Address).map(toCall)
-  const token1Calls = pairAddresses.filter(i => !pairs[i] || !pairs[i].token1Address).map(toCall)
+  const pairLen = pairAddresses.length
+  const pairCalls = new Array(pairLen)
+  const token0Calls = []
+  const token1Calls = []
+  for (let i = 0; i < pairLen; i++) {
+    const pairAddress = pairAddresses[i]
+    const callObj = { target: pairAddress }
+    pairCalls[i] = callObj
+    const cachedPair = pairs[pairAddress]
+    if (!cachedPair || !cachedPair.token0Address) token0Calls.push(callObj)
+    if (!cachedPair || !cachedPair.token1Address) token1Calls.push(callObj)
+  }
 
 
   let token0Addresses, token1Addresses, reserves
@@ -137,93 +145,113 @@ async function getTokenPrices({
   }
 
   // add token0Addresses
-  token0Addresses.forEach((token0Address) => {
-    const tokenAddress = token0Address.output.toLowerCase();
-
-    const pairAddress = token0Address.input.target.toLowerCase();
-    pairs[pairAddress] = {
-      ...(pairs[pairAddress] || {}),
-      token0Address: tokenAddress,
-    }
-  });
+  for (let i = 0; i < token0Addresses.length; i++) {
+    const token0Address = token0Addresses[i]
+    const pairAddress = token0Address.input.target.toLowerCase()
+    let pair = pairs[pairAddress]
+    if (!pair) pair = pairs[pairAddress] = {}
+    pair.token0Address = token0Address.output.toLowerCase()
+  }
 
   // add token1Addresses
-  token1Addresses.forEach((token1Address) => {
-    const tokenAddress = token1Address.output.toLowerCase();
-    const pairAddress = token1Address.input.target.toLowerCase();
-    pairs[pairAddress] = {
-      ...(pairs[pairAddress] || {}),
-      token1Address: tokenAddress,
-    }
-  });
+  for (let i = 0; i < token1Addresses.length; i++) {
+    const token1Address = token1Addresses[i]
+    const pairAddress = token1Address.input.target.toLowerCase()
+    let pair = pairs[pairAddress]
+    if (!pair) pair = pairs[pairAddress] = {}
+    pair.token1Address = token1Address.output.toLowerCase()
+  }
+
+  const coreAssetIndexMap = new Map()
+  for (let i = 0; i < coreAssets.length; i++) {
+    const asset = coreAssets[i]
+    if (!coreAssetIndexMap.has(asset)) coreAssetIndexMap.set(asset, i)
+  }
+  const blacklistSet = blacklist.length ? new Set(blacklist) : null
+  const whitelistSet = whitelist.length ? new Set(whitelist) : null
+  const hasBlacklist = blacklistSet !== null
+  const hasWhitelist = whitelistSet !== null
 
   const prices = {}
+  const priceCandidates = new Map()
   const pairBalances = {}
+  let hasPrices = false
+  let nonCoreCandidates = null
 
   for (let i = 0; i < reserves.length; i++) {
-    const pairAddress = reserves[i].input.target.toLowerCase();
-    const pair = pairs[pairAddress];
-    pairBalances[pairAddress] = {}
+    const reserveEntry = reserves[i]
+    const pairAddress = reserveEntry.input.target.toLowerCase()
+    const pair = pairs[pairAddress]
+    let pairBalance = pairBalances[pairAddress]
+    if (!pairBalance) pairBalance = pairBalances[pairAddress] = {}
+    if (!pair || !pair.token0Address || !pair.token1Address) continue
     const token0Address = pair.token0Address.toLowerCase()
     const token1Address = pair.token1Address.toLowerCase()
-    const reserveAmounts = reserves[i].output
-    if (coreAssets.includes(token0Address) && coreAssets.includes(token1Address)) {
-      sdk.util.sumSingleBalance(pairBalances[pairAddress], token0Address, Number(reserveAmounts[0]))
-      sdk.util.sumSingleBalance(pairBalances[pairAddress], token1Address, Number(reserveAmounts[1]))
-    } else if (coreAssets.includes(token0Address)) {
-      sdk.util.sumSingleBalance(pairBalances[pairAddress], token0Address, Number(reserveAmounts[0]) * 2)
-      if (!blacklist.includes(token1Address) && (!whitelist.length || whitelist.includes(token1Address))) {
-        setPrice(prices, token1Address, reserveAmounts[0], reserveAmounts[1], token0Address)
+    const reserveAmounts = reserveEntry.output
+    if (!reserveAmounts) {
+      log('missing reserves', pairAddress)
+      continue
+    }
+    if (coreAssetIndexMap.has(token0Address)) {
+      if (coreAssetIndexMap.has(token1Address)) {
+        addPairBalance(pairBalance, token0Address, Number(reserveAmounts[0]))
+        addPairBalance(pairBalance, token1Address, Number(reserveAmounts[1]))
+      } else {
+        addPairBalance(pairBalance, token0Address, Number(reserveAmounts[0]) * 2)
+        if ((!hasBlacklist || !blacklistSet.has(token1Address)) && (!hasWhitelist || whitelistSet.has(token1Address))) {
+          setPrice(prices, token1Address, reserveAmounts[0], reserveAmounts[1], token0Address)
+          hasPrices = true
+        }
       }
-    } else if (coreAssets.includes(token1Address)) {
-      if (!reserveAmounts) log('missing reserves', pairAddress)
-      sdk.util.sumSingleBalance(pairBalances[pairAddress], token1Address, Number(reserveAmounts[1]) * 2)
-      if (!blacklist.includes(token0Address) && (!whitelist.length || whitelist.includes(token0Address))) {
+    } else if (coreAssetIndexMap.has(token1Address)) {
+      addPairBalance(pairBalance, token1Address, Number(reserveAmounts[1]) * 2)
+      if ((!hasBlacklist || !blacklistSet.has(token0Address)) && (!hasWhitelist || whitelistSet.has(token0Address))) {
         setPrice(prices, token0Address, reserveAmounts[1], reserveAmounts[0], token1Address)
+        hasPrices = true
       }
     } else {
-      const isWhitelistedToken0 = !blacklist.includes(token0Address)
-      const isWhitelistedToken1 = !blacklist.includes(token1Address)
+      const isWhitelistedToken0 = !hasBlacklist || !blacklistSet.has(token0Address)
+      const isWhitelistedToken1 = !hasBlacklist || !blacklistSet.has(token1Address)
       if (isWhitelistedToken0 && isWhitelistedToken1) {
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token0Address, Number(reserveAmounts[0]))
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token1Address, Number(reserveAmounts[1]))
+        addPairBalance(pairBalance, token0Address, Number(reserveAmounts[0]))
+        addPairBalance(pairBalance, token1Address, Number(reserveAmounts[1]))
       } else if (isWhitelistedToken0) {
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token0Address, Number(reserveAmounts[0]) * 2)
+        addPairBalance(pairBalance, token0Address, Number(reserveAmounts[0]) * 2)
       } else if (isWhitelistedToken1) {
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token1Address, Number(reserveAmounts[1]) * 2)
+        addPairBalance(pairBalance, token1Address, Number(reserveAmounts[1]) * 2)
+      }
+      if (isWhitelistedToken0 || isWhitelistedToken1) {
+        if (nonCoreCandidates === null) nonCoreCandidates = [i]
+        else nonCoreCandidates.push(i)
       }
     }
   }
 
   // set price of tokens that are not directly paired against core assets but with tokens that are paired against core tokens
 
-  for (let i = 0; i < reserves.length; i++) {
-    const pairAddress = reserves[i].input.target.toLowerCase();
-    const pair = pairs[pairAddress];
-    const token0Address = pair.token0Address.toLowerCase()
-    const token1Address = pair.token1Address.toLowerCase()
-    const reserveAmounts = reserves[i].output
-    if ((coreAssets.includes(token0Address) && coreAssets.includes(token1Address))
-      || coreAssets.includes(token0Address)
-      || coreAssets.includes(token1Address)
-    ) { // ignore these cases as tokens are already taken care of here
-    } else {
-      const isWhitelistedToken0 = !blacklist.includes(token0Address)
-      const isWhitelistedToken1 = !blacklist.includes(token1Address)
-      if (isWhitelistedToken0 && prices[token0Address] && !prices[token1Address]) {
-        pairBalances[pairAddress] = {}
-        const [coreTokenAmountInLP, tokenPrice, coreAsset,] = prices[token0Address]
-        const newCoreAmount = coreTokenAmountInLP * tokenPrice / 10 // we are diluting the amount of core tokens intentionally
-        const newTokenAmount = reserveAmounts[1] / 10 // also divided by 10 to keep price steady
-        // setPrice(prices, token1Address, newCoreAmount, newTokenAmount, coreAsset)
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token0Address, Number(reserveAmounts[0]) * 2)
-      } else if (isWhitelistedToken1 && prices[token1Address] && !prices[token0Address]) {
-        pairBalances[pairAddress] = {}
-        const [coreTokenAmountInLP, tokenPrice, coreAsset,] = prices[token1Address]
-        const newCoreAmount = coreTokenAmountInLP * tokenPrice / 10 // we are diluting the amount of core tokens intentionally
-        const newTokenAmount = reserveAmounts[0] / 10 // also divided by 10 to keep price steady
-        // setPrice(prices, token0Address, newCoreAmount, newTokenAmount, coreAsset)
-        sdk.util.sumSingleBalance(pairBalances[pairAddress], token1Address, Number(reserveAmounts[1]) * 2)
+  if (hasPrices && nonCoreCandidates !== null) {
+    for (let j = 0; j < nonCoreCandidates.length; j++) {
+      const reserveEntry = reserves[nonCoreCandidates[j]]
+      const pairAddress = reserveEntry.input.target.toLowerCase()
+      const pair = pairs[pairAddress]
+      const token0Address = pair.token0Address.toLowerCase()
+      const token1Address = pair.token1Address.toLowerCase()
+      const hasPrice0 = prices[token0Address] !== undefined
+      const hasPrice1 = prices[token1Address] !== undefined
+      if (hasPrice0 === hasPrice1) continue
+      const reserveAmounts = reserveEntry.output
+      if (!reserveAmounts) {
+        log('missing reserves', pairAddress)
+        continue
+      }
+      if (hasPrice0 && (!hasBlacklist || !blacklistSet.has(token0Address))) {
+        const pairBalance = {}
+        pairBalances[pairAddress] = pairBalance
+        addPairBalance(pairBalance, token0Address, Number(reserveAmounts[0]) * 2)
+      } else if (hasPrice1 && (!hasBlacklist || !blacklistSet.has(token1Address))) {
+        const pairBalance = {}
+        pairBalances[pairAddress] = pairBalance
+        addPairBalance(pairBalance, token1Address, Number(reserveAmounts[1]) * 2)
       }
     }
   }
@@ -241,7 +269,11 @@ async function getTokenPrices({
 
   filterPrices(prices)
   const balances = {}
-  Object.keys(pairBalances).forEach(key => addBalances(pairBalances[key], balances, { pairAddress: key }))
+  const hasLogPrices = log_coreAssetPrices.length > 0
+  for (const key in pairBalances) {
+    addBalances(pairBalances[key], balances, { pairAddress: key })
+  }
+  normalizeNumericBalances(balances)
   const fixBalances = getFixBalances(chain)
   fixBalances(balances)
 
@@ -253,20 +285,65 @@ async function getTokenPrices({
     balances,
   }
 
-  function setPrice(prices, address, coreAmount, tokenAmount, coreAsset) {
-    if (prices[address] !== undefined) {
-      const currentCoreAmount = prices[address][0]
-      const currentCoreAsset = prices[address][2]
-      // core asset higher on the list has higher preference
-      if (coreAssets.indexOf(currentCoreAmount) < coreAssets.indexOf(coreAsset)) return;
-      if ((currentCoreAsset === coreAsset) && coreAmount < currentCoreAmount) return;
+  function selectBestCandidate(candidates, maxCoreTokens) {
+    let best = null
+    let bestIndex = Infinity
+    for (const entry of candidates.values()) {
+      const coreAmt = entry[0]
+      const coreAsset = entry[2]
+      if (maxCoreTokens) {
+        const maxAmt = maxCoreTokens[coreAsset]
+        if (!(maxAmt > 0)) continue
+        const lpRatio = coreAmt * 100 / maxAmt
+        if (lpRatio < minLPRatio) continue
+      }
+      const idx = coreAssetIndexMap.get(coreAsset) ?? Infinity
+      if (
+        best === null ||
+        idx < bestIndex ||
+        (idx === bestIndex && coreAmt > best[0])
+      ) {
+        best = entry
+        bestIndex = idx
+      }
     }
-    if (Number(tokenAmount) > 0)
-      prices[address] = [Number(coreAmount), Number(coreAmount) / Number(tokenAmount), coreAsset, +Number(tokenAmount)]
+    return best
+  }
+
+  function setPrice(prices, address, coreAmount, tokenAmount, coreAsset) {
+    const tokenAmtNum = Number(tokenAmount)
+    const coreAmtNum = Number(coreAmount)
+    if (!(tokenAmtNum > 0) || !(coreAmtNum > 0) || !Number.isFinite(coreAmtNum)) return
+    const candidates = priceCandidates.get(address)
+    if (candidates !== undefined) {
+      const prevForCore = candidates.get(coreAsset)
+      if (prevForCore !== undefined && coreAmtNum <= prevForCore[0]) return
+      candidates.set(coreAsset, [coreAmtNum, coreAmtNum / tokenAmtNum, coreAsset, tokenAmtNum])
+      const best = selectBestCandidate(candidates)
+      if (best) prices[address] = best
+      return
+    }
+    const existing = prices[address]
+    if (existing !== undefined) {
+      const currentCoreAsset = existing[2]
+      if (currentCoreAsset === coreAsset) {
+        if (coreAmtNum <= existing[0]) return
+        prices[address] = [coreAmtNum, coreAmtNum / tokenAmtNum, coreAsset, tokenAmtNum]
+        return
+      }
+      const multiCandidates = new Map()
+      multiCandidates.set(currentCoreAsset, existing)
+      multiCandidates.set(coreAsset, [coreAmtNum, coreAmtNum / tokenAmtNum, coreAsset, tokenAmtNum])
+      priceCandidates.set(address, multiCandidates)
+      const best = selectBestCandidate(multiCandidates)
+      if (best) prices[address] = best
+      return
+    }
+    prices[address] = [coreAmtNum, coreAmtNum / tokenAmtNum, coreAsset, tokenAmtNum]
   }
 
   function getAssetPrice(asset) {
-    const assetIndex = coreAssets.indexOf(asset.toLowerCase())
+    const assetIndex = coreAssetIndexMap.get(asset.toLowerCase()) ?? -1
     if (assetIndex === -1 || !log_coreAssetPrices[assetIndex]) return 1 / 1e18
     return log_coreAssetPrices[assetIndex]
   }
@@ -277,14 +354,17 @@ async function getTokenPrices({
     log('---updating balances-----')
     const finalBalances = onlyLPs ? {} : balances
     counter = 0
-    Object.entries(balances).forEach(([address, amount = 0]) => {
+    const balanceEntries = Object.entries(balances)
+    for (let i = 0; i < balanceEntries.length; i++) {
+      const address = balanceEntries[i][0]
+      const amount = balanceEntries[i][1] ?? 0
       const token = stripTokenHeader(address)
       const price = prices[token];
       if (pairBalances[token]) {
         lpAddresses.push(token)
-        return;
+        continue;
       }
-      if (!price || skipConversion) return;
+      if (!price || skipConversion) continue;
       let tokenAmount = price[1] * +amount
       const coreAsset = price[2]
       const tokensInLP = price[3]
@@ -301,9 +381,10 @@ async function getTokenPrices({
         sdk.util.sumSingleBalance(balances, transformAddress(coreAsset), BigNumber(tokenAmount).toFixed(0))
         delete balances[address]
       }
-    })
+    }
 
     if (!resolveLP) {
+      normalizeNumericBalances(balances)
       fixBalances(balances)
       return balances
     }
@@ -321,6 +402,7 @@ async function getTokenPrices({
         if (perLPBalances) {
           const lpBalances = perLPBalances[token] = {}
           addBalances(pairBalances[token], lpBalances, { ratio, pairAddress: token, skipConversion, })
+          normalizeNumericBalances(lpBalances)
           Object.entries(lpBalances).forEach(([key, value]) => sdk.util.sumSingleBalance(finalBalances, key, value))
         } else
           addBalances(pairBalances[token], finalBalances, { ratio, pairAddress: token, skipConversion, })
@@ -328,8 +410,17 @@ async function getTokenPrices({
       })
     }
 
+    normalizeNumericBalances(finalBalances)
     fixBalances(finalBalances)
     return finalBalances
+  }
+
+  function onCapExceeded(ratioVal, pairAddress, address, ratio) {
+    log(`[converting balances]  Value to LP ratio: ${ratioVal} LP Address: ${pairAddress} ratio: ${ratio} token: ${address} counter: ${++counter}`)
+  }
+
+  function onLargeBalance(address, pairAddress, amount, ratio) {
+    sdk.log(`[resolve LP balance] token vaule (in millions): ${(+amount * getAssetPrice(address) * ratio / 1e6).toFixed(4)}, LP Address: ${pairAddress}  core token: ${address} ratio: ${ratio} counter: ${++counter}`)
   }
 
   function addBalances(balances, finalBalances, { skipConversion = false, pairAddress, ratio = 1 }) {
@@ -337,48 +428,59 @@ async function getTokenPrices({
       console.log(`There is bug in the code. Pair address: ${pairAddress}, ratio: ${ratio}`)
       ratio = 1
     }
-    Object.entries(balances).forEach(([address, amount = 0]) => {
-      const price = prices[address];
-      // const price =  undefined; // NOTE: this is disabled till, we add a safeguard to limit LP manipulation to inflate token price, like mimimum core asset liquidity to be 10k
-      if (price && !skipConversion) {
-        const coreTokenAmountInLP = price[0]
-        const coreAsset = price[2]
-        const tokensInLP = price[3]
-        let tokenAmount = price[1] * +amount
-        const maxAllowedAmount = coreTokenAmountInLP * restrictTokenRatio
-        // if (tokenAmount * getAssetPrice(coreAsset) * ratio > log_minTokenValue)
-        //   sdk.log(`[resolve LP balance] token vaule (in millions): ${(tokenAmount * getAssetPrice(coreAsset) * ratio / 1e6).toFixed(4)}, token value higher than pool: ${+amount > +tokensInLP} LP Address: ${pairAddress} token: ${address} ratio: ${ratio} counter: ${++counter}`)
-
-        if (tokenAmount > maxAllowedAmount) {// use token amount in pool if balances amount is higher than amount in pool
-          log(`[converting balances]  Value to LP ratio: ${tokenAmount / tokensInLP} LP Address: ${pairAddress} ratio: ${ratio} token: ${address} counter: ${++counter}`)
-          sdk.util.sumSingleBalance(balances, transformAddress(coreAsset), BigNumber(maxAllowedAmount * ratio).toFixed(0))
-        } else {
-          sdk.util.sumSingleBalance(balances, transformAddress(coreAsset), BigNumber(tokenAmount * ratio).toFixed(0))
-        }
-      } else {
-        if ((coreAssets.includes(address)) && (+amount * getAssetPrice(address) * ratio > log_minTokenValue))
-          sdk.log(`[resolve LP balance] token vaule (in millions): ${(+amount * getAssetPrice(address) * ratio / 1e6).toFixed(4)}, LP Address: ${pairAddress}  core token: ${address} ratio: ${ratio} counter: ${++counter}`)
-        sdk.util.sumSingleBalance(finalBalances, transformAddress(address), BigNumber(+amount * ratio).toFixed(0))
+    if (!skipConversion && hasPrices) {
+      const entries = Object.entries(balances)
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
+        addSingleBalanceEntry(balances, finalBalances, entry[0], entry[1], skipConversion, pairAddress, ratio, prices, restrictTokenRatio, transformAddress, coreAssetIndexMap, getAssetPrice, hasLogPrices, log_minTokenValue, onCapExceeded, onLargeBalance)
       }
-    })
+    } else {
+      for (const address in balances) {
+        addSingleBalanceEntry(balances, finalBalances, address, balances[address], skipConversion, pairAddress, ratio, prices, restrictTokenRatio, transformAddress, coreAssetIndexMap, getAssetPrice, hasLogPrices, log_minTokenValue, onCapExceeded, onLargeBalance)
+      }
+    }
   }
 
   // If we fetch prices from pools with low liquidity, the value of tokens can be absurdly high, so we set a threshold that if we are using a core asset to determine price,
   // the amount of said core asset in a pool from which price is fetched must be at least 0.5% of the amount of core asset tokens in pool with highest core asset tokens
   function filterPrices(prices) {
     const maxCoreTokens = {}
-    Object.values(prices).forEach(([amount, _, coreAsset]) => {
-      if (!maxCoreTokens[coreAsset] || maxCoreTokens[coreAsset] < +amount)
-        maxCoreTokens[coreAsset] = +amount
-    })
+    for (const token in prices) {
+      const entry = prices[token]
+      const amount = +entry[0]
+      const coreAsset = entry[2]
+      if (!maxCoreTokens[coreAsset] || maxCoreTokens[coreAsset] < amount)
+        maxCoreTokens[coreAsset] = amount
+    }
+    for (const candidates of priceCandidates.values()) {
+      for (const entry of candidates.values()) {
+        const amount = +entry[0]
+        const coreAsset = entry[2]
+        if (!maxCoreTokens[coreAsset] || maxCoreTokens[coreAsset] < amount)
+          maxCoreTokens[coreAsset] = amount
+      }
+    }
 
-    Object.keys(prices).forEach(token => {
-      const priceArry = prices[token]
-      const [amount, _, coreAsset] = priceArry
-      if (!maxCoreTokens[coreAsset]) throw new Error('there is bug in the code')
-      const lpRatio = +amount * 100 / maxCoreTokens[coreAsset]
-      if (lpRatio < minLPRatio) delete prices[token] // current pool has less than 0.5% of tokens compared to pool with highest number of core tokens
-    })
+    for (const token in prices) {
+      const candidates = priceCandidates.get(token)
+      if (candidates !== undefined) {
+        const current = prices[token]
+        const prevForCore = candidates.get(current[2])
+        if (prevForCore === undefined || current[0] > prevForCore[0]) {
+          candidates.set(current[2], current)
+        }
+        const best = selectBestCandidate(candidates, maxCoreTokens)
+        if (best !== null) prices[token] = best
+        else delete prices[token]
+      } else {
+        const priceArry = prices[token]
+        const amount = +priceArry[0]
+        const coreAsset = priceArry[2]
+        if (!maxCoreTokens[coreAsset]) throw new Error('there is bug in the code')
+        const lpRatio = amount * 100 / maxCoreTokens[coreAsset]
+        if (lpRatio < minLPRatio) delete prices[token] // current pool has less than 0.5% of tokens compared to pool with highest number of core tokens
+      }
+    }
   }
 }
 
@@ -404,7 +506,10 @@ async function sumUnknownTokens({ api, tokensAndOwners = [], balances,
       tokensAndOwners = tokens.map(t => [t, owner])
     else if (ownerTokens.length)
       ownerTokens.forEach(([tokens, owner]) => tokens.forEach(i => tokensAndOwners.push([i, owner])))
-  tokensAndOwners = tokensAndOwners.filter(t => !blacklist.includes(t[0]))
+  if (blacklist.length) {
+    const blacklistSet = new Set(blacklist)
+    tokensAndOwners = tokensAndOwners.filter(t => !blacklistSet.has(t[0]))
+  }
   await sumTokens2({ api, balances, chain, block, tokensAndOwners, skipFixBalances: true, resolveLP, abis })
   const { updateBalances, } = await getTokenPrices({ cache, coreAssets, lps: [...tokensAndOwners.map(t => t[0]), ...lps,], chain, block, restrictTokenRatio, blacklist, log_coreAssetPrices, log_minTokenValue, minLPRatio, abis, allLps, })
   await updateBalances(balances, { skipConversion, onlyLPs })
@@ -426,6 +531,91 @@ const syncswap = {
     getReservesABI: "function getReserves() external view returns (uint _reserve0, uint _reserve1)",
   },
 }
+const MAX_SAFE_INT = Number.MAX_SAFE_INTEGER
+const DEFAULT_ASSET_PRICE = 1 / 1e18
+
+function addPairBalance(pairBalance, token, val) {
+  if (token && token.trim() !== '' && Number.isFinite(val) && val !== 0 && pairBalance[token] === undefined) {
+    pairBalance[token] = val
+  } else {
+    sdk.util.sumSingleBalance(pairBalance, token, val)
+  }
+}
+
+function normalizeNumericBalances(balancesObj) {
+  for (const key in balancesObj) {
+    const val = balancesObj[key]
+    if (typeof val === 'number') balancesObj[key] = String(val)
+    else if (typeof val === 'bigint') balancesObj[key] = val.toString()
+  }
+}
+
+function addSingleBalanceEntry(
+  balances,
+  finalBalances,
+  address,
+  rawAmount,
+  skipConversion,
+  pairAddress,
+  ratio,
+  prices,
+  restrictTokenRatio,
+  transformAddress,
+  coreAssetIndexMap,
+  getAssetPrice,
+  hasLogPrices,
+  log_minTokenValue,
+  onCapExceeded,
+  onLargeBalance
+) {
+  const amount = rawAmount === undefined ? 0 : rawAmount
+  const price = prices[address];
+  // const price =  undefined; // NOTE: this is disabled till, we add a safeguard to limit LP manipulation to inflate token price, like mimimum core asset liquidity to be 10k
+  if (price && !skipConversion) {
+    const coreTokenAmountInLP = price[0]
+    const coreAsset = price[2]
+    const tokensInLP = price[3]
+    let tokenAmount = price[1] * +amount
+    const maxAllowedAmount = coreTokenAmountInLP * restrictTokenRatio
+    // if (tokenAmount * getAssetPrice(coreAsset) * ratio > log_minTokenValue)
+    //   sdk.log(`[resolve LP balance] token vaule (in millions): ${(tokenAmount * getAssetPrice(coreAsset) * ratio / 1e6).toFixed(4)}, token value higher than pool: ${+amount > +tokensInLP} LP Address: ${pairAddress} token: ${address} ratio: ${ratio} counter: ${++counter}`)
+
+    if (tokenAmount > maxAllowedAmount) {// use token amount in pool if balances amount is higher than amount in pool
+      onCapExceeded(tokenAmount / tokensInLP, pairAddress, address, ratio)
+      sdk.util.sumSingleBalance(balances, transformAddress(coreAsset), BigNumber(maxAllowedAmount * ratio).toFixed(0))
+    } else {
+      sdk.util.sumSingleBalance(balances, transformAddress(coreAsset), BigNumber(tokenAmount * ratio).toFixed(0))
+    }
+  } else {
+    if (hasLogPrices) {
+      if (coreAssetIndexMap.has(address) && +amount * getAssetPrice(address) * ratio > log_minTokenValue)
+        onLargeBalance(address, pairAddress, amount, ratio)
+    } else if (+amount * DEFAULT_ASSET_PRICE * ratio > log_minTokenValue && coreAssetIndexMap.has(address)) {
+      onLargeBalance(address, pairAddress, amount, ratio)
+    }
+    const transformedKey = transformAddress(address)
+    if (ratio === 1 && typeof amount === 'number' && Number.isInteger(amount) && Math.abs(amount) <= 1e12) {
+      const prev = finalBalances[transformedKey]
+      if (prev === undefined) {
+        finalBalances[transformedKey] = amount
+      } else if (typeof prev === 'number') {
+        const next = prev + amount
+        finalBalances[transformedKey] = Math.abs(next) <= MAX_SAFE_INT ? next : BigInt(prev) + BigInt(amount)
+      } else if (typeof prev === 'bigint') {
+        finalBalances[transformedKey] = prev + BigInt(amount)
+      } else {
+        sdk.util.sumSingleBalance(finalBalances, transformedKey, String(amount))
+      }
+    } else {
+      const prevVal = finalBalances[transformedKey]
+      if (typeof prevVal === 'number' && Number.isInteger(prevVal)) {
+        finalBalances[transformedKey] = String(prevVal)
+      }
+      sdk.util.sumSingleBalance(finalBalances, transformedKey, BigNumber(+amount * ratio).toFixed(0))
+    }
+  }
+}
+
 const customLPHandlers = {
   kava: { SCPLP, },
   klaytn: {
