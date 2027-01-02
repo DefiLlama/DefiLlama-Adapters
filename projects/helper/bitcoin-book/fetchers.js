@@ -156,8 +156,15 @@ module.exports = {
           })
           hashMap[hash] = addresses
         }
+        const owners = [...new Set(Object.values(hashMap).flat())]
+        // a partial tx-hash feed while the hash-map cache is unreadable used to overwrite the cache
+        // with a shrunken owner list (2026-07-30..08-01 under-read ~750 BTC); fail hard so getConfig
+        // keeps the last good cached list
+        const prior = await getCache('config-cache', 'b14g/bit-addresses')
+        if (Array.isArray(prior) && prior.length && owners.length < prior.length)
+          throw new Error(`b14g: address list shrank ${prior.length} -> ${owners.length}, keeping cache`)
         await setCache('b14g/hash-map', 'core', hashMap)
-        return [...new Set(Object.values(hashMap).flat())]
+        return owners
       }
     })
 
