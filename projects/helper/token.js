@@ -117,7 +117,7 @@ async function blockscoutGetTokens(address, api, { onlyUseExistingCache = false,
 }
 
 async function covalentGetTokens(address, api, options = {}) {
-  const {
+  let {
     onlyWhitelisted = true,
     useCovalent = false,
     skipCacheRead = false,
