@@ -32,6 +32,12 @@ module.exports = {
       useDefaultCoreAssets: true
     })
   },
+  polygon: {
+    tvl: getUniTVL({
+      factory: '0xbdd46fd173ad1d158578feb5d10573baf8ee89d2',
+      useDefaultCoreAssets: true
+    })
+  },
   solana:{
     tvl: exportDexTVL(PROGRAM_ID, getDooarTokenAccounts)
   }
