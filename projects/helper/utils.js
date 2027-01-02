@@ -15,18 +15,26 @@ async function postURL(url, data) {
 }
 
 function createIncrementArray(length) {
-  const arr = []
+  if (length <= 0) return []
+  const arr = new Array(length)
   for (let i = 0; i < length; i++)
-    arr.push(i)
+    arr[i] = i
 
   return arr
 }
 
 function getParamCalls(length) {
-  return createIncrementArray(length).map(i => ({ params: i }))
+  if (length <= 0) return []
+  const arr = new Array(length)
+  for (let i = 0; i < length; i++)
+    arr[i] = { params: i }
+
+  return arr
 }
 
 const LP_SYMBOLS = ['SLP', 'spLP', 'JLP', 'OLP', 'SCLP', 'DLP', 'MLP', 'MSLP', 'ULP', 'TLP', 'HMDX', 'YLP', 'SCNRLP', 'PGL', 'GREEN-V2', 'PNDA-V2', 'vTAROT', 'vEvolve', 'TETHYSLP', 'BAO-V2', 'DINO-V2', 'DFYNLP', 'LavaSwap', 'RLP', 'ZDEXLP', 'lawSWAPLP', 'ELP', 'ICELP', 'LFG_LP', 'KoffeeMug']
+const LP_SYMBOLS_SET = new Set(LP_SYMBOLS)
+const LP_WORD_RE = /(?:^|\W)LP(?:$|\W)/
 const blacklisted_LPS = new Set([
   '0xb3dc4accfe37bd8b3c2744e9e687d252c9661bc7',
   '0xf146190e4d3a2b9abe8e16636118805c628b94fe',
@@ -38,6 +46,26 @@ const blacklisted_LPS = new Set([
   '0x98b540fa89690969D111D045afCa575C91519B1A',
 ].map(i => i.toLowerCase()))
 
+const BSC_FALSE_SYMBOLS = new Set(['OLP', 'DLP', 'MLP', 'LP', 'Stable-LP', 'fCake-LP', 'fMDEX LP'])
+const BSC_TRUE_SYMBOLS = new Set(['WLP', 'FstLP', 'BLP', 'DsgLP'])
+const AVAX_TRUE_SYMBOLS = new Set(['ELP', 'EPT', 'CRL', 'YSL', 'BGL', 'PLP'])
+const POLYGON_TRUE_SYMBOLS = new Set(['MbtLP', 'GLP', 'WLP', 'FLP'])
+const FANTOM_TRUE_SYMBOLS = new Set(['HLP', 'WLP', 'NLT'])
+const BASE_TRUE_SYMBOLS = new Set(['RCKT-V2', 'RUBI-AMM'])
+const ARBITRUM_TRUE_SYMBOLS = new Set(['DXS', 'ZLP'])
+const BLACKLISTED_LP_FIRST_NIBBLES = new Set(['2', '5', '9', 'a', 'b', 'c', 'f'])
+
+function isBlacklistedLPToken(token) {
+  if (!token || token.length !== 42) return false
+  if (token.charCodeAt(0) !== 48) return false
+  const c1 = token.charCodeAt(1)
+  if (c1 !== 120 && c1 !== 88) return false
+  const c2 = token.charCodeAt(2)
+  const nibble = (c2 >= 65 && c2 <= 90) ? String.fromCharCode(c2 + 32) : token[2]
+  if (!BLACKLISTED_LP_FIRST_NIBBLES.has(nibble)) return false
+  return blacklisted_LPS.has(token.toLowerCase())
+}
+
 function isICHIVaultToken(symbol, token, chain) {
   if (symbol === 'ICHI_Vault_LP') return true
   if (symbol.startsWith('IV-')) return true
@@ -47,105 +75,143 @@ function isICHIVaultToken(symbol, token, chain) {
 function isLP(symbol, token, chain) {
   // sdk.log(symbol, chain, token)
   if (!symbol) return false
-  if (token && blacklisted_LPS.has(token.toLowerCase()) || symbol.includes('HOP-LP-')) return false
-  if (chain === 'bsc' && ['OLP', 'DLP', 'MLP', 'LP', 'Stable-LP', 'fCake-LP', 'fMDEX LP'].includes(symbol)) return false
-  if (chain === 'bsc' && ['WLP', 'FstLP', 'BLP', 'DsgLP'].includes(symbol)) return true
-  if (chain === 'pulse' && ['PLP', 'PLT'].includes(symbol)) return true
-  if (chain === 'avax' && ['ELP', 'EPT', 'CRL', 'YSL', 'BGL', 'PLP'].includes(symbol)) return true
-  if (chain === 'ethereum' && ['SSLP'].includes(symbol)) return true
-  if (chain === 'moonriver' && ['HBLP'].includes(symbol)) return true
-  if (chain === 'ethpow' && ['LFG_LP'].includes(symbol)) return true
-  if (chain === 'aurora' && ['wLP'].includes(symbol)) return true
-  if (chain === 'oasis' && ['LPT', 'GLP'].includes(symbol)) return true
-  if (chain === 'iotex' && ['MIMO-LP'].includes(symbol)) return true
-  if (chain === 'base' && ['RCKT-V2', 'RUBI-AMM'].includes(symbol)) return true
-  if (chain === 'wan' && ['WSLP'].includes(symbol)) return true
-  if (chain === 'telos' && ['zLP'].includes(symbol)) return true
-  if (chain === 'fuse' && ['VLP'].includes(symbol)) return true
-  if (chain === 'polygon' && ['MbtLP', 'GLP', 'WLP', 'FLP'].includes(symbol)) return true
-  if (chain === 'polygon' && ['DLP'].includes(symbol)) return false
-  if (chain === 'ethereum' && (['SUDO-LP'].includes(symbol) || symbol.endsWith('LP-f'))) return false
-  if (chain === 'dogechain' && ['DST-V2'].includes(symbol)) return true
-  if (chain === 'harmony' && ['HLP'].includes(symbol)) return true
-  if (chain === 'klaytn' && ['NLP'].includes(symbol)) return true
-  if (chain === 'core' && ['GLP'].includes(symbol)) return true
-  if (chain === 'astar' && ['NLP'].includes(symbol)) return true
-  if (chain === 'kardia' && ['KLP', 'KDXLP'].includes(symbol)) return true
-  if (chain === 'fantom' && ['HLP', 'WLP'].includes(symbol)) return true
-  if (chain === 'functionx' && ['FX-V2'].includes(symbol)) return true
-  if (chain === 'mantle' && ['MoeLP'].includes(symbol)) return true
-  if (chain === 'blast' && ['RING-V2'].includes(symbol)) return true
-  if (chain === 'fraxtal' && ['FS-V2'].includes(symbol)) return true
-  if (chain === 'era' && /(ZFLP)$/.test(symbol)) return true // for syncswap
-  if (chain === 'flare' && symbol.endsWith('_LP')) return true // for enosys dex
-  if (chain === 'songbird' && ['FLRX', 'OLP'].includes(symbol)) return true
-  if (chain === 'arbitrum' && ['DXS', 'ZLP',].includes(symbol)) return true
-  if (chain === 'metis' && ['NLP', 'ALP'].includes(symbol)) return true // Netswap/Agora LP Token
-  if (chain === 'optimism' && /(-ZS)/.test(symbol)) return true
-  if (chain === 'arbitrum' && /^(crAMM|vrAMM)-/.test(symbol)) return true // ramses LP
-  if (chain === 'arbitrum' && /^(DLP|LP-)/.test(symbol)) return false // DODO or Wombat
-  if (['base', 'sonic',].includes(chain) && /^(v|s)-/.test(symbol)) return true // Equalizer LP
-  if (chain === 'bsc' && /(-APE-LP-S)/.test(symbol)) return false
-  if (chain === 'scroll' && /(cSLP|sSLP)$/.test(symbol)) return true //syncswap LP
-  if (chain === 'btn' && /(XLT)$/.test(symbol)) return true //xenwave LP
-  if (['fantom', 'nova',].includes(chain) && ['NLT'].includes(symbol)) return true
-  if (chain === 'ethereumclassic' && symbol === 'ETCMC-V2') return true
-  if (chain === 'etica' && symbol === 'ETICA-V2') return true // EticaSwap LP
-  if (chain === 'shibarium' && ['SSLP', 'ChewyLP'].includes(symbol)) return true
-  if (chain === 'omax' && ['OSWAP-V2'].includes(symbol)) return true
-  if (chain === 'sonic' && symbol.endsWith(' spLP')) return true
-  if (chain === 'xdc' && ['XSP2'].includes(symbol)) return true // xspswap LP
-  let label
+  if (symbol.includes('HOP-LP-') || isBlacklistedLPToken(token)) return false
 
-  if (symbol.startsWith('ZLK-LP') || symbol.includes('DMM-LP') || (chain === 'avax' && 'DLP' === symbol) || symbol === 'fChe-LP')
-    label = 'Blackisting this LP because of unsupported abi'
+  switch (chain) {
+    case 'ethereum':
+      if (symbol === 'SSLP') return true
+      if (symbol === 'SUDO-LP' || symbol.endsWith('LP-f')) return false
+      break
+    case 'bsc':
+      if (BSC_FALSE_SYMBOLS.has(symbol)) return false
+      if (BSC_TRUE_SYMBOLS.has(symbol)) return true
+      if (symbol.includes('-APE-LP-S')) return false
+      break
+    case 'arbitrum':
+      if (ARBITRUM_TRUE_SYMBOLS.has(symbol) || symbol.startsWith('crAMM-') || symbol.startsWith('vrAMM-')) return true // ramses LP
+      if (symbol.startsWith('DLP') || symbol.startsWith('LP-')) return false // DODO or Wombat
+      break
+    case 'polygon':
+      if (POLYGON_TRUE_SYMBOLS.has(symbol)) return true
+      if (symbol === 'DLP') return false
+      break
+    case 'optimism':
+      if (symbol.includes('-ZS')) return true
+      break
+    case 'base':
+      if (BASE_TRUE_SYMBOLS.has(symbol) || symbol.startsWith('v-') || symbol.startsWith('s-')) return true // Equalizer LP
+      break
+    case 'avax':
+      if (AVAX_TRUE_SYMBOLS.has(symbol)) return true
+      break
+    case 'fantom':
+      if (FANTOM_TRUE_SYMBOLS.has(symbol)) return true
+      break
+    case 'mantle':
+      if (symbol === 'MoeLP') return true
+      break
+    case 'era':
+      if (symbol.endsWith('ZFLP')) return true // for syncswap
+      break
+    case 'scroll':
+      if (symbol.endsWith('cSLP') || symbol.endsWith('sSLP')) return true // syncswap LP
+      break
+    default: {
+      let matched = false
+      if (chain === 'sonic') matched = symbol.startsWith('v-') || symbol.startsWith('s-') || symbol.endsWith(' spLP') // Equalizer LP
+      else if (chain === 'pulse') matched = symbol === 'PLP' || symbol === 'PLT'
+      else if (chain === 'oasis') matched = symbol === 'LPT' || symbol === 'GLP'
+      else if (chain === 'klaytn' || chain === 'astar') matched = symbol === 'NLP'
+      else if (chain === 'harmony') matched = symbol === 'HLP'
+      else if (chain === 'core') matched = symbol === 'GLP'
+      else if (chain === 'flare') matched = symbol.endsWith('_LP') // for enosys dex
+      else if (chain === 'metis') matched = symbol === 'NLP' || symbol === 'ALP' // Netswap/Agora LP Token
+      else if (chain === 'kardia') matched = symbol === 'KLP' || symbol === 'KDXLP'
+      else if (chain === 'songbird') matched = symbol === 'FLRX' || symbol === 'OLP'
+      else if (chain === 'shibarium') matched = symbol === 'SSLP' || symbol === 'ChewyLP'
+      else if (chain === 'nova') matched = symbol === 'NLT'
+      else if (chain === 'btn') matched = symbol.endsWith('XLT') // xenwave LP
+      else if (chain === 'etica') matched = symbol === 'ETICA-V2' // EticaSwap LP
+      else if (chain === 'ethereumclassic') matched = symbol === 'ETCMC-V2'
+      else if (chain === 'moonriver') matched = symbol === 'HBLP'
+      else if (chain === 'ethpow') matched = symbol === 'LFG_LP'
+      else if (chain === 'aurora') matched = symbol === 'wLP'
+      else if (chain === 'iotex') matched = symbol === 'MIMO-LP'
+      else if (chain === 'wan') matched = symbol === 'WSLP'
+      else if (chain === 'telos') matched = symbol === 'zLP'
+      else if (chain === 'fuse') matched = symbol === 'VLP'
+      else if (chain === 'dogechain') matched = symbol === 'DST-V2'
+      else if (chain === 'functionx') matched = symbol === 'FX-V2'
+      else if (chain === 'blast') matched = symbol === 'RING-V2'
+      else if (chain === 'fraxtal') matched = symbol === 'FS-V2'
+      else if (chain === 'omax') matched = symbol === 'OSWAP-V2'
+      else if (chain === 'xdc') matched = symbol === 'XSP2' // xspswap LP
+      if (matched) return true
+    }
+  }
 
-  if (label) {
-    sdk.log(label, token, symbol)
+  if (symbol.startsWith('ZLK-LP') || symbol.includes('DMM-LP') || (chain === 'avax' && symbol === 'DLP') || symbol === 'fChe-LP') {
+    sdk.log('Blackisting this LP because of unsupported abi', token, symbol)
     return false
   }
 
-  const isLPRes = LP_SYMBOLS.includes(symbol) || /(UNI-V2|vAMM|sAMM)/.test(symbol) || symbol.split(/\W+/).includes('LP')
-
-  // if (isLPRes && !['UNI-V2', 'Cake-LP'].includes(symbol))
-  //   sdk.log(chain, symbol, token)
-
-  return isLPRes
+  return LP_SYMBOLS_SET.has(symbol) ||
+    symbol.includes('UNI-V2') ||
+    symbol.includes('vAMM') ||
+    symbol.includes('sAMM') ||
+    (symbol.includes('LP') && LP_WORD_RE.test(symbol))
 }
 
 function mergeExports(...exportsArray) {
-  exportsArray = exportsArray.flat()
   const exports = {}
 
-  exportsArray.forEach(exportObj => {
-    Object.keys(exportObj).forEach(key => {
-      if (typeof exportObj[key] !== 'object') {
-        exports[key] = exportObj[key]
-        return;
-      }
-      Object.keys(exportObj[key]).forEach(key1 => addToExports(key, key1, exportObj[key][key1]))
-    })
-  })
+  for (let i = 0; i < exportsArray.length; i++) {
+    const entry = exportsArray[i]
+    if (!entry) continue
+    if (Array.isArray(entry)) {
+      for (let j = 0; j < entry.length; j++) mergeOne(entry[j])
+    } else {
+      mergeOne(entry)
+    }
+  }
 
-  Object.keys(exports)
-    .filter(chain => typeof exports[chain] === 'object')
-    .forEach(chain => {
-      const obj = exports[chain]
-      Object.keys(obj).forEach(key => {
-        if (obj[key].length > 1)
-          obj[key] = sdk.util.sumChainTvls(obj[key])
-        else
-          obj[key] = obj[key][0]
-      })
-    })
-
+  for (const chain in exports) {
+    if (!Object.hasOwn(exports, chain)) continue
+    const obj = exports[chain]
+    if (obj === null || typeof obj !== 'object') continue
+    for (const key in obj) {
+      if (!Object.hasOwn(obj, key)) continue
+      const fns = obj[key]
+      obj[key] = fns.length > 1 ? sdk.util.sumChainTvls(fns) : fns[0]
+    }
+  }
 
   return exports
 
+  function mergeOne(exportObj) {
+    if (!exportObj || typeof exportObj !== 'object') return
+    for (const key in exportObj) {
+      if (!Object.hasOwn(exportObj, key)) continue
+      const val = exportObj[key]
+      if (val === null || typeof val !== 'object') {
+        exports[key] = val
+        continue
+      }
+      for (const key1 in val) {
+        if (!Object.hasOwn(val, key1)) continue
+        addToExports(key, key1, val[key1])
+      }
+    }
+  }
+
   function addToExports(chain, key, fn) {
-    if (!exports[chain]) exports[chain] = {}
-    if (!exports[chain][key]) exports[chain][key] = []
-    exports[chain][key].push(fn)
+    let chainObj = exports[chain]
+    if (!chainObj || typeof chainObj !== 'object') {
+      chainObj = {}
+      exports[chain] = chainObj
+    }
+    if (!chainObj[key]) chainObj[key] = [fn]
+    else chainObj[key].push(fn)
   }
 }
 
@@ -162,20 +228,28 @@ async function getBalance(chain, account) {
 
 function getUniqueAddresses(addresses, isCaseSensitive = false) {
   const set = new Set()
-  addresses.forEach(i => set.add(isCaseSensitive ? i : i.toLowerCase()))
+  for (let i = 0; i < addresses.length; i++) {
+    const addr = addresses[i]
+    set.add(isCaseSensitive ? addr : addr.toLowerCase())
+  }
   return [...set]
 }
 
 const DEBUG_MODE = () => getEnv('LLAMA_DEBUG_MODE')
 const log = sdk.log
+const DEBUG_BLACKLISTED_CHAINS = new Set(['starknet', 'solana', 'sui', 'aptos', 'fuel', 'move'])
+const SPAM_DOMAIN_RE = /\.(com|net|org|xyz|site|io)/
+const SPAM_WORD_RE = /claim|access|airdrop/
 
 function sliceIntoChunks(arr, chunkSize = 100) {
-  const res = [];
-  for (let i = 0; i < arr.length; i += chunkSize) {
-    const chunk = arr.slice(i, i + chunkSize);
-    res.push(chunk);
+  const len = arr.length
+  if (len <= 0) return []
+  const res = new Array(Math.ceil(len / chunkSize))
+  let idx = 0
+  for (let i = 0; i < len; i += chunkSize) {
+    res[idx++] = arr.slice(i, i + chunkSize)
   }
-  return res;
+  return res
 }
 
 async function sleep(ms) {
@@ -184,8 +258,12 @@ async function sleep(ms) {
 
 
 function stripTokenHeader(token) {
-  token = token.toLowerCase();
-  return token.indexOf(":") > -1 ? token.split(":")[1] : token;
+  const idx = token.indexOf(':')
+  if (idx === -1) return token.toLowerCase()
+  const nextIdx = token.indexOf(':', idx + 1)
+  return nextIdx === -1
+    ? token.slice(idx + 1).toLowerCase()
+    : token.slice(idx + 1, nextIdx).toLowerCase()
 }
 
 async function diplayUnknownTable({ tvlResults = {}, tvlBalances = {}, storedKey = 'ethereum', tableLabel = 'Unrecognized tokens' }) {
@@ -209,8 +287,14 @@ async function diplayUnknownTable({ tvlResults = {}, tvlBalances = {}, storedKey
 
 const nullAddress = ADDRESSES.null
 async function getSymbols(chain, tokens) {
-  tokens = tokens.filter(i => i.includes('0x')).map(i => i.slice(i.indexOf('0x'))).filter(i => i !== nullAddress)
-  const calls = tokens.map(i => ({ target: i }))
+  const calls = []
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    const idx = token.indexOf('0x')
+    if (idx === -1) continue
+    const addr = idx === 0 ? token : token.slice(idx)
+    if (addr !== nullAddress) calls.push({ target: addr })
+  }
   const { output: symbols } = await sdk.api.abi.multiCall({
     abi: 'erc20:symbol',
     calls,
@@ -218,47 +302,68 @@ async function getSymbols(chain, tokens) {
   })
 
   const response = {}
-  symbols.map(i => response[i.input.target] = i.output)
+  for (let i = 0; i < symbols.length; i++) {
+    response[symbols[i].input.target] = symbols[i].output
+  }
   return response
 }
 
 async function getDecimals(chain, tokens) {
-  tokens = tokens.filter(i => i.includes('0x')).map(i => i.slice(i.indexOf('0x')))
-  const calls = tokens.map(i => ({ target: i }))
-  const { output: symbols } = await sdk.api.abi.multiCall({
+  const calls = []
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    const idx = token.indexOf('0x')
+    if (idx === -1) continue
+    const addr = idx === 0 ? token : token.slice(idx)
+    calls.push({ target: addr })
+  }
+  const { output: decimals } = await sdk.api.abi.multiCall({
     abi: 'erc20:decimals',
     calls,
     chain,
   })
 
   const response = {}
-  symbols.map(i => response[i.input.target] = i.output)
+  for (let i = 0; i < decimals.length; i++) {
+    response[decimals[i].input.target] = decimals[i].output
+  }
   return response
 }
 
 async function debugBalances({ balances = {}, chain, log = false, tableLabel = '', withETH = true }) {
   if (!DEBUG_MODE() && !log) return;
-  if (!Object.keys(balances).length) return;
+  let hasEntries = false
+  for (const k in balances) {
+    if (Object.hasOwn(balances, k)) {
+      hasEntries = true
+      break
+    }
+  }
+  if (!hasEntries) return;
 
-  const labelMapping = {}
+  const labelMapping = Object.create(null)
   const tokens = []
   const ethTokens = []
-  Object.keys(balances).forEach(label => {
-    let token = stripTokenHeader(label)
-    if (chain === 'tron') {
-      token = label.slice(5)
-      tokens.push(token)
+  const isTron = chain === 'tron'
+  const isBlacklistedChain = !isTron && DEBUG_BLACKLISTED_CHAINS.has(chain)
+  if (!isBlacklistedChain) {
+    for (const label in balances) {
+      if (!Object.hasOwn(balances, label)) continue
+      if (isTron) {
+        const token = label.slice(5)
+        tokens.push(token)
+        labelMapping[label] = token
+        continue
+      }
+      const token = stripTokenHeader(label)
+      if (!token.startsWith('0x')) continue
+      if (!label.startsWith(chain))
+        ethTokens.push(token)
+      else
+        tokens.push(token)
       labelMapping[label] = token
-      return
     }
-    const blacklistedChains = ['starknet', 'solana', 'sui', 'aptos', 'fuel', 'move']
-    if (!token.startsWith('0x') || blacklistedChains.includes(chain)) return;
-    if (!label.startsWith(chain))
-      ethTokens.push(token)
-    else
-      tokens.push(token)
-    labelMapping[label] = token
-  })
+  }
 
   if (tokens.length > 400) {
     sdk.log('too many unknowns')
@@ -267,48 +372,51 @@ async function debugBalances({ balances = {}, chain, log = false, tableLabel = '
 
   const api = new sdk.ChainApi({ chain })
 
-  const symbols = await api.multiCall({ abi: 'erc20:symbol', calls: tokens, permitFailure: true, })
-  const decimals = await api.multiCall({ abi: 'erc20:decimals', calls: tokens, permitFailure: true, })
-  let name = await api.multiCall({ abi: erc20.name, calls: tokens, permitFailure: true, })
-  name = name.map(i => i && i.length > 50 ? i.slice(0, 50) + '...' : i)
+  const [symbols, decimals, rawName] = await Promise.all([
+    api.multiCall({ abi: 'erc20:symbol', calls: tokens, permitFailure: true, }),
+    api.multiCall({ abi: 'erc20:decimals', calls: tokens, permitFailure: true, }),
+    api.multiCall({ abi: erc20.name, calls: tokens, permitFailure: true, }),
+  ])
+  const name = new Array(rawName.length)
+  for (let i = 0; i < rawName.length; i++) {
+    const item = rawName[i]
+    name[i] = item && item.length > 50 ? item.slice(0, 50) + '...' : item
+  }
 
-  let symbolsETH, nameETH
+  const symbolMapping = Object.create(null)
+  for (let i = 0; i < symbols.length; i++) symbolMapping[tokens[i]] = symbols[i]
+  const decimalsMapping = Object.create(null)
+  for (let i = 0; i < decimals.length; i++) decimalsMapping[tokens[i]] = decimals[i]
+  const nameMapping = Object.create(null)
+  for (let i = 0; i < name.length; i++) nameMapping[tokens[i]] = name[i]
 
   if (withETH) {
     const ethApi = new sdk.ChainApi()
-    symbolsETH = await ethApi.multiCall({ abi: 'erc20:symbol', calls: ethTokens, permitFailure: true, })
-    nameETH = await ethApi.multiCall({ abi: erc20.name, calls: ethTokens, permitFailure: true, })
+    const [symbolsETH, nameETH] = await Promise.all([
+      ethApi.multiCall({ abi: 'erc20:symbol', calls: ethTokens, permitFailure: true, }),
+      ethApi.multiCall({ abi: erc20.name, calls: ethTokens, permitFailure: true, }),
+    ])
+    for (let i = 0; i < symbolsETH.length; i++) symbolMapping[ethTokens[i]] = symbolsETH[i]
+    for (let i = 0; i < nameETH.length; i++) nameMapping[ethTokens[i]] = nameETH[i]
   }
 
-  let symbolMapping = symbols.reduce((a, i, y) => ({ ...a, [tokens[y]]: i }), {})
-  let decimalsMapping = decimals.reduce((a, i, y) => ({ ...a, [tokens[y]]: i }), {})
-  let nameMapping = name.reduce((a, i, y) => ({ ...a, [tokens[y]]: i }), {})
-  if (withETH) {
-    symbolMapping = symbolsETH.reduce((a, i, y) => ({ ...a, [ethTokens[y]]: i }), symbolMapping)
-    nameMapping = nameETH.reduce((a, i, y) => ({ ...a, [ethTokens[y]]: i }), nameMapping)
+  const filtered = []
+  for (const label in balances) {
+    if (!Object.hasOwn(balances, label)) continue
+    const token = labelMapping[label]
+    const name = token && nameMapping[token] || '-'
+    const symbol = token && symbolMapping[token] || '-'
+    const decimal = token && decimalsMapping[token]
+    const lowerSym = symbol?.toLowerCase() ?? ''
+    if (SPAM_DOMAIN_RE.test(lowerSym) || SPAM_WORD_RE.test(lowerSym)) continue
+    const balance = decimal ? (balances[label] / (10 ** decimal)).toFixed(0) : balances[label]
+    filtered.push({ name, symbol, balance, label, decimals: decimal })
   }
-  const logObj = []
-  Object.entries(balances).forEach(([label, balance]) => {
-    let token = labelMapping[label]
-    let name = token && nameMapping[token] || '-'
-    let symbol = token && symbolMapping[token] || '-'
-    let decimal = token && decimalsMapping[token]
-    if (decimal)
-      balance = (balance / (10 ** decimal)).toFixed(0)
-
-    logObj.push({ name, symbol, balance, label, decimals: decimal })
-  })
 
   sdk.log('Balance table for [%s] %s', chain, tableLabel)
-  let filtered = logObj.filter(i => {
-    const symbol = i.symbol?.toLowerCase() ?? ''
-    if (/\.(com|net|org|xyz|site|io)/.test(symbol)) return false
-    if (/claim|access|airdrop/.test(symbol)) return false
-    return true
-  })
   if (filtered.length > 300) {
     sdk.log('Too many unknowns to display #' + filtered.length, 'displaying first 100')
-    filtered = filtered.slice(0, 100)
+    filtered.length = 100
   }
   if (filtered.length)
     console.table(filtered)
