@@ -13,6 +13,11 @@ const isValidToken = (t) => {
   return addrOk && notDebridge
 }
 
+const isLiveTokenAt = (token, timestamp) => {
+  if (!timestamp || !token?.blockTimeStamp) return true
+  return Number(token.blockTimeStamp) <= timestamp
+}
+
 const tvl = async (api) => {
   const { chain, chainId } = api
   const url = `${http_api_url}?chainId=${chainId}`;
@@ -20,7 +25,7 @@ const tvl = async (api) => {
 
   const tokens = [...new Set(
     (debridge_response ?? [])
-      .filter(isValidToken)
+      .filter(t => isValidToken(t) && isLiveTokenAt(t, api.timestamp))
       .map(t => t.tokenAddress.toLowerCase())
   )];
 
