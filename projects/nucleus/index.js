@@ -36,9 +36,19 @@ const vaults = [
   ADDRESSES.plume_mainnet.pUSD, // pUSD
 ]
 
+// Nucleus vault shares are ERC20 receipts of the vaults above. When another vault holds one,
+// counting it alongside the assets it is backed by counts the same capital twice (on Plume the
+// nALPHA vault holds nTBILL, opnALPHA holds nALPHA and opnBASIS holds nBASIS).
+const vaultShareTokens = new Set([
+  '0x593ccca4c4bf58b7526a4c164ceef4003c6388db', // nALPHA
+  '0x11113ff3a60c2450f4b22515cb760417259ee94b', // nBASIS
+  '0xe72fe64840f4ef80e3ec73a1c749491b5c938cb9', // nTBILL
+])
+
 const tvl = async (api, chainId) => {
   const tokens = await getConfig(`nucleus-tokens-${chainId}`, `https://backend.nucleusearn.io/v1/protocol/tokens?chain_id=${chainId}`)
   const sanitizeTokens = sanitizeAndValidateEvmAddresses(tokens)
+    .filter((token) => !vaultShareTokens.has(token.toLowerCase()))
 
   const [symbols, decimals] = await Promise.all([
     api.multiCall({ calls: sanitizeTokens, abi: 'erc20:symbol', permitFailure: true }),
