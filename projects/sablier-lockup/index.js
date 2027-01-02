@@ -87,8 +87,9 @@ async function getTokensConfig(api, isVesting) {
   return { ownerTokens };
 }
 
-const evmTvl = async (api) => api.sumTokens(await getTokensConfig(api, false));
-const vesting = async (api) => api.sumTokens(await getTokensConfig(api, true));
+// Tokens deployed after the queried block revert/return empty data on balanceOf; permitFailure skips them
+const evmTvl = async (api) => api.sumTokens({ ...(await getTokensConfig(api, false)), permitFailure: true });
+const vesting = async (api) => api.sumTokens({ ...(await getTokensConfig(api, true)), permitFailure: true });
 
 const evm = Object.fromEntries(
   Object.keys(config).map(chain => [chain, { tvl: evmTvl, vesting }])
