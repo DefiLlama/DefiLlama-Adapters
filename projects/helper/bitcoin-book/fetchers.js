@@ -308,10 +308,19 @@ module.exports = {
   vishwa: async () => {
     const staticAddresses = await getConfig('vishwa', undefined, {
       fetcher: async () => {
-        const { data } = await get('https://vault.vishwalab.com/vapi/btc/address')
-        return data
+        const res = await get('https://vault.vishwalab.com/vapi/btc/address')
+        const addresses = Array.isArray(res?.data) ? [...new Set(res.data)] : []
+        if (!addresses.length) throw new Error('vishwa: feed returned no addresses')
+        if (!addresses.every(isValidBitcoinAddress)) throw new Error('vishwa: feed returned an invalid bitcoin address')
+        // a partial address list understates TVL and would overwrite the cached list,
+        // so keep the cached addresses when the feed suddenly returns far fewer
+        const prior = await getCache('config-cache', 'vishwa')
+        if (Array.isArray(prior) && prior.length && addresses.length < prior.length * 0.9)
+          throw new Error(`vishwa: address list shrank ${prior.length} -> ${addresses.length}, keeping cache`)
+        return addresses
       }
     })
+    if (!Array.isArray(staticAddresses) || !staticAddresses.length) throw new Error('vishwa: no addresses available')
     return Array.from(new Set(staticAddresses))
   },
   yala: async () => {
