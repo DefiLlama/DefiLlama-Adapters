@@ -31,7 +31,7 @@ async function baseBorrowed(api) {
 }
 
 module.exports = {
-  methodology: 'TVL is the native BTC collateral locked in per-loan non-custodial Taproot vaults, summed directly from the vault addresses on Bitcoin L1. Each vault address is derived deterministically from the borrower on-chain pubkey and served by the Surge indexer (Loan.btcVaultAddress). Borrowed is the outstanding USDC debt including accrued interest, borrow shares times the projected borrow exchange rate, summed across all LiquidityPool markets on Base. Idle USDC lending liquidity is not counted in TVL.',
+  methodology: 'TVL is the native BTC pledged as collateral, held in a dedicated non-custodial Taproot vault per credit line and summed directly from the vault addresses on Bitcoin L1. Each vault address is derived deterministically from the borrower on-chain pubkey and served by the Surge indexer (Loan.btcVaultAddress). Borrowed is the USDC drawn on credit lines and not yet repaid, including accrued interest: borrow shares times the projected borrow exchange rate, summed across all LiquidityPool markets on Base. USDC supplied by lenders but not drawn is not counted in TVL.',
   timetravel: false,
   bitcoin: { tvl: bitcoinTvl },
   base: { borrowed: baseBorrowed },
