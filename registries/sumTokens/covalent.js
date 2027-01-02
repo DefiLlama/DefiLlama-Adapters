@@ -966,6 +966,14 @@ module.exports = {
     },
     "bsc": {
       "owner": "0xdfc7127593c8Af1a17146893F10e08528F4C2AA7",
+      "tokens": [
+        ADDRESSES.null,
+        ADDRESSES.bsc.ETH,
+        ADDRESSES.bsc.USDT,
+        ADDRESSES.bsc.USDC,
+        ADDRESSES.bsc.DAI,
+        ADDRESSES.bsc.BUSD
+      ],
       "fetchCoValentTokens": true,
       "logCalls": true
     },
