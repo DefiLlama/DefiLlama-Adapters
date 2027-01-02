@@ -50,7 +50,10 @@ async function kaminoLendVaultTvl(api, { adminAddress, vaults, blacklistedVaults
     // If specific vaults are provided, fetch those accounts directly
     const vaultPubkeys = vaults.map(v => new PublicKey(v))
     const accountInfos = await connection.getMultipleAccountsInfo(vaultPubkeys)
-    rawAccounts = vaultPubkeys.map((pubkey, idx) => ({ pubkey, data: accountInfos[idx]?.data })).filter(({ data }) => data).map(i => ({ account: i }))
+    const missingVaults = vaultPubkeys.filter((_, idx) => !accountInfos[idx]?.data)
+    if (missingVaults.length)
+      throw new Error(`kaminoLendVaultTvl: missing vault accounts: ${missingVaults.map(v => v.toString()).join(', ')}`)
+    rawAccounts = vaultPubkeys.map((pubkey, idx) => ({ account: { pubkey, data: accountInfos[idx].data } }))
   }
 
   // Extract vault data and calculate total AUM from prevAumSf
