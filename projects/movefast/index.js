@@ -56,6 +56,7 @@ const tvl = async (api) => {
 module.exports = {
   timetravel: false,
   misrepresentedTokens: false,
+  deadFrom: "2026-12-05",
   methodology:
     "MoveFast launches each token as a sticky object created under 0xdead that holds a Pool " +
     "resource. TVL is the sum of every pool's quote_reserve, the quote asset (APT, USDC, USDt, " +
