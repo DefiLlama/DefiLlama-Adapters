@@ -4,7 +4,7 @@ const { getMultipleAccounts } = require('../helper/solana');
 const { callSoroban } = require('../helper/chain/stellar');
 const { getConfig } = require('../helper/cache');
 
-const vaultsApiEndpoint = "https://api.augustdigital.io/api/v1/tokenized_vault?status=active&load_subaccounts=false&load_snapshots=false";
+const vaultsApiEndpoint = "https://api.augustdigital.io/api/v1/tokenized_vault?load_subaccounts=false&load_snapshots=false";
 // Chain ID to chain name mapping
 const chainIdToName = {
   1: 'ethereum',
@@ -53,6 +53,10 @@ const STELLAR_CHAIN_ID = -3;
 const v1VaultTypes = ['tokenizedVault', 'lendingPool'];
 // V2 vault types (multiAssetVault)
 const v2VaultTypes = ['multiAssetVault'];
+// The API marks a vault `closed` once it stops taking deposits, but depositors'
+// assets can remain in the contract long after (for example the Neutrl and
+// Fluent pre-deposit vaults), so closed vaults still hold TVL.
+const countedVaultStatuses = ['active', 'closed'];
 
 // Fetch vaults from API and organize by chain and type
 async function getVaultsConfig() {
@@ -62,8 +66,7 @@ async function getVaultsConfig() {
   const v2Vaults = {};
   
   for (const vault of vaults) {
-    // Filter out vaults where is_visible is false
-    if (vault.status !== "active") continue;
+    if (!countedVaultStatuses.includes(vault.status)) continue;
     // Wrapper vaults deposit into another Upshift vault (underlying_vault_address),
     // so their assets are already counted in that underlying vault's TVL.
     if (vault.underlying_vault_address) continue;
@@ -102,7 +105,7 @@ async function sumV2Vaults(api, vaults) {
 const solanaVaultsTvl = async (api) => {
   const vaults = await getConfig('upshift/vaults', vaultsApiEndpoint);
   const addresses = vaults
-    .filter(v => v.status === 'active' && v.chain === SOLANA_CHAIN_ID && !v.underlying_vault_address)
+    .filter(v => countedVaultStatuses.includes(v.status) && v.chain === SOLANA_CHAIN_ID && !v.underlying_vault_address)
     .map(v => v.address);
   if (!addresses.length) return;
 
@@ -126,7 +129,7 @@ const suiVaultsTvl = async (api) => {
   const vaults = await getConfig('upshift/vaults', vaultsApiEndpoint);
   if (!Array.isArray(vaults)) throw new Error('upshift: vault list unavailable');
   const addresses = vaults
-    .filter(v => v.status === 'active' && v.chain === SUI_CHAIN_ID && !v.underlying_vault_address)
+    .filter(v => countedVaultStatuses.includes(v.status) && v.chain === SUI_CHAIN_ID && !v.underlying_vault_address)
     .filter(v => !/\b(staging|test)\b/i.test(v.vault_name ?? ''))
     .map(v => v.address);
   if (!addresses.length) return;
@@ -147,7 +150,7 @@ const stellarVaultsTvl = async (api) => {
   // Throw instead of reporting zero Stellar TVL.
   if (!Array.isArray(vaults)) throw new Error('upshift: vault list unavailable');
   const addresses = vaults
-    .filter(v => v.status === 'active' && v.chain === STELLAR_CHAIN_ID && !v.underlying_vault_address)
+    .filter(v => countedVaultStatuses.includes(v.status) && v.chain === STELLAR_CHAIN_ID && !v.underlying_vault_address)
     .filter(v => !/staging/i.test(v.vault_name ?? ''))
     .map(v => v.address);
 
