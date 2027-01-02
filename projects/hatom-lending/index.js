@@ -17,10 +17,13 @@ async function getMoneyMarkets() {
       }
     }
   `)
-  res.forEach(i => {
+  const seenAddresses = new Set()
+  return res.filter(i => {
+    if (seenAddresses.has(i.address)) return false
+    seenAddresses.add(i.address)
     if (i.underlying.id === 'EGLD') i.underlying.id = nullAddress
+    return true
   })
-  return res
 }
 
 const tvl = async () => {
