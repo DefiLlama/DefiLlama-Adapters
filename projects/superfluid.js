@@ -1,5 +1,5 @@
 const ADDRESSES = require('./helper/coreAssets.json')
-const { getBlock, blockQuery } = require("./helper/http");
+const { blockQuery } = require("./helper/http");
 
 const supertokensQuery = ({ first = 1000, id_gt = "" } = {}) => `
 query get_supertokens($block: Int) {
@@ -168,7 +168,7 @@ async function retrieveSupertokensBalances(
 ) {
   let blockNum;
   try {
-    blockNum = await getBlock(api.timestamp, chain, { [chain]: block });
+    blockNum = await api.getBlock();
   } catch (e) {
     // If block lookup fails for this chain/date (e.g. pre-genesis), skip it
     return;
