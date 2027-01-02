@@ -245,7 +245,7 @@ const tvl = async (api) => {
   api.add(tokens, bals.map((v, i) => v * 10 ** (decimals[i] - 18)))
 
   // Add regular token balances
-  await api.sumTokens({ tokensAndOwners, blacklistedTokens })
+  await api.sumTokens({ tokensAndOwners, blacklistedTokens, permitFailure: true })
 }
 
 Object.keys(config).forEach(chain => {
