@@ -20,5 +20,6 @@ module.exports =  [
   'zeta', // L1 shut down for the ZETA move to Solana, last block 20755000 at 2026-12-10 04:57 UTC: https://x.com/ZetaChain/status/2118018948813959485
   'lac', // // all public RPCs down (503 / NXDOMAIN / thirdweb -32603), website 525, explorer stopped at block 23472941 (2026-09-01)
   'xsat', // exSat EVM closed & bridge paused, last block 70007340 at 2026-12-28 14:23 UTC, all RPCs 504/522: https://exsat.network
+  'tac', // chain halted at block 30689463 (2026-12-21 11:21 UTC); explorer still reports block 30689463 and all RPCs are down: https://explorer.tac.build
   ...sdk.chainUtils.getDeadChains()
 ]
