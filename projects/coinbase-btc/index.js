@@ -31,6 +31,12 @@ const STATIC = {
     "DNhLqkURqaQDW4f4J9wxtVzRw1XxhkjZ6m",
     "D7pZ4gWhePpgU2kayimxm2J7EgGWQK7KBU",
     "D6SCuJkGB7V7CY13GH6nEq9q1nLcLpaMXh",
+    "DPk53nM6i8NQizefy21KLzi9bWn4PETY8X",
+    "DGFv1sGeSMyjwUMQpDo2hSogMdnToDejbo",
+    "D5iHugUSPp2pR1iBSxLHqSvDUMqdgsCF1p",
+    "DNhtS9XQRRvHAot58wnc2NpbquH9ZyM8QQ",
+    "DMLNEdyy3gzFGNKps5a8K6WiAw9QZrx5Xu",
+    "DPiFgDJ52TdUAqqmnzvi2RJzQG9iigKjLA",
   ],
   coinbaseltc: [
     "LYDDw547mquuQGEVG3LAeSPSVGrPH1vsHT",
@@ -47,6 +53,9 @@ const STATIC = {
     "LMdEuYDHcpjH1jK6oLZkivDK972dXeeojX",
     "LdurPbAwuK8Ez3thp8Supk6kmkF9piFPYV",
     "Lcz7oAAPcseiY4myMayc4HxvvxP489Wqb1",
+    "LNAxzehifrWRmcgKRfbWJ5tNfaLaiHDxWD",
+    "LREjjS8Xu1Y8pxf3q4NGzwL65N1bh5qZZh",
+    "LV4PAH1imMFrsQqQpThb249uZDfXpQTHeD",
   ],
   coinbasebtc: [
     "bc1qfszruqaal85d88qvgx25e2ttq7zf6ze6kpc5h7", "bc1q9e83uh7etgzmfrmjd389p7yjv5etsa6k3dq808",
@@ -118,6 +127,6 @@ module.exports = {
   bitcoin:  { tvl: tvl(bitcoinBook.coinbasebtc, 'coinbasebtc', { mergeStatic: true }) },
   litecoin: { tvl: tvl(bitcoinBook.coinbaseltc, 'coinbaseltc', { mergeStatic: true }) },
   ripple:   { tvl: tvl(fetchPoR('cbxrp'),  'cbxrp')  },
-  doge:     { tvl: tvl(fetchPoR('cbdoge'), 'cbdoge') },
+  doge:     { tvl: tvl(fetchPoR('cbdoge'), 'cbdoge', { mergeStatic: true }) },
   cardano:  { tvl: tvl(fetchPoR('cbada'),  'cbada')  },
 };
