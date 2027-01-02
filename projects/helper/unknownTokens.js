@@ -7,7 +7,6 @@ const { sumTokens, sumTokens2, nullAddress, } = require('./unwrapLPs')
 const { vestingHelper } = require('./cache/vestingHelper')
 const { getTokenPrices, sumUnknownTokens, getLPData, } = require('./cache/sumUnknownTokens')
 const { getUniTVL } = require('./cache/uniswap')
-const { getUniqueAddresses, } = require('./utils')
 
 
 function uniTvlExports(config, commonOptions = {}) {
@@ -20,16 +19,20 @@ function uniTvlExports(config, commonOptions = {}) {
   const exportsObj = {
     misrepresentedTokens: !commonOptions.useDefaultCoreAssets,
   }
-  Object.keys(config).forEach(chain => {
-    exportsObj[chain] = uniTvlExport(chain, config[chain], commonOptions)[chain]
-  })
+  for (const chain in config) {
+    if (!Object.hasOwn(config, chain)) continue
+    exportsObj[chain] = {
+      tvl: getUniTVL({ chain, factory: config[chain], useDefaultCoreAssets: true, ...commonOptions })
+    }
+  }
   if (commonOptions.hallmarks) exportsObj.hallmarks = commonOptions.hallmarks
   if (commonOptions.deadFrom) exportsObj.deadFrom = commonOptions.deadFrom
-  if (typeof commonOptions.staking === 'object') {
-    Object.entries(commonOptions.staking).forEach(([chain, stakingArgs]) => {
+  if (commonOptions.staking && typeof commonOptions.staking === 'object') {
+    for (const chain in commonOptions.staking) {
+      if (!Object.hasOwn(commonOptions.staking, chain)) continue
       if (!exportsObj[chain]) exportsObj[chain] = {}
-      exportsObj[chain].staking = staking(...stakingArgs)
-    })
+      exportsObj[chain].staking = staking(...commonOptions.staking[chain])
+    }
   }
   return exportsObj
 }
@@ -37,6 +40,7 @@ function uniTvlExports(config, commonOptions = {}) {
 function unknownTombs({ token = [], shares = [], rewardPool = [], masonry = [], lps, chain = "ethereum", coreAssets = [],
   useDefaultCoreAssets = false, }) {
   let getPrices
+  let getPricesBlock
   if (!coreAssets.length && useDefaultCoreAssets)
     coreAssets = getCoreAssets(chain)
 
@@ -49,16 +53,31 @@ function unknownTombs({ token = [], shares = [], rewardPool = [], masonry = [], 
   if (!Array.isArray(token) && typeof token === 'string')
     token = [token]
 
+  function fetchPrices(block) {
+    if (!getPrices || getPricesBlock !== block) {
+      getPricesBlock = block
+      const promise = getTokenPrices({ block, chain, lps, coreAssets, allLps: true }).catch(err => {
+        if (getPrices === promise) {
+          getPrices = null
+          getPricesBlock = undefined
+        }
+        throw err
+      })
+      getPrices = promise
+    }
+    return getPrices
+  }
+
   const pool2 = async (timestamp, _block, chainBlocks) => {
     let balances = {};
     const block = chainBlocks[chain]
-    if (!getPrices)
-      getPrices = getTokenPrices({ block, chain, lps, coreAssets, allLps: true })
+    const { updateBalances } = await fetchPrices(block)
 
-    const { updateBalances } = await getPrices
-
-    const tao = []
-    lps.forEach(token => rewardPool.forEach(owner => tao.push([token, owner])))
+    const tao = new Array(lps.length * rewardPool.length)
+    let idx = 0
+    for (let i = 0; i < lps.length; i++)
+      for (let j = 0; j < rewardPool.length; j++)
+        tao[idx++] = [lps[i], rewardPool[j]]
 
     await sumTokens(balances, tao, block, chain, undefined, { resolveLP: true, skipFixBalances: true })
     const fixBalances = getFixBalances(chain)
@@ -70,13 +89,13 @@ function unknownTombs({ token = [], shares = [], rewardPool = [], masonry = [], 
   const staking = async (timestamp, _block, chainBlocks) => {
     let balances = {};
     const block = chainBlocks[chain]
-    if (!getPrices)
-      getPrices = getTokenPrices({ block, chain, lps, coreAssets, allLps: true })
+    const { updateBalances } = await fetchPrices(block)
 
-    const { updateBalances } = await getPrices
-
-    const tao = []
-    shares.forEach(token => masonry.forEach(owner => tao.push([token, owner])))
+    const tao = new Array(shares.length * masonry.length)
+    let idx = 0
+    for (let i = 0; i < shares.length; i++)
+      for (let j = 0; j < masonry.length; j++)
+        tao[idx++] = [shares[i], masonry[j]]
     // token.forEach(t => masonry.forEach(owner => tao.push([t, owner])))
 
     await sumTokens(balances, tao, block, chain, undefined, { skipFixBalances: true })
@@ -134,7 +153,10 @@ function staking({ tokensAndOwners = [],
       coreAssets = getCoreAssets(chain)
 
     const balances = await sumTokens2({ api, owner, tokensAndOwners, owners, tokens, blacklistedTokens: blacklist, })
-    const { updateBalances, pairBalances, prices, } = await getTokenPrices({ coreAssets, lps: [...tokensAndOwners.map(t => t[0]), ...lps,], chain, block, restrictTokenRatio, blacklist, log_coreAssetPrices, log_minTokenValue, minLPRatio })
+    const allLps = new Array(tokensAndOwners.length + lps.length)
+    for (let i = 0; i < tokensAndOwners.length; i++) allLps[i] = tokensAndOwners[i][0]
+    for (let i = 0; i < lps.length; i++) allLps[tokensAndOwners.length + i] = lps[i]
+    const { updateBalances, pairBalances, prices, } = await getTokenPrices({ coreAssets, lps: allLps, chain, block, restrictTokenRatio, blacklist, log_coreAssetPrices, log_minTokenValue, minLPRatio })
     // sdk.log(prices, pairBalances, balances)
     await updateBalances(balances, { skipConversion, onlyLPs })
     const fixBalances = getFixBalances(chain)
@@ -146,13 +168,23 @@ function staking({ tokensAndOwners = [],
 function masterchefExports({ chain, masterchef, coreAssets = [], nativeTokens = [], lps = [], nativeToken, poolInfoABI = masterchefAbi.poolInfo, poolLengthAbi = masterchefAbi.poolLength, getToken = output => output.lpToken, blacklistedTokens = [], useDefaultCoreAssets = true, }) {
   if (!coreAssets.length && useDefaultCoreAssets)
     coreAssets = getCoreAssets(chain)
-  let allTvl = {}
-  if (nativeToken) nativeTokens.push(nativeToken)
-  nativeTokens = getUniqueAddresses(nativeTokens)
+  const allTvl = new Map()
+  const mergedNativeTokens = nativeToken ? nativeTokens.concat(nativeToken) : nativeTokens
+  const nativeTokenSet = new Set()
+  for (let i = 0; i < mergedNativeTokens.length; i++) {
+    nativeTokenSet.add(mergedNativeTokens[i].toLowerCase())
+  }
 
   async function getAllTVL(block) {
-    if (!allTvl[block]) allTvl[block] = getTVL()
-    return allTvl[block]
+    let promise = allTvl.get(block)
+    if (!promise) {
+      promise = getTVL().catch(err => {
+        if (allTvl.get(block) === promise) allTvl.delete(block)
+        throw err
+      })
+      allTvl.set(block, promise)
+    }
+    return promise
 
     async function getTVL() {
       const transform = getChainTransform(chain)
@@ -168,8 +200,8 @@ function masterchefExports({ chain, masterchef, coreAssets = [], nativeTokens = 
         chain, block,
       })
 
-      const calls = []
-      for (let i = 0; i < length; i++) calls.push({ params: [i] })
+      const calls = length > 0 ? new Array(length) : []
+      for (let i = 0; i < length; i++) calls[i] = { params: [i] }
       const { output: data } = await sdk.api.abi.multiCall({
         target: masterchef,
         abi: poolInfoABI,
@@ -177,29 +209,43 @@ function masterchefExports({ chain, masterchef, coreAssets = [], nativeTokens = 
         chain, block,
       })
 
-      const tokens = data.map(({ output }) => getToken(output).toLowerCase())
+      const tokens = new Array(data.length)
+      for (let i = 0; i < data.length; i++) {
+        tokens[i] = getToken(data[i].output).toLowerCase()
+      }
       // blacklisted tokens are left out of the balances below, so they must not be probed as LPs either
-      const blacklistedSet = new Set(blacklistedTokens.map(i => i.toLowerCase()))
-      const tokenLPs = [...tokens].filter(i => !nativeTokens.includes(i) && !blacklistedSet.has(i))
-      const tempBalances = await sumTokens2({ chain, block, owner: masterchef, tokens, transformAddress: a => a, blacklistedTokens, skipFixBalances: true, permitFailure: true, })
-      nativeTokens.forEach(nativeToken => {
-        if (tempBalances[nativeToken]) sdk.util.sumSingleBalance(balances.staking, transform(nativeToken), tempBalances[nativeToken])
-        delete tempBalances[nativeToken]
-      })
-
-      const { updateBalances, pairs, } = await getTokenPrices({ lps: [...tokenLPs, ...lps], coreAssets, block, chain, minLPRatio: 0.001, })
-      Object.entries(tempBalances).forEach(([token, balance]) => {
-        if (pairs[token]) {
-          const { token0Address, token1Address } = pairs[token]
-          if (nativeTokens.includes(token0Address) || nativeTokens.includes(token1Address)) {
-            sdk.util.sumSingleBalance(balances.pool2, transform(token), balance)
-            return;
-          }
+      const blacklistedSet = new Set()
+      for (let i = 0; i < blacklistedTokens.length; i++) {
+        blacklistedSet.add(blacklistedTokens[i].toLowerCase())
+      }
+      const tokenLPs = []
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i]
+        if (!nativeTokenSet.has(token) && !blacklistedSet.has(token)) {
+          tokenLPs.push(token)
         }
-        sdk.util.sumSingleBalance(balances.tvl, transform(token), balance)
-      })
+      }
+      const tempBalances = await sumTokens2({ chain, block, owner: masterchef, tokens, transformAddress: a => a, blacklistedTokens, skipFixBalances: true, permitFailure: true, })
+      for (const token of nativeTokenSet) {
+        const bal = tempBalances[token]
+        if (bal) sdk.util.sumSingleBalance(balances.staking, transform(token), bal)
+        delete tempBalances[token]
+      }
 
-      for (const bal of Object.values(balances)) {
+      const { updateBalances, pairs, } = await getTokenPrices({ lps: lps.length ? tokenLPs.concat(lps) : tokenLPs, coreAssets, block, chain, minLPRatio: 0.001, })
+      for (const token in tempBalances) {
+        if (!Object.hasOwn(tempBalances, token)) continue
+        const balance = tempBalances[token]
+        const pair = pairs[token]
+        if (pair && (nativeTokenSet.has(pair.token0Address) || nativeTokenSet.has(pair.token1Address))) {
+          sdk.util.sumSingleBalance(balances.pool2, transform(token), balance)
+        } else {
+          sdk.util.sumSingleBalance(balances.tvl, transform(token), balance)
+        }
+      }
+
+      for (const key of ['tvl', 'staking', 'pool2']) {
+        const bal = balances[key]
         await updateBalances(bal)
         fixBalances(bal)
       }
@@ -247,21 +293,27 @@ async function yieldHelper({ chain = 'ethereum', block, coreAssets = [], blackli
   if (!transformAddress)
     transformAddress = getChainTransform(chain)
 
-  const calls = vaults.map(i => ({ target: i }))
-  const { output: balanceRes } = await sdk.api.abi.multiCall({
-    abi: balanceAPI,
-    calls,
-    chain, block,
-  })
-  const { output: targets } = await sdk.api.abi.multiCall({
-    abi: tokenAPI,
-    calls,
-    chain, block,
-  })
-  const tokens = targets.map(i => i.output)
+  const calls = new Array(vaults.length)
+  for (let i = 0; i < vaults.length; i++) calls[i] = { target: vaults[i] }
+  const [{ output: balanceRes = [] }, { output: targets = [] }] = await Promise.all([
+    sdk.api.abi.multiCall({
+      abi: balanceAPI,
+      calls,
+      chain, block,
+    }),
+    sdk.api.abi.multiCall({
+      abi: tokenAPI,
+      calls,
+      chain, block,
+    }),
+  ])
+  const tokens = new Array(targets.length)
+  for (let i = 0; i < targets.length; i++) tokens[i] = targets[i]?.output
   const { updateBalances } = await getTokenPrices({ chain, block, lps: tokens, coreAssets, blacklist, whitelist, transformAddress, restrictTokenRatio, useDefaultCoreAssets, })
   let balances = {}
-  balanceRes.forEach((data, i) => sdk.util.sumSingleBalance(balances, transformAddress(tokens[i]), data.output))
+  for (let i = 0; i < balanceRes.length; i++) {
+    sdk.util.sumSingleBalance(balances, transformAddress(tokens[i]), balanceRes[i]?.output)
+  }
   await updateBalances(balances)
   return transformBalances(chain, balances)
 }
@@ -293,42 +345,51 @@ async function yieldHelperPair({
     throw new Error('yieldHelperPair requires both balanceAPI and tokenAPI')
 
   if (!coreAssets.length && useDefaultCoreAssets)
-    coreAssets.push(...getCoreAssets(chain))
+    coreAssets = getCoreAssets(chain)
 
   if (!transformAddress)
     transformAddress = getChainTransform(chain)
 
-  const calls = vaults.map(i => ({ target: i }))
+  const calls = new Array(vaults.length)
+  for (let i = 0; i < vaults.length; i++) calls[i] = { target: vaults[i] }
 
-  const { output: balanceRes } = await sdk.api.abi.multiCall({ abi: balanceAPI, calls, chain, block })
-  const { output: tokenRes } = await sdk.api.abi.multiCall({ abi: tokenAPI, calls, chain, block })
+  const [{ output: balanceRes = [] }, { output: tokenRes = [] }] = await Promise.all([
+    sdk.api.abi.multiCall({ abi: balanceAPI, calls, chain, block }),
+    sdk.api.abi.multiCall({ abi: tokenAPI, calls, chain, block }),
+  ])
 
-  const allTokens = []
-  const allBalances = []
+  const allTokens = new Array(balanceRes.length * 2)
+  const allBalances = new Array(balanceRes.length * 2)
+  let count = 0
 
-  balanceRes.forEach((balObj, i) => {
+  for (let i = 0; i < balanceRes.length; i++) {
+    const balOut = balanceRes[i]?.output
     const tokensObj = tokenRes[i]?.output || {}
 
     const token0 = tokensObj.token0 ?? tokensObj[0]
     const token1 = tokensObj.token1 ?? tokensObj[1]
 
-    const amount0 = balObj.output?.amount0 ?? balObj.output?.[0] ?? 0
-    const amount1 = balObj.output?.amount1 ?? balObj.output?.[1] ?? 0
+    const amount0 = balOut?.amount0 ?? balOut?.[0] ?? 0
+    const amount1 = balOut?.amount1 ?? balOut?.[1] ?? 0
 
     if (token0) {
-      allTokens.push(token0)
-      allBalances.push(amount0)
+      allTokens[count] = token0
+      allBalances[count++] = amount0
     }
     if (token1) {
-      allTokens.push(token1)
-      allBalances.push(amount1)
+      allTokens[count] = token1
+      allBalances[count++] = amount1
     }
-  })
+  }
+  allTokens.length = count
+  allBalances.length = count
 
   const { updateBalances } = await getTokenPrices({ chain, block, lps: allTokens, coreAssets, blacklist, whitelist, transformAddress, restrictTokenRatio, useDefaultCoreAssets, })
 
   const balances = {}
-  allTokens.forEach((t, idx) => sdk.util.sumSingleBalance(balances, transformAddress(t), allBalances[idx]))
+  for (let idx = 0; idx < count; idx++) {
+    sdk.util.sumSingleBalance(balances, transformAddress(allTokens[idx]), allBalances[idx])
+  }
 
   await updateBalances(balances)
   return transformBalances(chain, balances)
